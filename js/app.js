@@ -1,0 +1,902 @@
+import { setLang, initSavedLang, translations } from "./i18n.js";
+import { initPWA, updateNetworkStatus } from "./pwa.js";
+import { initMarketWatch, renderMarketWatch } from "./market.js";
+import {
+  generateAutonomousSignals,
+  getCandleWindowInfo,
+  getSignalHistory,
+  getLastVerification,
+  playSignalChime
+} from "./ai-engine.js";
+import { isSupabaseConfigured } from "./config.js";
+import {
+  PLANS,
+  loadState,
+  saveState,
+  subscribeState,
+  formatRemainingTime
+} from "./store.js";
+import {
+  getAuthContext,
+  signInWithPassword,
+  signUpWithEmail,
+  signOutUser,
+  fetchPwaConfigDb,
+  fetchClientBundle,
+  submitClientPaymentDb,
+  fetchSignalsDb,
+  subscribeClientRealtime
+} from "./supabase-client.js";
+
+const CLIENT_SESSION_KEY = "astratrade_client_email_v1";
+
+let state = loadState();
+let authUser = null;
+let supabaseBundle = null;
+let selectedPlanKey = null;
+let selectedSignalTf = "M1";
+let selectedMarketFilter = "all";
+let selectedPairFilter = "all";
+let lastClientCandleMs = null;
+let signalAlertEnabled = false;
+let countdownTimerId = null;
+let signalsTimerId = null;
+let unsubscribeRealtime = null;
+const usingSupabase = isSupabaseConfigured();
+
+function getClientEmailLocal() {
+  return sessionStorage.getItem(CLIENT_SESSION_KEY) || "";
+}
+
+function setClientEmailLocal(email) {
+  if (email) {
+    sessionStorage.setItem(CLIENT_SESSION_KEY, email.toLowerCase());
+  } else {
+    sessionStorage.removeItem(CLIENT_SESSION_KEY);
+  }
+}
+
+function getCurrentUser() {
+  if (usingSupabase) {
+    return supabaseBundle ? supabaseBundle.clientRecord : null;
+  }
+  const email = getClientEmailLocal();
+  if (!email) return null;
+  return state.users.find((u) => u.email.toLowerCase() === email) || null;
+}
+
+function getActiveConfig() {
+  if (usingSupabase && supabaseBundle?.pwaConfig) {
+    return supabaseBundle.pwaConfig;
+  }
+  return state.pwaConfig;
+}
+
+function getLangKey() {
+  const select = document.getElementById("language");
+  return (select && select.value) || "fr";
+}
+
+function formatDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString();
+}
+
+function hasActiveSubscription(user) {
+  if (!user || user.status !== "active") return false;
+  return !formatRemainingTime(user.expiresAt).expired;
+}
+
+/**
+ * Switch the active section view and update sidebar navigation state.
+ */
+export function showPage(page) {
+  document.querySelectorAll('[id^="page-"]').forEach((section) => {
+    section.classList.add("hidden");
+  });
+  const target = document.getElementById("page-" + page);
+  if (target) {
+    target.classList.remove("hidden");
+  }
+  document.querySelectorAll(".nav button").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.page === page);
+  });
+}
+
+/**
+ * Populate the selected plan field and scroll to the Plans & Payment section.
+ */
+export function selectPlan(planKey) {
+  const names = {
+    first: "Premier mois — 1,250 HTG",
+    annual: "Plan annuel — 10,250 HTG",
+    renewal: "Renouvellement mensuel — 1,000 HTG"
+  };
+  const amounts = {
+    first: "1,250 HTG",
+    annual: "10,250 HTG",
+    renewal: "1,000 HTG"
+  };
+  selectedPlanKey = planKey;
+  const input = document.getElementById("selectedPlan");
+  if (input && names[planKey]) {
+    input.value = names[planKey];
+  }
+  const btnLabel = document.getElementById("moncashBtnLabel");
+  if (btnLabel && amounts[planKey]) {
+    btnLabel.textContent = `Payer ${amounts[planKey]} avec MonCash`;
+  }
+  const section = document.getElementById("page-plans");
+  if (section) {
+    section.scrollIntoView({ behavior: "smooth" });
+  }
+}
+
+function renderGlobalNotices(cfg) {
+  const globalEl = document.getElementById("globalClientNotice");
+  const maintEl = document.getElementById("maintenanceNotice");
+
+  if (globalEl) {
+    const msg = (cfg.globalNotice || "").trim();
+    globalEl.textContent = msg;
+    globalEl.classList.toggle("hidden", !msg);
+  }
+  if (maintEl) {
+    maintEl.classList.toggle("hidden", !cfg.maintenanceMode);
+  }
+}
+
+function renderHistory(user) {
+  const tbody = document.getElementById("clientHistoryBody");
+  if (!tbody) return;
+
+  if (!user || !Array.isArray(user.history) || user.history.length === 0) {
+    const dict = translations[getLangKey()] || translations.fr;
+    tbody.innerHTML = `<tr><td colspan="6" class="metric">${dict.noPlanHistory}</td></tr>`;
+    return;
+  }
+
+  const labels = {
+    active: "Actif",
+    pending: "En attente",
+    expired: "Expiré",
+    cut: "Coupé"
+  };
+
+  tbody.innerHTML = user.history
+    .map(
+      (item) => `
+      <tr>
+        <td><strong>${item.planLabel}</strong></td>
+        <td>${item.amountLabel}</td>
+        <td>${item.method || "—"}</td>
+        <td><span class="status ${item.status}">${labels[item.status] || item.status}</span></td>
+        <td>${formatDate(item.startedAt)}</td>
+        <td>${formatDate(item.expiresAt)}</td>
+      </tr>
+    `
+    )
+    .join("");
+}
+
+function renderDashboard(user, cfg) {
+  const planStatusEl = document.getElementById("clientPlanStatus");
+  const planSubEl = document.getElementById("clientPlanSub");
+  const expiryValEl = document.getElementById("clientExpiryValue");
+  const expirySubEl = document.getElementById("clientExpirySub");
+  const signalsCountEl = document.getElementById("clientSignalsCount");
+  const signalsSubEl = document.getElementById("clientSignalsSub");
+  const emailValEl = document.getElementById("clientEmailValue");
+  const emailSubEl = document.getElementById("clientEmailSub");
+
+  const active = hasActiveSubscription(user);
+
+  if (!user) {
+    const dict = translations[getLangKey()] || translations.fr;
+    planStatusEl.textContent = dict.inactive;
+    planStatusEl.className = "value gold";
+    planStatusEl.style.color = "";
+    planSubEl.textContent = dict.activatePlan;
+    expiryValEl.textContent = "—";
+    expirySubEl.textContent = dict.afterPayment;
+    signalsCountEl.textContent = "0";
+    signalsSubEl.textContent = dict.premiumOnly;
+    emailValEl.textContent = "—";
+    emailSubEl.textContent = dict.registerEmail;
+  } else {
+    emailValEl.textContent = user.email;
+    emailSubEl.textContent = user.name;
+
+    if (active) {
+      const rem = formatRemainingTime(user.expiresAt);
+      planStatusEl.textContent = "Actif";
+      planStatusEl.className = "value positive";
+      planStatusEl.style.color = "";
+      planSubEl.textContent = user.planLabel;
+      expiryValEl.textContent = rem.text;
+      expirySubEl.textContent = `Expire le ${formatDate(user.expiresAt)}`;
+
+      const online = navigator.onLine && !cfg.maintenanceMode;
+      const count =
+        (cfg.pocketOptionEnabled ? 3 : 0) +
+        (cfg.forexEnabled ? 3 : 0);
+      signalsCountEl.textContent = online ? String(count) : "0";
+      signalsSubEl.textContent = online
+        ? "Temps réel disponible (en ligne)"
+        : "Connexion internet requise";
+    } else if (user.status === "pending") {
+      planStatusEl.textContent = "En attente";
+      planStatusEl.className = "value gold";
+      planStatusEl.style.color = "";
+      planSubEl.textContent = user.planLabel;
+      expiryValEl.textContent = "En attente";
+      expirySubEl.textContent = "Vérification paiement en cours";
+      signalsCountEl.textContent = "0";
+      signalsSubEl.textContent = "En attente de validation";
+    } else if (user.status === "cut") {
+      planStatusEl.textContent = "Coupé";
+      planStatusEl.className = "value";
+      planStatusEl.style.color = "var(--red)";
+      planSubEl.textContent = user.planLabel;
+      expiryValEl.textContent = "Suspendu";
+      expirySubEl.textContent = "Accès coupé par l’administrateur";
+      signalsCountEl.textContent = "0";
+      signalsSubEl.textContent = "Accès suspendu";
+    } else if (user.status === "expired") {
+      planStatusEl.textContent = "Expiré";
+      planStatusEl.className = "value";
+      planStatusEl.style.color = "var(--red)";
+      planSubEl.textContent = user.planLabel;
+      expiryValEl.textContent = "Expiré";
+      expirySubEl.textContent = `Expiré le ${formatDate(user.expiresAt)}`;
+      signalsCountEl.textContent = "0";
+      signalsSubEl.textContent = "Renouvelez votre plan";
+    } else {
+      const dict = translations[getLangKey()] || translations.fr;
+      planStatusEl.textContent = dict.inactive;
+      planStatusEl.className = "value gold";
+      planStatusEl.style.color = "";
+      planSubEl.textContent = dict.activatePlan;
+      expiryValEl.textContent = "—";
+      expirySubEl.textContent = dict.afterPayment;
+      signalsCountEl.textContent = "0";
+      signalsSubEl.textContent = dict.premiumOnly;
+    }
+  }
+
+  renderHistory(user);
+}
+
+function renderLockedSignals(label) {
+  const poWrap = document.getElementById("clientPocketSignals");
+  const fxWrap = document.getElementById("clientForexSignals");
+  if (poWrap) {
+    poWrap.innerHTML = `
+      <div class="signal"><span>EUR/USD · 1 min</span><span class="status">${label}</span></div>
+      <div class="signal"><span>GBP/USD · 5 min</span><span class="status">${label}</span></div>
+      <div class="signal"><span>USD/JPY · 1 min</span><span class="status">${label}</span></div>
+    `;
+  }
+  if (fxWrap) {
+    fxWrap.innerHTML = `
+      <div class="signal"><span>EUR/USD · BUY / SELL</span><span class="status">${label}</span></div>
+      <div class="signal"><span>GBP/JPY · BUY / SELL</span><span class="status">${label}</span></div>
+      <div class="signal"><span>XAU/USD · BUY / SELL</span><span class="status">${label}</span></div>
+    `;
+  }
+}
+
+function renderVerificationNotif(el, tf, marketFilter, pairFilter) {
+  if (!el) return;
+  const last = getLastVerification(tf, marketFilter, pairFilter);
+  if (!last) {
+    el.className = "notice";
+    el.textContent = `⏳ En attente de clôture de la bougie ${tf} pour vérifier si la prédiction était bonne ou non.`;
+    return;
+  }
+  if (last.status === "verified") {
+    el.className = "notice verif-ok";
+    el.textContent = `✔ Vérifié — Prédiction précédente BONNE (${last.market} · ${last.pair} · ${last.action} à ${last.time}) : Entrée ${last.entry} → Clôture ${last.exit}`;
+  } else {
+    el.className = "notice verif-fail";
+    el.textContent = `✖ Non vérifié — Prédiction précédente PAS BONNE (${last.market} · ${last.pair} · ${last.action} à ${last.time}) : Entrée ${last.entry} → Clôture ${last.exit}`;
+  }
+}
+
+function renderSignalHistory(tf) {
+  const card = document.getElementById("clientSignalHistoryCard");
+  const tbody = document.getElementById("clientSignalHistoryBody");
+  const statsEl = document.getElementById("clientVerifStats");
+  if (!card || !tbody) return;
+
+  const list = getSignalHistory(tf, selectedMarketFilter, selectedPairFilter);
+  if (!list.length) {
+    card.classList.add("hidden");
+    return;
+  }
+
+  const closed = list.filter((i) => i.status === "verified" || i.status === "failed");
+  const wins = closed.filter((i) => i.status === "verified").length;
+  if (statsEl) {
+    statsEl.textContent = closed.length
+      ? `Vérifiées : ${wins} / ${closed.length}`
+      : "En attente de clôture";
+  }
+
+  card.classList.remove("hidden");
+  tbody.innerHTML = list
+    .map((item) => {
+      const badge =
+        item.status === "verified"
+          ? `<span class="status active">✔ Vérifié (Bon)</span>`
+          : item.status === "failed"
+          ? `<span class="status expired">✖ Non vérifié</span>`
+          : `<span class="status pending">⏳ En cours</span>`;
+
+      return `
+      <tr>
+        <td class="mono">${item.time}</td>
+        <td>${item.market}</td>
+        <td><strong>${item.pair}</strong></td>
+        <td><span class="tag ${item.action === "SELL" ? "sell" : ""}">${item.action}</span></td>
+        <td class="mono">${item.entry || "—"}</td>
+        <td class="mono">${item.exit || "—"}</td>
+        <td>${badge}</td>
+      </tr>
+    `;
+    })
+    .join("");
+}
+
+async function renderSignals(user, cfg, forceRefresh = false) {
+  const offlineNotice = document.getElementById("signalsOfflineNotice");
+  const lockedNotice = document.getElementById("signalsLockedNotice");
+  const liveBar = document.getElementById("signalsLiveBar");
+  const updatedEl = document.getElementById("clientSignalsUpdated");
+  const timerEl = document.getElementById("clientNextSignalTimer");
+  const poTfBadge = document.getElementById("clientPoTfBadge");
+  const fxTfBadge = document.getElementById("clientFxTfBadge");
+  const poCard = document.getElementById("clientPocketCard");
+  const fxCard = document.getElementById("clientForexCard");
+  const poWrap = document.getElementById("clientPocketSignals");
+  const fxWrap = document.getElementById("clientForexSignals");
+  const verifEl = document.getElementById("clientLastVerifNotif");
+  const histCard = document.getElementById("clientSignalHistoryCard");
+
+  if (poTfBadge) poTfBadge.textContent = selectedSignalTf;
+  if (fxTfBadge) fxTfBadge.textContent = selectedSignalTf;
+
+  if (!navigator.onLine) {
+    if (offlineNotice) offlineNotice.classList.remove("hidden");
+    if (lockedNotice) lockedNotice.classList.add("hidden");
+    if (liveBar) liveBar.classList.add("hidden");
+    if (verifEl) verifEl.classList.add("hidden");
+    if (histCard) histCard.classList.add("hidden");
+    renderLockedSignals("OFFLINE");
+    return;
+  }
+
+  if (offlineNotice) offlineNotice.classList.add("hidden");
+
+  if (cfg.maintenanceMode) {
+    if (lockedNotice) {
+      lockedNotice.classList.remove("hidden");
+      lockedNotice.textContent = "Maintenance en cours décidée par l’administrateur.";
+    }
+    if (liveBar) liveBar.classList.add("hidden");
+    if (verifEl) verifEl.classList.add("hidden");
+    if (histCard) histCard.classList.add("hidden");
+    renderLockedSignals("MAINTENANCE");
+    return;
+  }
+
+  if (!hasActiveSubscription(user)) {
+    if (lockedNotice) {
+      lockedNotice.classList.remove("hidden");
+      const dict = translations[getLangKey()] || translations.fr;
+      lockedNotice.textContent =
+        user && user.status === "cut"
+          ? "Votre accès a été suspendu par l’administrateur."
+          : dict.lockedNotice;
+    }
+    if (liveBar) liveBar.classList.add("hidden");
+    if (verifEl) verifEl.classList.add("hidden");
+    if (histCard) histCard.classList.add("hidden");
+    renderLockedSignals("LOCKED");
+    return;
+  }
+
+  const win = getCandleWindowInfo(selectedSignalTf);
+  const isNewCandle = lastClientCandleMs !== null && lastClientCandleMs !== win.candleStartMs;
+  const data = generateAutonomousSignals(cfg, selectedSignalTf, forceRefresh);
+
+  if (!data) {
+    if (offlineNotice) offlineNotice.classList.remove("hidden");
+    if (liveBar) liveBar.classList.add("hidden");
+    if (verifEl) verifEl.classList.add("hidden");
+    if (histCard) histCard.classList.add("hidden");
+    renderLockedSignals("OFFLINE");
+    return;
+  }
+
+  lastClientCandleMs = data.candleStartMs;
+  if (isNewCandle && signalAlertEnabled) {
+    playSignalChime();
+  }
+
+  if (lockedNotice) lockedNotice.classList.add("hidden");
+  if (liveBar) liveBar.classList.remove("hidden");
+  if (timerEl) timerEl.textContent = `Prochain ${win.tf} : ${win.remainingText}`;
+  if (updatedEl) updatedEl.textContent = `Bougie ${data.candleLabel} · ${data.engine}`;
+
+  const showPo = selectedMarketFilter === "all" || selectedMarketFilter === "pocket_option";
+  const showFx = selectedMarketFilter === "all" || selectedMarketFilter === "forex";
+  if (poCard) poCard.classList.toggle("hidden", !showPo);
+  if (fxCard) fxCard.classList.toggle("hidden", !showFx);
+
+  const filterPair = (items) =>
+    selectedPairFilter === "all"
+      ? items
+      : items.filter((s) => s.pair === selectedPairFilter);
+
+  if (poWrap && showPo) {
+    const poItems = filterPair(data.pocketOption);
+    if (!cfg.pocketOptionEnabled) {
+      poWrap.innerHTML = `<div class="notice">Flux Pocket Option temporairement coupé par l’administrateur.</div>`;
+    } else if (!poItems.length) {
+      poWrap.innerHTML = `<div class="metric">Aucune paire Pocket Option sélectionnée pour ce filtre.</div>`;
+    } else {
+      poWrap.innerHTML = poItems
+        .map(
+          (s) => `
+          <div class="signal">
+            <div>
+              <strong>${s.pair} · ${s.timeframe}</strong>
+              <div class="signal-meta">Entrée ${s.entry} · ${s.reason} · Confiance ${s.confidence}% · ${s.time}</div>
+            </div>
+            <span class="tag ${s.action === "SELL" ? "sell" : ""}">${s.action}</span>
+          </div>`
+        )
+        .join("");
+    }
+  }
+
+  if (fxWrap && showFx) {
+    const fxItems = filterPair(data.forex);
+    if (!cfg.forexEnabled) {
+      fxWrap.innerHTML = `<div class="notice">Flux Forex temporairement coupé par l’administrateur.</div>`;
+    } else if (!fxItems.length) {
+      fxWrap.innerHTML = `<div class="metric">Aucune paire Forex sélectionnée pour ce filtre.</div>`;
+    } else {
+      fxWrap.innerHTML = fxItems
+        .map(
+          (s) => `
+          <div class="signal">
+            <div>
+              <strong>${s.pair} · ${s.timeframe}</strong>
+              <div class="signal-meta">Entrée ${s.entry} · TP ${s.tp} · SL ${s.sl} · ${s.reason} · ${s.confidence}%</div>
+            </div>
+            <span class="tag ${s.action === "SELL" ? "sell" : ""}">${s.action}</span>
+          </div>`
+        )
+        .join("");
+    }
+  }
+
+  renderVerificationNotif(verifEl, selectedSignalTf, selectedMarketFilter, selectedPairFilter);
+  renderSignalHistory(selectedSignalTf);
+}
+
+function renderAccountUI(user) {
+  const loginBtn = document.getElementById("loginBtn");
+  const signOutBtn = document.getElementById("accountSignOutBtn");
+  const nameInput = document.getElementById("accountName");
+  const emailInput = document.getElementById("accountEmail");
+  const payEmailInput = document.getElementById("paymentEmail");
+  const demoWrap = document.getElementById("demoAccountsWrap");
+
+  if (demoWrap) {
+    demoWrap.classList.toggle("hidden", usingSupabase);
+  }
+  if (loginBtn) {
+    const dict = translations[getLangKey()] || translations.fr;
+    loginBtn.textContent = user ? user.name : dict.signInBtn;
+  }
+  if (signOutBtn) {
+    signOutBtn.classList.toggle("hidden", !user);
+  }
+  if (user) {
+    if (nameInput && document.activeElement !== nameInput) nameInput.value = user.name;
+    if (emailInput && document.activeElement !== emailInput) emailInput.value = user.email;
+    if (payEmailInput && !payEmailInput.value) payEmailInput.value = user.email;
+  } else {
+    const passInput = document.getElementById("accountPassword");
+    if (nameInput && document.activeElement !== nameInput) nameInput.value = "";
+    if (emailInput && document.activeElement !== emailInput) emailInput.value = "";
+    if (passInput && document.activeElement !== passInput) passInput.value = "";
+  }
+}
+
+async function refreshDataAndRender(refreshSignals = true) {
+  if (usingSupabase) {
+    if (authUser) {
+      supabaseBundle = await fetchClientBundle(authUser);
+    } else {
+      const cfg = await fetchPwaConfigDb();
+      supabaseBundle = cfg ? { clientRecord: null, pwaConfig: cfg } : null;
+    }
+  } else {
+    state = loadState();
+  }
+
+  const user = getCurrentUser();
+  const cfg = getActiveConfig();
+  renderGlobalNotices(cfg);
+  renderDashboard(user, cfg);
+  renderAccountUI(user);
+  if (refreshSignals) {
+    await renderSignals(user, cfg);
+  }
+}
+
+function startLoops() {
+  if (countdownTimerId) clearInterval(countdownTimerId);
+  if (signalsTimerId) clearInterval(signalsTimerId);
+
+  // 1-second loop: updates plan expiry countdown + M1/M5 candle timer & exact rollover emission
+  countdownTimerId = window.setInterval(() => {
+    const user = getCurrentUser();
+    if (!user || user.status !== "active") return;
+
+    const rem = formatRemainingTime(user.expiresAt);
+    const expiryValEl = document.getElementById("clientExpiryValue");
+    if (expiryValEl) {
+      expiryValEl.textContent = rem.text;
+    }
+    if (rem.expired) {
+      refreshDataAndRender(true);
+      return;
+    }
+
+    if (navigator.onLine) {
+      const win = getCandleWindowInfo(selectedSignalTf);
+      const timerEl = document.getElementById("clientNextSignalTimer");
+      if (timerEl) {
+        timerEl.textContent = `Prochain ${win.tf} : ${win.remainingText}`;
+      }
+      if (lastClientCandleMs !== null && win.candleStartMs !== lastClientCandleMs) {
+        renderSignals(user, getActiveConfig(), false);
+      }
+    }
+  }, 1000);
+}
+
+function showAccountMessage(msg) {
+  const feedback = document.getElementById("accountFeedback");
+  if (!feedback) return;
+  feedback.textContent = msg;
+  feedback.classList.remove("hidden");
+}
+
+// Event bindings
+document.getElementById("language").addEventListener("change", (event) => {
+  setLang(event.target.value);
+  updateNetworkStatus();
+  const user = getCurrentUser();
+  const cfg = getActiveConfig();
+  renderDashboard(user, cfg);
+  renderSignals(user, cfg);
+});
+
+document.querySelectorAll(".nav button").forEach((btn) => {
+  btn.addEventListener("click", () => showPage(btn.dataset.page));
+});
+
+document.getElementById("loginBtn").addEventListener("click", () => {
+  showPage("account");
+});
+
+document.getElementById("clientRefreshSignalsBtn").addEventListener("click", () => {
+  renderSignals(getCurrentUser(), getActiveConfig(), true);
+});
+
+const clientTfSelect = document.getElementById("clientTfSelect");
+if (clientTfSelect) {
+  clientTfSelect.addEventListener("change", (event) => {
+    selectedSignalTf = event.target.value;
+    lastClientCandleMs = null;
+    renderSignals(getCurrentUser(), getActiveConfig(), false);
+  });
+}
+
+const clientMarketFilterEl = document.getElementById("clientMarketFilter");
+if (clientMarketFilterEl) {
+  clientMarketFilterEl.addEventListener("change", (event) => {
+    selectedMarketFilter = event.target.value;
+    renderSignals(getCurrentUser(), getActiveConfig(), false);
+  });
+}
+
+const clientPairFilterEl = document.getElementById("clientPairFilter");
+if (clientPairFilterEl) {
+  clientPairFilterEl.addEventListener("change", (event) => {
+    selectedPairFilter = event.target.value;
+    renderSignals(getCurrentUser(), getActiveConfig(), false);
+  });
+}
+
+const alertToggleBtn = document.getElementById("clientAlertToggleBtn");
+if (alertToggleBtn) {
+  alertToggleBtn.addEventListener("click", () => {
+    signalAlertEnabled = !signalAlertEnabled;
+    alertToggleBtn.textContent = signalAlertEnabled ? "🔔 Alerte : ON" : "🔕 Alerte : OFF";
+    if (signalAlertEnabled) {
+      playSignalChime();
+    }
+  });
+}
+
+document.getElementById("accountAuthForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = document.getElementById("accountName").value.trim() || "Client";
+  const email = document.getElementById("accountEmail").value.trim().toLowerCase();
+  const password = document.getElementById("accountPassword").value;
+
+  if (!email || !email.includes("@")) {
+    showAccountMessage("Veuillez saisir une adresse e-mail valide.");
+    return;
+  }
+
+  if (usingSupabase) {
+    if (!password) {
+      showAccountMessage("Veuillez saisir votre mot de passe.");
+      return;
+    }
+    try {
+      const { user, isAdmin } = await signInWithPassword(email, password);
+      if (isAdmin) {
+        window.location.replace("./admin.html");
+        return;
+      }
+      authUser = user;
+      if (unsubscribeRealtime) unsubscribeRealtime();
+      unsubscribeRealtime = await subscribeClientRealtime(authUser.id, () => refreshDataAndRender(true));
+      await refreshDataAndRender(true);
+      showAccountMessage(`Connecté en tant que ${user.email}.`);
+      showPage("client");
+    } catch (err) {
+      showAccountMessage(`Erreur de connexion : ${err.message}`);
+    }
+    return;
+  }
+
+  let user = state.users.find((u) => u.email.toLowerCase() === email);
+  if (!user) {
+    user = {
+      id: "usr-" + Date.now(),
+      name,
+      email,
+      planKey: null,
+      planLabel: "Aucun plan",
+      status: "inactive",
+      startedAt: null,
+      expiresAt: null,
+      amountLabel: "—",
+      method: "—",
+      history: []
+    };
+    state.users.push(user);
+    saveState(state);
+  }
+  setClientEmailLocal(email);
+  showAccountMessage(`Connecté en mode démo : ${user.name} (${user.email}).`);
+  await refreshDataAndRender(true);
+  showPage("client");
+});
+
+document.getElementById("accountRegisterBtn").addEventListener("click", async () => {
+  const name = document.getElementById("accountName").value.trim();
+  const email = document.getElementById("accountEmail").value.trim().toLowerCase();
+  const password = document.getElementById("accountPassword").value;
+
+  if (!email || !email.includes("@")) {
+    showAccountMessage("Veuillez saisir une adresse e-mail valide.");
+    return;
+  }
+  if (!password || password.length < 6) {
+    showAccountMessage("Le mot de passe doit contenir au moins 6 caractères.");
+    return;
+  }
+
+  if (usingSupabase) {
+    try {
+      const res = await signUpWithEmail(name, email, password);
+      if (res.needsEmailConfirm) {
+        showAccountMessage("Compte créé ! Vérifiez votre boîte e-mail pour confirmer votre inscription, puis connectez-vous.");
+        return;
+      }
+      authUser = res.user;
+      if (unsubscribeRealtime) unsubscribeRealtime();
+      unsubscribeRealtime = await subscribeClientRealtime(authUser.id, () => refreshDataAndRender(true));
+      await refreshDataAndRender(true);
+      showAccountMessage(`Compte créé et connecté : ${email}.`);
+      showPage("client");
+    } catch (err) {
+      showAccountMessage(`Erreur d’inscription : ${err.message}`);
+    }
+    return;
+  }
+
+  document.getElementById("accountAuthForm").requestSubmit();
+});
+
+document.getElementById("accountSignOutBtn").addEventListener("click", async () => {
+  if (usingSupabase) {
+    if (unsubscribeRealtime) {
+      unsubscribeRealtime();
+      unsubscribeRealtime = null;
+    }
+    await signOutUser();
+    authUser = null;
+    supabaseBundle = null;
+  } else {
+    setClientEmailLocal("");
+  }
+  const feedback = document.getElementById("accountFeedback");
+  if (feedback) feedback.classList.add("hidden");
+  await refreshDataAndRender(true);
+});
+
+document.querySelectorAll("[data-demo-client]").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const email = btn.dataset.demoClient;
+    setClientEmailLocal(email);
+    showAccountMessage(`Session client démo ouverte : ${email}`);
+    await refreshDataAndRender(true);
+  });
+});
+
+document.getElementById("continuePaymentBtn").addEventListener("click", async () => {
+  const emailInput = document.getElementById("paymentEmail");
+  const refInput = document.getElementById("moncashRefInput");
+  const method = document.getElementById("paymentMethod").value;
+  const feedback = document.getElementById("paymentFeedback");
+  const providerTxId = refInput ? refInput.value.trim() : "";
+
+  if (!selectedPlanKey || !PLANS[selectedPlanKey]) {
+    feedback.textContent = "Veuillez sélectionner un plan ci-dessus.";
+    feedback.classList.remove("hidden");
+    return;
+  }
+
+  if (usingSupabase) {
+    if (!authUser) {
+      feedback.textContent = "Veuillez d’abord vous connecter dans « Mon compte » avant de payer avec MonCash.";
+      feedback.classList.remove("hidden");
+      showPage("account");
+      return;
+    }
+    try {
+      const res = await submitClientPaymentDb(authUser.id, selectedPlanKey, providerTxId);
+      feedback.textContent = `Paiement MonCash enregistré en attente (${res.plan.label} · ${res.amountLabel}${providerTxId ? ` · Réf ${providerTxId}` : ""}). L’accès sera activé après vérification serveur/administrateur.`;
+      feedback.classList.remove("hidden");
+      if (refInput) refInput.value = "";
+      await refreshDataAndRender(true);
+    } catch (err) {
+      feedback.textContent = `Erreur lors de l’enregistrement MonCash : ${err.message}`;
+      feedback.classList.remove("hidden");
+    }
+    return;
+  }
+
+  const email = (emailInput.value.trim() || getClientEmailLocal()).toLowerCase();
+  if (!email || !email.includes("@")) {
+    feedback.textContent = "Veuillez indiquer votre adresse e-mail avant de continuer.";
+    feedback.classList.remove("hidden");
+    return;
+  }
+
+  const plan = PLANS[selectedPlanKey];
+  const amountLabel = `${plan.htg.toLocaleString("en-US")} HTG`;
+  const nowIso = new Date().toISOString();
+
+  let user = state.users.find((u) => u.email.toLowerCase() === email);
+  if (!user) {
+    user = {
+      id: "usr-" + Date.now(),
+      name: email.split("@")[0],
+      email,
+      planKey: plan.key,
+      planLabel: plan.label,
+      status: "pending",
+      startedAt: null,
+      expiresAt: null,
+      amountLabel,
+      method,
+      history: []
+    };
+    state.users.push(user);
+  } else {
+    user.planKey = plan.key;
+    user.planLabel = plan.label;
+    user.status = "pending";
+    user.amountLabel = amountLabel;
+    user.method = method;
+  }
+
+  user.history.unshift({
+    id: "hist-" + Date.now(),
+    planLabel: plan.label,
+    amountLabel,
+    method,
+    status: "pending",
+    startedAt: nowIso,
+    expiresAt: null
+  });
+
+  state.payments.unshift({
+    id: "pay-" + Date.now(),
+    userId: user.id,
+    userEmail: user.email,
+    method: "MonCash",
+    amountLabel,
+    htgValue: plan.htg,
+    status: "pending",
+    createdAt: nowIso
+  });
+
+  saveState(state);
+  setClientEmailLocal(email);
+
+  feedback.textContent = `Demande enregistrée en attente (${plan.label} · ${amountLabel} via ${method}). Le plan sera activé uniquement après vérification serveur/administrateur.`;
+  feedback.classList.remove("hidden");
+  await refreshDataAndRender(true);
+});
+
+window.addEventListener("online", () => {
+  renderMarketWatch();
+  refreshDataAndRender(true);
+});
+window.addEventListener("offline", () => {
+  renderMarketWatch();
+  refreshDataAndRender(true);
+});
+if (!usingSupabase) {
+  subscribeState((nextState) => {
+    state = nextState;
+    refreshDataAndRender(true);
+  });
+}
+
+// Support PWA manifest shortcut deep-links (?page=signals, ?page=plans, etc.)
+const initialPage = new URLSearchParams(window.location.search).get("page");
+if (initialPage && document.getElementById("page-" + initialPage)) {
+  showPage(initialPage);
+}
+
+// Preserve compatibility with inline onclick handlers in index.html
+window.showPage = showPage;
+window.selectPlan = selectPlan;
+
+async function bootstrap() {
+  initSavedLang();
+  initPWA();
+  initMarketWatch();
+  if (usingSupabase) {
+    const ctx = await getAuthContext();
+    if (ctx.user && ctx.isAdmin) {
+      window.location.replace("./admin.html");
+      return;
+    }
+    authUser = ctx.user;
+    if (authUser) {
+      unsubscribeRealtime = await subscribeClientRealtime(authUser.id, () => refreshDataAndRender(true));
+    }
+  }
+  await refreshDataAndRender(true);
+  startLoops();
+}
+
+bootstrap();

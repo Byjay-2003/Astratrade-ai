@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#080d18">
+  <meta name="description" content="ASTRATRADE AI — Portail Administrateur & Contrôle PWA.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ASTRATRADE Admin">
+  <title>ASTRATRADE AI — Administration</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles/main.css">
+</head>
+<body>
+<div class="admin-gate hidden" id="adminAuthGate">
+  <div class="card admin-gate-card">
+    <div class="brand" style="padding:0">
+      <strong>ASTRATRADE <span style="display:inline;color:var(--gold)">AI</span></strong>
+      <span>ADMINISTRATION PORTAL</span>
+    </div>
+    <div class="eyebrow" style="margin-top:20px" data-i18n="adminGateEyebrow">ACCÈS SÉCURISÉ ADMINISTRATEUR</div>
+    <h1 class="heading" style="font-size:24px" data-i18n="adminGateTitle">Connexion Administrateur</h1>
+    <p class="sub" data-i18n="adminGateSub">Espace réservé : gestion des utilisateurs, plans, contrôle général de la PWA et accès gratuit aux prédictions IA.</p>
+    <form id="adminLoginForm">
+      <div class="field">
+        <label data-i18n="email">Adresse e-mail</label>
+        <input id="adminEmailInput" type="email" value="admin@astratrade.ai" required>
+      </div>
+      <div class="field">
+        <label data-i18n="adminAccessCode">Code d’accès Admin (démo)</label>
+        <input id="adminCodeInput" type="password" value="ASTRATRADE-ADMIN" required>
+      </div>
+      <div class="notice hidden" id="adminGateError" style="margin-bottom:12px" data-i18n="adminGateError">Identifiants administrateur invalides.</div>
+      <div class="top-actions" style="flex-wrap:wrap">
+        <button class="btn" type="submit" data-i18n="adminUnlockBtn">Déverrouiller l’espace Admin</button>
+        <button class="btn secondary" id="adminDemoUnlockBtn" type="button" data-i18n="adminQuickDemo">Accès rapide démo</button>
+        <a class="pill" href="./" style="text-decoration:none" data-i18n="backToClient">Portail Client</a>
+      </div>
+    </form>
+    <p class="footer" data-i18n="adminSecurity">L’accès administrateur doit être protégé par des rôles et une authentification multifacteur.</p>
+  </div>
+</div>
+
+<div class="app hidden" id="adminShell">
+  <aside class="sidebar">
+    <div class="brand"><strong>ASTRATRADE <span style="display:inline;color:var(--gold)">AI</span></strong><span>ADMINISTRATION &amp; CONTRÔLE PWA</span></div>
+    <nav class="nav" id="adminNav">
+      <button class="active" data-page="overview" data-i18n="adminNavOverview">▦ Vue d’ensemble</button>
+      <button data-page="users" data-i18n="adminNavUsers">◎ Utilisateurs &amp; Plans</button>
+      <button data-page="signals" data-i18n="adminNavSignals">⌁ Prédictions IA (Gratuit)</button>
+      <button data-page="pwa" data-i18n="adminNavPwa">⚙ Contrôle Général PWA</button>
+    </nav>
+    <div class="side-bottom">
+      <a href="./" style="color:var(--gold);text-decoration:none;display:block;margin-bottom:10px" data-i18n="backToClient">↗ Ouvrir le Portail Client</a>
+      Espace Administrateur<br>© 2026 ASTRATRADE AI
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div><span class="eyebrow" data-i18n="adminTopLabel">ADMINISTRATION · ACCÈS GRATUIT IA</span></div>
+      <div class="top-actions">
+        <span class="pill net-pill" id="netStatus" role="status" aria-live="polite">● En ligne</span>
+        <button class="pill install-pill hidden" id="installBtn" type="button" data-i18n="installApp">Installer l’app</button>
+        <select class="pill" id="language" aria-label="Language">
+          <option value="fr">Français</option>
+          <option value="ht">Kreyòl</option>
+          <option value="en">English</option>
+          <option value="es">Español</option>
+        </select>
+        <button class="pill" id="adminLogoutBtn" type="button" data-i18n="adminLockBtn">Verrouiller</button>
+      </div>
+    </header>
+    <div class="content">
+      <div class="notice ios-install-banner hidden" id="iosInstallBanner">
+        <span data-i18n="iosInstallHint">Installation iOS : ouvrez le menu Partager de Safari puis sélectionnez « Sur l’écran d’accueil ».</span>
+        <button class="pill" id="iosInstallClose" type="button" data-i18n="closeLabel">Fermer</button>
+      </div>
+      <div class="notice hidden" id="adminActionNotice" style="margin-bottom:16px"></div>
+
+      <section id="admin-page-overview">
+        <div class="eyebrow">ADMINISTRATION</div>
+        <h1 class="heading" data-i18n="adminDashboard">Tableau de bord administrateur</h1>
+        <p class="sub" data-i18n="adminSub">Gestion des abonnements, paiements, revenus et clients.</p>
+        <div class="grid">
+          <div class="card"><div class="metric" data-i18n="registered">Utilisateurs inscrits</div><div class="value" id="kpiTotalUsers">0</div></div>
+          <div class="card"><div class="metric" data-i18n="activePlans">Abonnements actifs</div><div class="value positive" id="kpiActivePlans">0</div></div>
+          <div class="card"><div class="metric" data-i18n="cutAndPending">Coupés / En attente</div><div class="value" id="kpiCutPending">0 / 0</div></div>
+          <div class="card"><div class="metric" data-i18n="totalRevenue">Revenu total (HTG)</div><div class="value gold" id="kpiRevenue">0 HTG</div></div>
+        </div>
+        <div class="layout2">
+          <div class="card">
+            <h3 class="section-title" data-i18n="recentPayments">Paiements récents</h3>
+            <div id="adminRecentPayments"></div>
+          </div>
+          <div class="card">
+            <h3 class="section-title" data-i18n="adminPrivilegesTitle">Privilèges Administrateur</h3>
+            <div class="notice" data-i18n="adminFreeNotice">L’administrateur accède gratuitement aux prédictions IA Pocket Option et Forex sans abonnement requis, et contrôle les accès clients ainsi que la PWA.</div>
+            <div style="height:12px"></div>
+            <button class="btn full" type="button" onclick="document.querySelector('#adminNav [data-page=signals]').click()" data-i18n="openFreeSignals">Ouvrir les prédictions gratuites</button>
+          </div>
+        </div>
+        <p class="footer" data-i18n="demoAdmin">Tous les noms, chiffres, paiements et revenus ci-dessus sont des données fictives de démonstration.</p>
+      </section>
+
+      <section id="admin-page-users" class="hidden">
+        <div class="eyebrow">GESTION CLIENTS</div>
+        <h1 class="heading" data-i18n="users">Clients inscrits &amp; Plans</h1>
+        <p class="sub" data-i18n="adminUsersSub">Suivez tous les utilisateurs, les plans en cours, expirés, en attente ou coupés.</p>
+        <div class="card">
+          <div class="admin-toolbar">
+            <input class="pill" id="adminUserSearch" type="search" placeholder="Rechercher par nom, e-mail ou plan..." style="min-width:240px;flex:1">
+            <div class="filter-tabs">
+              <button class="pill chip-btn active" type="button" data-user-filter="all">Tous</button>
+              <button class="pill chip-btn" type="button" data-user-filter="active">En cours</button>
+              <button class="pill chip-btn" type="button" data-user-filter="pending">En attente</button>
+              <button class="pill chip-btn" type="button" data-user-filter="expired">Expirés</button>
+              <button class="pill chip-btn" type="button" data-user-filter="cut">Coupés</button>
+            </div>
+          </div>
+          <div class="table-wrap" style="margin-top:14px">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="name">Nom</th>
+                  <th>Email</th>
+                  <th data-i18n="plan">Plan</th>
+                  <th data-i18n="status">Statut</th>
+                  <th data-i18n="remainingTime">Temps restant</th>
+                  <th data-i18n="actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminUsersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="admin-page-signals" class="hidden">
+        <div class="eyebrow">ACCÈS ADMIN GRATUIT · SANS PLAN</div>
+        <h1 class="heading" data-i18n="adminFreeSignalsTitle">Prédictions IA Temps Réel (Admin)</h1>
+        <p class="sub" data-i18n="adminFreeSignalsSub">Accès administrateur gratuit à Pocket Option et Forex — connexion internet requise.</p>
+        <div class="notice hidden" id="adminSignalsOffline" data-i18n="onlineRequired">Connexion internet requise : les prédictions IA en temps réel sont désactivées hors ligne.</div>
+        <div class="admin-toolbar" style="margin-bottom:16px">
+          <div class="inline-actions">
+            <select class="pill" id="adminMarketFilter" aria-label="Marché">
+              <option value="all">Tous les marchés</option>
+              <option value="pocket_option">Pocket Option</option>
+              <option value="forex">Forex</option>
+            </select>
+            <select class="pill" id="adminPairFilter" aria-label="Paire">
+              <option value="all">Toutes les paires</option>
+              <option value="EUR/USD">EUR/USD</option>
+              <option value="GBP/USD">GBP/USD</option>
+              <option value="USD/JPY">USD/JPY</option>
+              <option value="GBP/JPY">GBP/JPY</option>
+              <option value="XAU/USD">XAU/USD</option>
+            </select>
+            <select class="pill" id="adminTfSelect" aria-label="Minuteur / Timeframe">
+              <optgroup label="Secondes (Turbo)">
+                <option value="S5">S5 · 5 sec</option>
+                <option value="S10">S10 · 10 sec</option>
+                <option value="S15">S15 · 15 sec</option>
+                <option value="S30">S30 · 30 sec</option>
+              </optgroup>
+              <optgroup label="Minutes (Scalping / Intraday)">
+                <option value="M1" selected>M1 · 1 min</option>
+                <option value="M2">M2 · 2 min</option>
+                <option value="M3">M3 · 3 min</option>
+                <option value="M5">M5 · 5 min</option>
+                <option value="M10">M10 · 10 min</option>
+                <option value="M15">M15 · 15 min</option>
+                <option value="M30">M30 · 30 min</option>
+              </optgroup>
+              <optgroup label="Heures / Jour (Swing)">
+                <option value="H1">H1 · 1 h</option>
+                <option value="H4">H4 · 4 h</option>
+                <option value="D1">D1 · 1 jour</option>
+              </optgroup>
+            </select>
+          </div>
+          <div class="inline-actions">
+            <span class="pill mono" id="adminNextSignalTimer">Prochain M1 : —</span>
+            <span class="pill" id="adminSignalsUpdated">Analyse IA autonome en attente…</span>
+            <button class="btn btn-sm" id="refreshSignalsBtn" type="button" data-i18n="refreshSignals">Actualiser l’analyse IA</button>
+            <button class="btn secondary btn-sm hidden" id="syncAiToDbBtn" type="button">Sauvegarder snapshot IA</button>
+          </div>
+        </div>
+        <div class="notice" style="margin-bottom:16px">
+          <strong>Moteur IA Autonome actif (S5 à D1) :</strong> choisissez le marché et le minuteur dans la liste ; chaque bougie émet un signal `BUY` ou `SELL` vérifié automatiquement à la clôture.
+        </div>
+        <div class="layout2">
+          <div class="card" id="adminPocketCard">
+            <h3 class="section-title">Pocket Option</h3>
+            <div id="adminPocketSignals"></div>
+          </div>
+          <div class="card" id="adminForexCard">
+            <h3 class="section-title">Forex</h3>
+            <div id="adminForexSignals"></div>
+          </div>
+        </div>
+        <div class="notice hidden" id="adminLastVerifNotif" style="margin-top:16px"></div>
+        <p class="footer" data-i18n="risk">Le trading comporte des risques. Les signaux sont des informations analytiques, sans garantie.</p>
+      </section>
+
+      <section id="admin-page-pwa" class="hidden">
+        <div class="eyebrow">PWA &amp; SYSTÈME</div>
+        <h1 class="heading" data-i18n="pwaControlTitle">Contrôle Général de la PWA</h1>
+        <p class="sub" data-i18n="pwaControlSub">Pilotez la disponibilité globale, les flux IA et le Service Worker.</p>
+        <div class="layout2">
+          <div class="card">
+            <h3 class="section-title" data-i18n="platformSwitches">Interrupteurs Plateforme</h3>
+            <div class="toggle-row">
+              <div>
+                <strong>Mode Maintenance</strong>
+                <div class="metric">Suspend l’accès client tout en gardant le portail Admin actif</div>
+              </div>
+              <button class="btn btn-sm" id="toggleMaintenanceBtn" type="button">Plateforme : OUVERTE</button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Flux Pocket Option</strong>
+                <div class="metric">Active ou coupe les prédictions Pocket Option pour tous</div>
+              </div>
+              <button class="btn btn-sm" id="togglePocketBtn" type="button">Pocket Option : ACTIF</button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Flux Forex</strong>
+                <div class="metric">Active ou coupe les prédictions Forex pour tous</div>
+              </div>
+              <button class="btn btn-sm" id="toggleForexBtn" type="button">Forex : ACTIF</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="section-title" data-i18n="globalNoticeTitle">Annonce Globale &amp; Cache PWA</h3>
+            <div class="field">
+              <label for="globalNoticeInput">Message affiché sur le Portail Client</label>
+              <input id="globalNoticeInput" type="text" placeholder="Ex: Maintenance prévue à 22h00 UTC">
+            </div>
+            <button class="btn btn-sm" id="saveGlobalNoticeBtn" type="button">Enregistrer l’annonce</button>
+            <div style="height:16px"></div>
+            <div class="metric" id="adminSwStatus">Vérification du Service Worker…</div>
+            <div class="inline-actions" style="margin-top:12px">
+              <button class="btn secondary btn-sm" id="forceSwUpdateBtn" type="button">Mettre à jour SW</button>
+              <button class="btn secondary btn-sm" id="clearCacheBtn" type="button">Vider cache local</button>
+              <button class="btn danger btn-sm" id="resetDemoBtn" type="button">Réinitialiser démo</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="footer">ASTRATRADE AI · Administration · Trading involves substantial risk. No profit or accuracy is guaranteed.</div>
+    </div>
+  </main>
+</div>
+<script type="module" src="./js/admin.js"></script>
+</body>
+</html>

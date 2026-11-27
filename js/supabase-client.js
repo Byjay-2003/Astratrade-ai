@@ -1,0 +1,508 @@
+import { APP_CONFIG, isSupabaseConfigured } from "./config.js";
+
+const PLAN_META = {
+  first: { key: "first", label: "Premier mois", durationDays: 30, htg: 1250 },
+  annual: { key: "annual", label: "Plan annuel", durationDays: 365, htg: 10250 },
+  renewal: { key: "renewal", label: "Renouvellement mensuel", durationDays: 30, htg: 1000 }
+};
+
+let clientInstance = null;
+
+function normalizeSupabaseUrl(raw) {
+  return String(raw || "")
+    .trim()
+    .replace(/\/rest\/v1\/?$/i, "")
+    .replace(/\/+$/, "");
+}
+
+/**
+ * Lazily initialize the browser Supabase client only when public keys are configured.
+ */
+export async function getSupabaseClient() {
+  if (!isSupabaseConfigured()) return null;
+  if (clientInstance) return clientInstance;
+
+  const baseUrl = normalizeSupabaseUrl(APP_CONFIG.SUPABASE_URL);
+  const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+  clientInstance = createClient(baseUrl, APP_CONFIG.SUPABASE_ANON_KEY, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true
+    }
+  });
+  return clientInstance;
+}
+
+/**
+ * Verify current session with Supabase Auth and inspect server-assigned app_metadata.role.
+ */
+export async function getAuthContext() {
+  const sb = await getSupabaseClient();
+  if (!sb) {
+    return { configured: false, user: null, isAdmin: false };
+  }
+
+  const { data: sessionData } = await sb.auth.getSession();
+  if (!sessionData?.session) {
+    return { configured: true, user: null, isAdmin: false };
+  }
+
+  const { data, error } = await sb.auth.getUser();
+  if (error || !data?.user) {
+    return { configured: true, user: null, isAdmin: false };
+  }
+
+  return {
+    configured: true,
+    user: data.user,
+    isAdmin: data.user.app_metadata?.role === "admin"
+  };
+}
+
+export async function signInWithPassword(email, password) {
+  const sb = await getSupabaseClient();
+  if (!sb) throw new Error("Supabase non configuré");
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+  const user = data.user;
+  return {
+    user,
+    isAdmin: user?.app_metadata?.role === "admin"
+  };
+}
+
+export async function signUpWithEmail(fullName, email, password) {
+  const sb = await getSupabaseClient();
+  if (!sb) throw new Error("Supabase non configuré");
+  const { data, error } = await sb.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        full_name: fullName || email.split("@")[0]
+      }
+    }
+  });
+  if (error) throw error;
+  return {
+    user: data.user,
+    session: data.session,
+    needsEmailConfirm: Boolean(data.user && !data.session)
+  };
+}
+
+export async function signOutUser() {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  await sb.auth.signOut();
+}
+
+export async function fetchPwaConfigDb() {
+  const sb = await getSupabaseClient();
+  if (!sb) return null;
+  const { data, error } = await sb
+    .from("pwa_config")
+    .select("*")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error || !data) return null;
+  return {
+    maintenanceMode: Boolean(data.maintenance_mode),
+    pocketOptionEnabled: Boolean(data.pocket_option_enabled),
+    forexEnabled: Boolean(data.forex_enabled),
+    globalNotice: data.global_notice || "",
+    swVersion: data.sw_version || "astratrade-shell-v3",
+    updatedAt: data.updated_at
+  };
+}
+
+/**
+ * Load ONLY the authenticated client's profile, subscriptions, payments, and global PWA config.
+ */
+export async function fetchClientBundle(user) {
+  const sb = await getSupabaseClient();
+  if (!sb || !user) return null;
+
+  const [profileRes, subsRes, paymentsRes, cfg] = await Promise.all([
+    sb.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+    sb.from("subscriptions").select("*, plans(label)").eq("user_id", user.id).order("created_at", { ascending: false }),
+    sb.from("payments").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
+    fetchPwaConfigDb()
+  ]);
+
+  const subs = subsRes.data || [];
+  const nowMs = Date.now();
+  const activeSub = subs.find(
+    (s) => s.status === "active" && (!s.expires_at || new Date(s.expires_at).getTime() > nowMs)
+  );
+  const latestSub = activeSub || subs[0] || null;
+  const history = subs.map((s) => ({
+    id: s.id,
+    planLabel: s.plans?.label || PLAN_META[s.plan_key]?.label || s.plan_key,
+    amountLabel: s.amount_label,
+    method: s.payment_method,
+    status: s.status,
+    startedAt: s.started_at || s.created_at,
+    expiresAt: s.expires_at
+  }));
+
+  const profileName =
+    profileRes.data?.full_name ||
+    user.user_metadata?.full_name ||
+    user.email.split("@")[0];
+
+  return {
+    clientRecord: {
+      id: user.id,
+      name: profileName,
+      email: user.email,
+      planKey: latestSub?.plan_key || null,
+      planLabel: latestSub ? (latestSub.plans?.label || PLAN_META[latestSub.plan_key]?.label || latestSub.plan_key) : "Aucun plan",
+      status: latestSub?.status || "inactive",
+      startedAt: latestSub?.started_at || null,
+      expiresAt: latestSub?.expires_at || null,
+      amountLabel: latestSub?.amount_label || "—",
+      method: latestSub?.payment_method || "—",
+      history
+    },
+    payments: paymentsRes.data || [],
+    pwaConfig: cfg || {
+      maintenanceMode: false,
+      pocketOptionEnabled: true,
+      forexEnabled: true,
+      globalNotice: "",
+      swVersion: "astratrade-shell-v3"
+    }
+  };
+}
+
+/**
+ * Submit a pending subscription & payment request for server/admin verification.
+ */
+export async function submitClientPaymentDb(userId, planKey, providerTxId = "") {
+  const sb = await getSupabaseClient();
+  const plan = PLAN_META[planKey];
+  if (!sb || !plan) throw new Error("Plan invalide");
+
+  const currency = "HTG";
+  const method = "MonCash";
+  const amountLabel = `${plan.htg.toLocaleString("en-US")} HTG`;
+
+  const { data: sub, error: subErr } = await sb
+    .from("subscriptions")
+    .insert({
+      user_id: userId,
+      plan_key: plan.key,
+      status: "pending",
+      amount_label: amountLabel,
+      payment_method: method,
+      started_at: null,
+      expires_at: null
+    })
+    .select()
+    .single();
+
+  if (subErr) throw subErr;
+
+  const paymentRow = {
+    user_id: userId,
+    subscription_id: sub.id,
+    plan_key: plan.key,
+    provider: method,
+    amount_label: amountLabel,
+    amount_htg: plan.htg,
+    currency,
+    status: "pending"
+  };
+  if (providerTxId) {
+    paymentRow.provider_tx_id = providerTxId;
+  }
+
+  const { error: payErr } = await sb.from("payments").insert(paymentRow);
+
+  if (payErr) throw payErr;
+  return { plan, amountLabel, method };
+}
+
+/**
+ * Fetch live signals from Supabase ONLY when online.
+ */
+export async function fetchSignalsDb(pwaConfig) {
+  if (!navigator.onLine) return null;
+  const sb = await getSupabaseClient();
+  if (!sb) return null;
+
+  const nowIso = new Date().toISOString();
+  const { data, error } = await sb
+    .from("signals")
+    .select("*")
+    .eq("is_live", true)
+    .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  if (error) {
+    console.warn("Signals query blocked or failed:", error.message);
+    return { pocketOption: [], forex: [], generatedAt: new Date().toLocaleTimeString(), empty: true };
+  }
+
+  const rows = data || [];
+  const pocketOption = pwaConfig.pocketOptionEnabled
+    ? rows
+      .filter((r) => r.market === "pocket_option")
+      .map((r) => ({
+        id: r.id,
+        pair: r.pair,
+        timeframe: r.timeframe || "1 min",
+        action: r.direction,
+        confidence: r.confidence || 85,
+        time: new Date(r.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      }))
+    : [];
+
+  const forex = pwaConfig.forexEnabled
+    ? rows
+      .filter((r) => r.market === "forex")
+      .map((r) => ({
+        id: r.id,
+        pair: r.pair,
+        action: r.direction,
+        entry: r.entry_price || "—",
+        tp: r.take_profit || "—",
+        sl: r.stop_loss || "—",
+        confidence: r.confidence || 85,
+        time: new Date(r.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      }))
+    : [];
+
+  return {
+    pocketOption,
+    forex,
+    empty: rows.length === 0,
+    generatedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+  };
+}
+
+/**
+ * Admin: load all users, subscriptions, payments, PWA config, and live signals.
+ */
+export async function fetchAdminBundle() {
+  const sb = await getSupabaseClient();
+  if (!sb) return null;
+
+  const [profilesRes, subsRes, paymentsRes, cfg, signalsData] = await Promise.all([
+    sb.from("profiles").select("*").order("created_at", { ascending: false }),
+    sb.from("subscriptions").select("*, plans(label)").order("created_at", { ascending: false }),
+    sb.from("payments").select("*").order("created_at", { ascending: false }),
+    fetchPwaConfigDb(),
+    sb.from("signals").select("*").eq("is_live", true).order("created_at", { ascending: false }).limit(20)
+  ]);
+
+  if (profilesRes.error) throw profilesRes.error;
+  if (subsRes.error) throw subsRes.error;
+  if (paymentsRes.error) throw paymentsRes.error;
+  if (signalsData.error) throw signalsData.error;
+
+  const profiles = profilesRes.data || [];
+  const subs = subsRes.data || [];
+  const payments = paymentsRes.data || [];
+  const profileById = new Map(profiles.map((p) => [p.id, p]));
+
+  const users = profiles.map((p) => {
+    const userSubs = subs.filter((s) => s.user_id === p.id);
+    const latest = userSubs[0] || null;
+    return {
+      id: p.id,
+      latestSubscriptionId: latest?.id || null,
+      name: p.full_name || p.email.split("@")[0],
+      email: p.email,
+      planKey: latest?.plan_key || null,
+      planLabel: latest ? (latest.plans?.label || PLAN_META[latest.plan_key]?.label || latest.plan_key) : "Aucun plan",
+      status: latest?.status || "inactive",
+      startedAt: latest?.started_at || null,
+      expiresAt: latest?.expires_at || null,
+      amountLabel: latest?.amount_label || "—",
+      method: latest?.payment_method || "—"
+    };
+  });
+
+  const mappedPayments = payments.map((pay) => ({
+    id: pay.id,
+    userId: pay.user_id,
+    subscriptionId: pay.subscription_id,
+    planKey: pay.plan_key,
+    userEmail: profileById.get(pay.user_id)?.email || pay.user_id,
+    method: pay.provider,
+    amountLabel: pay.amount_label,
+    htgValue: Number(pay.amount_htg || String(pay.amount_label || "").replace(/[^\d]/g, "") || 0),
+    status: pay.status,
+    createdAt: pay.created_at
+  }));
+
+  return {
+    users,
+    payments: mappedPayments,
+    pwaConfig: cfg || {
+      maintenanceMode: false,
+      pocketOptionEnabled: true,
+      forexEnabled: true,
+      globalNotice: "",
+      swVersion: "astratrade-shell-v3"
+    },
+    rawSignals: signalsData.data || []
+  };
+}
+
+export async function adminUserActionDb(userId, latestSubscriptionId, action) {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const now = Date.now();
+
+  if (action === "activate30" || action === "activate365") {
+    const days = action === "activate365" ? 365 : 30;
+    const plan = action === "activate365" ? PLAN_META.annual : PLAN_META.first;
+    const { error } = await sb.from("subscriptions").insert({
+      user_id: userId,
+      plan_key: plan.key,
+      status: "active",
+      amount_label: `${plan.htg.toLocaleString("en-US")} HTG`,
+      payment_method: "Admin",
+      started_at: new Date(now).toISOString(),
+      expires_at: new Date(now + days * 24 * 60 * 60 * 1000).toISOString()
+    });
+    if (error) throw error;
+    return;
+  }
+
+  if (!latestSubscriptionId) return;
+
+  if (action === "cut") {
+    const { error } = await sb
+      .from("subscriptions")
+      .update({ status: "cut" })
+      .eq("id", latestSubscriptionId);
+    if (error) throw error;
+  } else if (action === "reactivate") {
+    const { data: sub } = await sb
+      .from("subscriptions")
+      .select("expires_at")
+      .eq("id", latestSubscriptionId)
+      .single();
+    const hasFuture = sub?.expires_at && new Date(sub.expires_at).getTime() > now;
+    const { error } = await sb
+      .from("subscriptions")
+      .update({ status: hasFuture ? "active" : "expired" })
+      .eq("id", latestSubscriptionId);
+    if (error) throw error;
+  }
+}
+
+export async function adminPaymentActionDb(payment, action) {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const now = new Date();
+  const nextStatus = action === "verify" ? "verified" : "rejected";
+
+  const { error: payErr } = await sb
+    .from("payments")
+    .update({
+      status: nextStatus,
+      verified_at: nextStatus === "verified" ? now.toISOString() : null
+    })
+    .eq("id", payment.id);
+  if (payErr) throw payErr;
+
+  if (nextStatus === "verified" && payment.subscriptionId) {
+    const days = PLAN_META[payment.planKey]?.durationDays || 30;
+    const expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
+    const { error: subErr } = await sb
+      .from("subscriptions")
+      .update({
+        status: "active",
+        started_at: now.toISOString(),
+        expires_at: expiresAt
+      })
+      .eq("id", payment.subscriptionId);
+    if (subErr) throw subErr;
+  }
+}
+
+export async function adminUpdatePwaConfigDb(patch) {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const payload = {};
+  if (typeof patch.maintenanceMode === "boolean") payload.maintenance_mode = patch.maintenanceMode;
+  if (typeof patch.pocketOptionEnabled === "boolean") payload.pocket_option_enabled = patch.pocketOptionEnabled;
+  if (typeof patch.forexEnabled === "boolean") payload.forex_enabled = patch.forexEnabled;
+  if (typeof patch.globalNotice === "string") payload.global_notice = patch.globalNotice;
+
+  const { error } = await sb.from("pwa_config").update(payload).eq("id", 1);
+  if (error) throw error;
+}
+
+export async function adminPublishSignalDb(signal) {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const { error } = await sb.from("signals").insert({
+    market: signal.market,
+    pair: signal.pair,
+    timeframe: signal.timeframe || null,
+    direction: signal.direction,
+    entry_price: signal.entry_price || null,
+    take_profit: signal.take_profit || null,
+    stop_loss: signal.stop_loss || null,
+    confidence: Number(signal.confidence || 86),
+    is_live: true
+  });
+  if (error) throw error;
+}
+
+export async function adminRemoveSignalDb(signalId) {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const { error } = await sb
+    .from("signals")
+    .update({ is_live: false })
+    .eq("id", signalId);
+  if (error) throw error;
+}
+
+/**
+ * Subscribe to real-time Postgres changes for an authenticated client.
+ */
+export async function subscribeClientRealtime(userId, onChange) {
+  const sb = await getSupabaseClient();
+  if (!sb || !userId) return () => { };
+
+  const channel = sb
+    .channel(`client-live-${userId}`)
+    .on("postgres_changes", { event: "*", schema: "public", table: "pwa_config" }, onChange)
+    .on("postgres_changes", { event: "*", schema: "public", table: "subscriptions", filter: `user_id=eq.${userId}` }, onChange)
+    .on("postgres_changes", { event: "*", schema: "public", table: "signals" }, onChange)
+    .subscribe();
+
+  return () => {
+    sb.removeChannel(channel);
+  };
+}
+
+/**
+ * Subscribe to real-time Postgres changes for the Admin portal.
+ */
+export async function subscribeAdminRealtime(onChange) {
+  const sb = await getSupabaseClient();
+  if (!sb) return () => { };
+
+  const channel = sb
+    .channel("admin-live-board")
+    .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, onChange)
+    .on("postgres_changes", { event: "*", schema: "public", table: "subscriptions" }, onChange)
+    .on("postgres_changes", { event: "*", schema: "public", table: "payments" }, onChange)
+    .on("postgres_changes", { event: "*", schema: "public", table: "pwa_config" }, onChange)
+    .on("postgres_changes", { event: "*", schema: "public", table: "signals" }, onChange)
+    .subscribe();
+
+  return () => {
+    sb.removeChannel(channel);
+  };
+}

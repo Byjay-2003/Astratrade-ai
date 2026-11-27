@@ -1,0 +1,740 @@
+import { setLang, initSavedLang } from "./i18n.js";
+import { initPWA, updateNetworkStatus } from "./pwa.js";
+import { isSupabaseConfigured } from "./config.js";
+import {
+  PLANS,
+  loadState,
+  saveState,
+  resetDemoState,
+  subscribeState,
+  formatRemainingTime
+} from "./store.js";
+import { initMarketWatch } from "./market.js";
+import { generateAutonomousSignals, getCandleWindowInfo, getLastVerification } from "./ai-engine.js";
+import {
+  getAuthContext,
+  signOutUser,
+  fetchAdminBundle,
+  adminUserActionDb,
+  adminPaymentActionDb,
+  adminUpdatePwaConfigDb,
+  adminPublishSignalDb,
+  subscribeAdminRealtime
+} from "./supabase-client.js";
+
+const ADMIN_SESSION_KEY = "astratrade_admin_unlocked_v1";
+const DEMO_ADMIN_EMAIL = "admin@astratrade.ai";
+const DEMO_ADMIN_CODE = "ASTRATRADE-ADMIN";
+
+const usingSupabase = isSupabaseConfigured();
+let state = loadState();
+let supabaseAdminData = null;
+let userFilter = "all";
+let searchQuery = "";
+let selectedAdminTf = "M1";
+let selectedAdminMarket = "all";
+let selectedAdminPair = "all";
+let lastAdminCandleMs = null;
+let signalIntervalId = null;
+let unsubscribeAdminRealtime = null;
+
+function showAdminNotice(msg) {
+  const el = document.getElementById("adminActionNotice");
+  if (!el) return;
+  if (!msg) {
+    el.classList.add("hidden");
+    return;
+  }
+  el.textContent = msg;
+  el.classList.remove("hidden");
+}
+
+function isAdminUnlockedLocal() {
+  return sessionStorage.getItem(ADMIN_SESSION_KEY) === "1";
+}
+
+function setAdminUnlockedLocal(unlocked) {
+  if (unlocked) {
+    sessionStorage.setItem(ADMIN_SESSION_KEY, "1");
+  } else {
+    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  }
+  syncAuthGateLocal();
+}
+
+function syncAuthGateLocal() {
+  const gate = document.getElementById("adminAuthGate");
+  const shell = document.getElementById("adminShell");
+  const unlocked = isAdminUnlockedLocal();
+  if (gate) gate.classList.toggle("hidden", unlocked);
+  if (shell) shell.classList.toggle("hidden", !unlocked);
+  if (unlocked) {
+    renderAll();
+    startRealtimeSignalLoop();
+  } else {
+    stopRealtimeSignalLoop();
+  }
+}
+
+export function showAdminPage(page) {
+  document.querySelectorAll('[id^="admin-page-"]').forEach((section) => {
+    section.classList.add("hidden");
+  });
+  const target = document.getElementById("admin-page-" + page);
+  if (target) {
+    target.classList.remove("hidden");
+  }
+  document.querySelectorAll("#adminNav button").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.page === page);
+  });
+}
+
+function getActiveAdminData() {
+  return usingSupabase && supabaseAdminData ? supabaseAdminData : state;
+}
+
+function statusBadge(status) {
+  const labels = {
+    active: "Active",
+    pending: "Pending",
+    expired: "Expired",
+    cut: "Cut",
+    verified: "Verified",
+    rejected: "Rejected",
+    inactive: "Inactive"
+  };
+  const cls = status === "verified" ? "active" : status === "rejected" ? "expired" : status;
+  return `<span class="status ${cls}">${labels[status] || status}</span>`;
+}
+
+function renderOverview() {
+  const data = getActiveAdminData();
+  const users = data.users || [];
+  const payments = data.payments || [];
+  const activeCount = users.filter((u) => u.status === "active").length;
+  const cutOrExpired = users.filter((u) => u.status === "cut" || u.status === "expired").length;
+  const pendingCount = users.filter((u) => u.status === "pending").length;
+  const totalRevenue = payments
+    .filter((p) => p.status === "verified")
+    .reduce((sum, p) => {
+      const val =
+        typeof p.htgValue === "number"
+          ? p.htgValue
+          : Number(String(p.amountLabel || "").replace(/[^\d]/g, "") || 0);
+      return sum + val;
+    }, 0);
+
+  document.getElementById("kpiTotalUsers").textContent = String(users.length);
+  document.getElementById("kpiActivePlans").textContent = String(activeCount);
+  document.getElementById("kpiCutPending").textContent = `${cutOrExpired} / ${pendingCount}`;
+  document.getElementById("kpiRevenue").textContent = `${totalRevenue.toLocaleString("en-US")} HTG`;
+
+  const paymentsWrap = document.getElementById("adminRecentPayments");
+  if (!paymentsWrap) return;
+
+  if (payments.length === 0) {
+    paymentsWrap.innerHTML = `<div class="metric">Aucun paiement enregistré pour le moment.</div>`;
+    return;
+  }
+
+  paymentsWrap.innerHTML = payments
+    .map((pay) => {
+      const actions =
+        pay.status === "pending"
+          ? `<div class="inline-actions">
+               <button class="btn btn-sm" data-pay-action="verify" data-pay-id="${pay.id}">Valider</button>
+               <button class="btn secondary btn-sm" data-pay-action="reject" data-pay-id="${pay.id}">Refuser</button>
+             </div>`
+          : statusBadge(pay.status);
+      return `
+        <div class="signal">
+          <div>
+            <strong>${pay.method} · ${pay.amountLabel}</strong>
+            <div class="metric">${pay.userEmail}</div>
+          </div>
+          ${actions}
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderUsersTable() {
+  const tbody = document.getElementById("adminUsersBody");
+  if (!tbody) return;
+
+  const users = getActiveAdminData().users || [];
+  const q = searchQuery.trim().toLowerCase();
+  const filtered = users.filter((u) => {
+    const matchStatus = userFilter === "all" || u.status === userFilter;
+    const matchQuery =
+      !q ||
+      u.name.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      u.planLabel.toLowerCase().includes(q);
+    return matchStatus && matchQuery;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" class="metric">Aucun utilisateur trouvé pour ce filtre.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered
+    .map((user) => {
+      const rem = user.status === "active" ? formatRemainingTime(user.expiresAt) : null;
+      const effectiveStatus = rem && rem.expired ? "expired" : user.status;
+      const remaining =
+        effectiveStatus === "active" && rem
+          ? rem.text
+          : effectiveStatus === "cut"
+          ? "Coupé par admin"
+          : effectiveStatus === "expired"
+          ? "Expiré"
+          : "—";
+
+      return `
+        <tr>
+          <td><strong>${user.name}</strong></td>
+          <td>${user.email}</td>
+          <td>${user.planLabel} <span class="metric">(${user.amountLabel})</span></td>
+          <td>${statusBadge(effectiveStatus)}</td>
+          <td class="mono">${remaining}</td>
+          <td>
+            <div class="inline-actions">
+              <button class="btn btn-sm" data-user-action="activate30" data-user-id="${user.id}">+30j</button>
+              <button class="btn secondary btn-sm" data-user-action="activate365" data-user-id="${user.id}">+1 an</button>
+              ${
+                user.status === "cut"
+                  ? `<button class="btn secondary btn-sm" data-user-action="reactivate" data-user-id="${user.id}">Réactiver</button>`
+                  : `<button class="btn danger btn-sm" data-user-action="cut" data-user-id="${user.id}">Couper</button>`
+              }
+            </div>
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+}
+
+async function renderSignals(forceRefresh = false) {
+  const offlineNotice = document.getElementById("adminSignalsOffline");
+  const poCard = document.getElementById("adminPocketCard");
+  const fxCard = document.getElementById("adminForexCard");
+  const poWrap = document.getElementById("adminPocketSignals");
+  const fxWrap = document.getElementById("adminForexSignals");
+  const updatedEl = document.getElementById("adminSignalsUpdated");
+  const timerEl = document.getElementById("adminNextSignalTimer");
+  const verifEl = document.getElementById("adminLastVerifNotif");
+  const syncBtn = document.getElementById("syncAiToDbBtn");
+  const cfg = getActiveAdminData().pwaConfig;
+
+  if (syncBtn) {
+    syncBtn.classList.toggle("hidden", !usingSupabase);
+  }
+
+  const win = getCandleWindowInfo(selectedAdminTf);
+  const data = generateAutonomousSignals(cfg, selectedAdminTf, forceRefresh);
+
+  if (!data) {
+    if (offlineNotice) offlineNotice.classList.remove("hidden");
+    if (poWrap) poWrap.innerHTML = `<div class="metric">Connexion internet requise pour les prédictions IA en temps réel.</div>`;
+    if (fxWrap) fxWrap.innerHTML = `<div class="metric">Connexion internet requise pour les prédictions IA en temps réel.</div>`;
+    if (updatedEl) updatedEl.textContent = "Hors ligne";
+    if (timerEl) timerEl.textContent = "Hors ligne";
+    if (verifEl) verifEl.classList.add("hidden");
+    return;
+  }
+
+  lastAdminCandleMs = data.candleStartMs;
+  if (offlineNotice) offlineNotice.classList.add("hidden");
+  if (timerEl) timerEl.textContent = `Prochain ${win.tf} : ${win.remainingText}`;
+  if (updatedEl) updatedEl.textContent = `Bougie ${data.candleLabel} · ${data.engine}`;
+
+  const showPo = selectedAdminMarket === "all" || selectedAdminMarket === "pocket_option";
+  const showFx = selectedAdminMarket === "all" || selectedAdminMarket === "forex";
+  if (poCard) poCard.classList.toggle("hidden", !showPo);
+  if (fxCard) fxCard.classList.toggle("hidden", !showFx);
+
+  const filterPair = (items) =>
+    selectedAdminPair === "all"
+      ? items
+      : items.filter((s) => s.pair === selectedAdminPair);
+
+  if (poWrap && showPo) {
+    const poItems = filterPair(data.pocketOption);
+    if (!cfg.pocketOptionEnabled) {
+      poWrap.innerHTML = `<div class="notice">Flux Pocket Option désactivé depuis le Contrôle Général PWA.</div>`;
+    } else if (!poItems.length) {
+      poWrap.innerHTML = `<div class="metric">Aucune paire Pocket Option sélectionnée pour ce filtre.</div>`;
+    } else {
+      poWrap.innerHTML = poItems
+        .map(
+          (s) => `
+          <div class="signal">
+            <div>
+              <strong>${s.pair} · ${s.timeframe}</strong>
+              <div class="signal-meta">Entrée ${s.entry} · ${s.reason} · Confiance ${s.confidence}% · ${s.time}</div>
+            </div>
+            <span class="tag ${s.action === "SELL" ? "sell" : ""}">${s.action}</span>
+          </div>`
+        )
+        .join("");
+    }
+  }
+
+  if (fxWrap && showFx) {
+    const fxItems = filterPair(data.forex);
+    if (!cfg.forexEnabled) {
+      fxWrap.innerHTML = `<div class="notice">Flux Forex désactivé depuis le Contrôle Général PWA.</div>`;
+    } else if (!fxItems.length) {
+      fxWrap.innerHTML = `<div class="metric">Aucune paire Forex sélectionnée pour ce filtre.</div>`;
+    } else {
+      fxWrap.innerHTML = fxItems
+        .map(
+          (s) => `
+          <div class="signal">
+            <div>
+              <strong>${s.pair} · ${s.timeframe}</strong>
+              <div class="signal-meta">Entrée ${s.entry} · TP ${s.tp} · SL ${s.sl} · ${s.reason} · ${s.confidence}%</div>
+            </div>
+            <span class="tag ${s.action === "SELL" ? "sell" : ""}">${s.action}</span>
+          </div>`
+        )
+        .join("");
+    }
+  }
+
+  if (verifEl) {
+    const last = getLastVerification(selectedAdminTf, selectedAdminMarket, selectedAdminPair);
+    if (!last) {
+      verifEl.className = "notice";
+      verifEl.textContent = `⏳ En attente de clôture de la bougie ${selectedAdminTf} pour vérifier si la prédiction était bonne ou non.`;
+    } else if (last.status === "verified") {
+      verifEl.className = "notice verif-ok";
+      verifEl.textContent = `✔ Vérifié — Prédiction précédente BONNE (${last.market} · ${last.pair} · ${last.action} à ${last.time}) : Entrée ${last.entry} → Clôture ${last.exit}`;
+    } else {
+      verifEl.className = "notice verif-fail";
+      verifEl.textContent = `✖ Non vérifié — Prédiction précédente PAS BONNE (${last.market} · ${last.pair} · ${last.action} à ${last.time}) : Entrée ${last.entry} → Clôture ${last.exit}`;
+    }
+  }
+}
+
+function renderPwaControl() {
+  const cfg = getActiveAdminData().pwaConfig;
+  const maintBtn = document.getElementById("toggleMaintenanceBtn");
+  const poBtn = document.getElementById("togglePocketBtn");
+  const fxBtn = document.getElementById("toggleForexBtn");
+  const noticeInput = document.getElementById("globalNoticeInput");
+  const swStatusEl = document.getElementById("adminSwStatus");
+  const resetBtn = document.getElementById("resetDemoBtn");
+
+  if (resetBtn) {
+    resetBtn.classList.toggle("hidden", usingSupabase);
+  }
+  if (maintBtn) {
+    maintBtn.textContent = cfg.maintenanceMode ? "Maintenance : ACTIVÉE" : "Plateforme : OUVERTE";
+    maintBtn.className = cfg.maintenanceMode ? "btn danger btn-sm" : "btn btn-sm";
+  }
+  if (poBtn) {
+    poBtn.textContent = cfg.pocketOptionEnabled ? "Pocket Option : ACTIF" : "Pocket Option : COUPÉ";
+    poBtn.className = cfg.pocketOptionEnabled ? "btn btn-sm" : "btn secondary btn-sm";
+  }
+  if (fxBtn) {
+    fxBtn.textContent = cfg.forexEnabled ? "Forex : ACTIF" : "Forex : COUPÉ";
+    fxBtn.className = cfg.forexEnabled ? "btn btn-sm" : "btn secondary btn-sm";
+  }
+  if (noticeInput && document.activeElement !== noticeInput) {
+    noticeInput.value = cfg.globalNotice || "";
+  }
+  if (swStatusEl) {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistration().then((reg) => {
+        swStatusEl.textContent = reg
+          ? `Service Worker actif (${cfg.swVersion}) · Scope: ${reg.scope}`
+          : `Service Worker non enregistré (${cfg.swVersion})`;
+      });
+    } else {
+      swStatusEl.textContent = "Service Worker non supporté par ce navigateur";
+    }
+  }
+}
+
+async function renderAll() {
+  if (usingSupabase) {
+    supabaseAdminData = await fetchAdminBundle();
+  } else {
+    state = loadState();
+  }
+  renderOverview();
+  renderUsersTable();
+  await renderSignals();
+  renderPwaControl();
+}
+
+function startRealtimeSignalLoop() {
+  stopRealtimeSignalLoop();
+  signalIntervalId = window.setInterval(() => {
+    if (!usingSupabase && !isAdminUnlockedLocal()) return;
+    if (navigator.onLine) {
+      const win = getCandleWindowInfo(selectedAdminTf);
+      const timerEl = document.getElementById("adminNextSignalTimer");
+      if (timerEl) timerEl.textContent = `Prochain ${win.tf} : ${win.remainingText}`;
+      if (lastAdminCandleMs !== null && win.candleStartMs !== lastAdminCandleMs) {
+        renderUsersTable();
+        renderSignals(false);
+      }
+    }
+  }, 1000);
+}
+
+function stopRealtimeSignalLoop() {
+  if (signalIntervalId) {
+    clearInterval(signalIntervalId);
+    signalIntervalId = null;
+  }
+}
+
+async function applyUserAction(userId, action) {
+  const users = getActiveAdminData().users || [];
+  const user = users.find((u) => u.id === userId);
+  if (!user) return;
+
+  if (usingSupabase) {
+    try {
+      await adminUserActionDb(userId, user.latestSubscriptionId, action);
+      showAdminNotice(`Action appliquée pour ${user.email}.`);
+      await renderAll();
+    } catch (err) {
+      showAdminNotice(`Erreur action utilisateur : ${err.message}`);
+    }
+    return;
+  }
+
+  const now = Date.now();
+  if (action === "activate30" || action === "activate365") {
+    const days = action === "activate365" ? 365 : 30;
+    const plan = action === "activate365" ? PLANS.annual : PLANS.first;
+    user.planKey = plan.key;
+    user.planLabel = plan.label;
+    user.status = "active";
+    user.startedAt = new Date(now).toISOString();
+    user.expiresAt = new Date(now + days * 24 * 60 * 60 * 1000).toISOString();
+    user.amountLabel = `${plan.htg.toLocaleString("en-US")} HTG`;
+    user.history.unshift({
+      id: "hist-" + now,
+      planLabel: plan.label,
+      amountLabel: user.amountLabel,
+      method: user.method || "Admin",
+      status: "active",
+      startedAt: user.startedAt,
+      expiresAt: user.expiresAt
+    });
+  } else if (action === "cut") {
+    user.status = "cut";
+    if (user.history[0]) user.history[0].status = "cut";
+  } else if (action === "reactivate") {
+    const hasFuture = user.expiresAt && new Date(user.expiresAt).getTime() > now;
+    user.status = hasFuture ? "active" : "expired";
+    if (user.history[0]) user.history[0].status = user.status;
+  }
+
+  saveState(state);
+  await renderAll();
+}
+
+async function applyPaymentAction(payId, action) {
+  const payments = getActiveAdminData().payments || [];
+  const pay = payments.find((p) => p.id === payId);
+  if (!pay) return;
+
+  if (usingSupabase) {
+    try {
+      await adminPaymentActionDb(pay, action);
+      showAdminNotice(`Paiement mis à jour (${action === "verify" ? "validé" : "refusé"}).`);
+      await renderAll();
+    } catch (err) {
+      showAdminNotice(`Erreur paiement : ${err.message}`);
+    }
+    return;
+  }
+
+  pay.status = action === "verify" ? "verified" : "rejected";
+  const user = state.users.find((u) => u.id === pay.userId || u.email === pay.userEmail);
+  if (user && action === "verify") {
+    const now = Date.now();
+    user.status = "active";
+    user.startedAt = new Date(now).toISOString();
+    user.expiresAt = new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString();
+    if (user.history[0]) {
+      user.history[0].status = "active";
+      user.history[0].startedAt = user.startedAt;
+      user.history[0].expiresAt = user.expiresAt;
+    }
+  }
+  saveState(state);
+  await renderAll();
+}
+
+// Navigation & controls
+document.getElementById("language").addEventListener("change", (event) => {
+  setLang(event.target.value);
+  updateNetworkStatus();
+});
+
+document.querySelectorAll("#adminNav button").forEach((btn) => {
+  btn.addEventListener("click", () => showAdminPage(btn.dataset.page));
+});
+
+document.getElementById("adminLoginForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const email = document.getElementById("adminEmailInput").value.trim().toLowerCase();
+  const code = document.getElementById("adminCodeInput").value.trim();
+  const errEl = document.getElementById("adminGateError");
+
+  if (email === DEMO_ADMIN_EMAIL && code === DEMO_ADMIN_CODE) {
+    if (errEl) errEl.classList.add("hidden");
+    setAdminUnlockedLocal(true);
+  } else if (errEl) {
+    errEl.classList.remove("hidden");
+  }
+});
+
+document.getElementById("adminDemoUnlockBtn").addEventListener("click", () => {
+  setAdminUnlockedLocal(true);
+});
+
+document.getElementById("adminLogoutBtn").addEventListener("click", async () => {
+  if (usingSupabase) {
+    if (unsubscribeAdminRealtime) {
+      unsubscribeAdminRealtime();
+      unsubscribeAdminRealtime = null;
+    }
+    await signOutUser();
+    window.location.replace("./");
+    return;
+  }
+  setAdminUnlockedLocal(false);
+});
+
+document.getElementById("adminUserSearch").addEventListener("input", (event) => {
+  searchQuery = event.target.value;
+  renderUsersTable();
+});
+
+document.querySelectorAll("[data-user-filter]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    userFilter = btn.dataset.userFilter;
+    document.querySelectorAll("[data-user-filter]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.userFilter === userFilter);
+    });
+    renderUsersTable();
+  });
+});
+
+document.getElementById("adminUsersBody").addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-user-action]");
+  if (!btn) return;
+  applyUserAction(btn.dataset.userId, btn.dataset.userAction);
+});
+
+document.getElementById("adminRecentPayments").addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-pay-action]");
+  if (!btn) return;
+  applyPaymentAction(btn.dataset.payId, btn.dataset.payAction);
+});
+
+document.getElementById("refreshSignalsBtn").addEventListener("click", () => renderSignals(true));
+
+const adminTfSelect = document.getElementById("adminTfSelect");
+if (adminTfSelect) {
+  adminTfSelect.addEventListener("change", (event) => {
+    selectedAdminTf = event.target.value;
+    lastAdminCandleMs = null;
+    renderSignals(false);
+  });
+}
+
+const adminMarketFilterEl = document.getElementById("adminMarketFilter");
+if (adminMarketFilterEl) {
+  adminMarketFilterEl.addEventListener("change", (event) => {
+    selectedAdminMarket = event.target.value;
+    renderSignals(false);
+  });
+}
+
+const adminPairFilterEl = document.getElementById("adminPairFilter");
+if (adminPairFilterEl) {
+  adminPairFilterEl.addEventListener("change", (event) => {
+    selectedAdminPair = event.target.value;
+    renderSignals(false);
+  });
+}
+
+const syncAiBtn = document.getElementById("syncAiToDbBtn");
+if (syncAiBtn) {
+  syncAiBtn.addEventListener("click", async () => {
+    if (!usingSupabase) return;
+    const cfg = getActiveAdminData().pwaConfig;
+    const snapshot = generateAutonomousSignals(cfg, selectedAdminTf, false);
+    if (!snapshot) {
+      showAdminNotice("Connexion internet requise pour analyser le marché.");
+      return;
+    }
+    try {
+      const inserts = [
+        ...snapshot.pocketOption.map((s) =>
+          adminPublishSignalDb({
+            market: "pocket_option",
+            pair: s.pair,
+            timeframe: s.timeframe,
+            direction: s.action,
+            confidence: s.confidence
+          })
+        ),
+        ...snapshot.forex.map((s) =>
+          adminPublishSignalDb({
+            market: "forex",
+            pair: s.pair,
+            direction: s.action,
+            entry_price: s.entry,
+            take_profit: s.tp,
+            stop_loss: s.sl,
+            confidence: s.confidence
+          })
+        )
+      ];
+      await Promise.all(inserts);
+      showAdminNotice("Analyse IA du marché enregistrée dans Supabase.");
+    } catch (err) {
+      showAdminNotice(`Erreur synchronisation IA : ${err.message}`);
+    }
+  });
+}
+
+document.getElementById("toggleMaintenanceBtn").addEventListener("click", async () => {
+  const cfg = getActiveAdminData().pwaConfig;
+  const nextVal = !cfg.maintenanceMode;
+  try {
+    if (usingSupabase) {
+      await adminUpdatePwaConfigDb({ maintenanceMode: nextVal });
+    } else {
+      state.pwaConfig.maintenanceMode = nextVal;
+      saveState(state);
+    }
+    showAdminNotice(nextVal ? "Mode maintenance activé." : "Plateforme ouverte aux clients.");
+    await renderAll();
+  } catch (err) {
+    showAdminNotice(`Erreur maintenance : ${err.message}`);
+  }
+});
+
+document.getElementById("togglePocketBtn").addEventListener("click", async () => {
+  const cfg = getActiveAdminData().pwaConfig;
+  const nextVal = !cfg.pocketOptionEnabled;
+  try {
+    if (usingSupabase) {
+      await adminUpdatePwaConfigDb({ pocketOptionEnabled: nextVal });
+    } else {
+      state.pwaConfig.pocketOptionEnabled = nextVal;
+      saveState(state);
+    }
+    showAdminNotice(`Flux Pocket Option ${nextVal ? "activé" : "coupé"}.`);
+    await renderAll();
+  } catch (err) {
+    showAdminNotice(`Erreur flux Pocket Option : ${err.message}`);
+  }
+});
+
+document.getElementById("toggleForexBtn").addEventListener("click", async () => {
+  const cfg = getActiveAdminData().pwaConfig;
+  const nextVal = !cfg.forexEnabled;
+  try {
+    if (usingSupabase) {
+      await adminUpdatePwaConfigDb({ forexEnabled: nextVal });
+    } else {
+      state.pwaConfig.forexEnabled = nextVal;
+      saveState(state);
+    }
+    showAdminNotice(`Flux Forex ${nextVal ? "activé" : "coupé"}.`);
+    await renderAll();
+  } catch (err) {
+    showAdminNotice(`Erreur flux Forex : ${err.message}`);
+  }
+});
+
+document.getElementById("saveGlobalNoticeBtn").addEventListener("click", async () => {
+  const val = document.getElementById("globalNoticeInput").value.trim();
+  try {
+    if (usingSupabase) {
+      await adminUpdatePwaConfigDb({ globalNotice: val });
+    } else {
+      state.pwaConfig.globalNotice = val;
+      saveState(state);
+    }
+    showAdminNotice(val ? "Annonce globale mise à jour." : "Annonce globale effacée.");
+    await renderAll();
+  } catch (err) {
+    showAdminNotice(`Erreur annonce globale : ${err.message}`);
+  }
+});
+
+document.getElementById("forceSwUpdateBtn").addEventListener("click", async () => {
+  if (!("serviceWorker" in navigator)) return;
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (reg) {
+    await reg.update();
+    if (reg.waiting) {
+      reg.waiting.postMessage({ type: "SKIP_WAITING" });
+    }
+    renderPwaControl();
+  }
+});
+
+document.getElementById("clearCacheBtn").addEventListener("click", async () => {
+  if ("caches" in window) {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((k) => caches.delete(k)));
+    renderPwaControl();
+  }
+});
+
+document.getElementById("resetDemoBtn").addEventListener("click", async () => {
+  state = resetDemoState();
+  await renderAll();
+});
+
+window.addEventListener("online", renderSignals);
+window.addEventListener("offline", renderSignals);
+if (!usingSupabase) {
+  subscribeState((nextState) => {
+    state = nextState;
+    if (isAdminUnlockedLocal()) renderAll();
+  });
+}
+
+async function bootstrapAdmin() {
+  initSavedLang();
+  initPWA();
+  initMarketWatch();
+  if (usingSupabase) {
+    const ctx = await getAuthContext();
+    if (!ctx.user || !ctx.isAdmin) {
+      window.location.replace("./?page=account");
+      return;
+    }
+    const gate = document.getElementById("adminAuthGate");
+    const shell = document.getElementById("adminShell");
+    const logoutBtn = document.getElementById("adminLogoutBtn");
+    if (gate) gate.classList.add("hidden");
+    if (shell) shell.classList.remove("hidden");
+    if (logoutBtn) logoutBtn.textContent = "Déconnexion";
+    await renderAll();
+    unsubscribeAdminRealtime = await subscribeAdminRealtime(() => renderAll());
+    startRealtimeSignalLoop();
+    return;
+  }
+  syncAuthGateLocal();
+}
+
+bootstrapAdmin();
