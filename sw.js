@@ -1,4 +1,4 @@
-const CACHE_NAME = "astratrade-shell-v14";
+const CACHE_NAME = "astratrade-shell-v15";
 
 const APP_SHELL = [
   "./",
@@ -82,7 +82,28 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static assets: Stale-while-revalidate
+  // Code/styles/manifest: Network-first so HTML & JS versions never go out of sync, cache fallback offline
+  const isCodeOrStyle =
+    url.pathname.includes("/js/") ||
+    url.pathname.includes("/styles/") ||
+    url.pathname.endsWith("/manifest.json");
+
+  if (isCodeOrStyle) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok && response.type === "basic") {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Icons & static media: Stale-while-revalidate
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)

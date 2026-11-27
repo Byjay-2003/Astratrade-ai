@@ -51,3 +51,18 @@ alter table public.payments
 
 alter table public.payments alter column currency set default 'HTG';
 alter table public.payments alter column provider set default 'MonCash';
+
+-- 4. Ensure profiles can be self-healed and backfill any auth.users missing from public.profiles
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own"
+  on public.profiles for insert
+  to authenticated
+  with check ((select auth.uid()) = id);
+
+insert into public.profiles (id, full_name, email)
+select
+  u.id,
+  coalesce(u.raw_user_meta_data ->> 'full_name', split_part(u.email, '@', 1)),
+  u.email
+from auth.users u
+on conflict (id) do nothing;

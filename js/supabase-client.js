@@ -179,10 +179,26 @@ export async function fetchClientBundle(user) {
 /**
  * Submit a pending subscription & payment request for server/admin verification.
  */
-export async function submitClientPaymentDb(userId, planKey, providerTxId = "") {
+export async function submitClientPaymentDb(userId, planKey, providerTxId = "", userEmail = "", fullName = "") {
   const sb = await getSupabaseClient();
   const plan = PLAN_META[planKey];
   if (!sb || !plan) throw new Error("Plan invalide");
+
+  // Ensure a profile row exists if the user signed up before the trigger was added
+  if (userEmail) {
+    await sb
+      .from("profiles")
+      .upsert(
+        {
+          id: userId,
+          email: userEmail,
+          full_name: fullName || userEmail.split("@")[0]
+        },
+        { onConflict: "id", ignoreDuplicates: true }
+      )
+      .then(() => null)
+      .catch(() => null);
+  }
 
   const currency = "HTG";
   const method = "MonCash";

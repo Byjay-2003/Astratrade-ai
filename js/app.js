@@ -34,6 +34,7 @@ let state = loadState();
 let authUser = null;
 let supabaseBundle = null;
 let selectedPlanKey = null;
+let returnToPlansAfterAuth = false;
 let selectedSignalTf = "M1";
 let selectedMarketFilter = "all";
 let selectedPairFilter = "all";
@@ -128,7 +129,7 @@ export function selectPlan(planKey) {
   if (amountEl && amounts[planKey]) {
     amountEl.textContent = amounts[planKey];
   }
-  const section = document.getElementById("page-plans");
+  const section = document.getElementById("manualPaymentCard") || document.getElementById("page-plans");
   if (section) {
     section.scrollIntoView({ behavior: "smooth" });
   }
@@ -670,7 +671,12 @@ document.getElementById("accountAuthForm").addEventListener("submit", async (eve
       unsubscribeRealtime = await subscribeClientRealtime(authUser.id, () => refreshDataAndRender(true));
       await refreshDataAndRender(true);
       showAccountMessage(`Connecté en tant que ${user.email}.`);
-      showPage("client");
+      if (returnToPlansAfterAuth) {
+        returnToPlansAfterAuth = false;
+        showPage("plans");
+      } else {
+        showPage("client");
+      }
     } catch (err) {
       showAccountMessage(`Erreur de connexion : ${err.message}`);
     }
@@ -727,7 +733,12 @@ document.getElementById("accountRegisterBtn").addEventListener("click", async ()
       unsubscribeRealtime = await subscribeClientRealtime(authUser.id, () => refreshDataAndRender(true));
       await refreshDataAndRender(true);
       showAccountMessage(`Compte créé et connecté : ${email}.`);
-      showPage("client");
+      if (returnToPlansAfterAuth) {
+        returnToPlansAfterAuth = false;
+        showPage("plans");
+      } else {
+        showPage("client");
+      }
     } catch (err) {
       showAccountMessage(`Erreur d’inscription : ${err.message}`);
     }
@@ -779,32 +790,42 @@ if (whatsappProofBtn) {
   });
 }
 
-document.getElementById("submitManualPaymentBtn").addEventListener("click", async () => {
+const submitManualBtn = document.getElementById("submitManualPaymentBtn");
+if (submitManualBtn) submitManualBtn.addEventListener("click", async () => {
   const emailInput = document.getElementById("paymentEmail");
   const method = "MonCash";
   const feedback = document.getElementById("paymentFeedback");
 
   if (!selectedPlanKey || !PLANS[selectedPlanKey]) {
-    feedback.textContent = "Veuillez sélectionner un plan ci-dessus.";
-    feedback.classList.remove("hidden");
+    if (feedback) {
+      feedback.textContent = "Veuillez d’abord cliquer sur « Choisir » sur l’un des 3 plans ci-dessus.";
+      feedback.classList.remove("hidden");
+      feedback.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
     return;
   }
 
   if (usingSupabase) {
     if (!authUser) {
-      feedback.textContent = "Veuillez d’abord vous connecter dans « Mon compte » avant d’enregistrer votre demande.";
-      feedback.classList.remove("hidden");
+      returnToPlansAfterAuth = true;
+      if (feedback) {
+        feedback.textContent = "Veuillez d’abord vous connecter ou créer un compte dans « Mon compte » avant d’enregistrer votre demande.";
+        feedback.classList.remove("hidden");
+      }
+      showAccountMessage("Connectez-vous (ou créez un compte) pour enregistrer votre demande de plan, puis validez sur la page Plans.");
       showPage("account");
       return;
     }
     try {
-      const res = await submitClientPaymentDb(authUser.id, selectedPlanKey);
+      const res = await submitClientPaymentDb(authUser.id, selectedPlanKey, "", authUser.email, authUser.user_metadata?.full_name);
       feedback.textContent = `Demande enregistrée en attente (${res.plan.label} · ${res.amountLabel}). Contactez-nous sur WhatsApp (${PAYMENT_CONTACT.whatsappDisplay}) pour que nous puissions valider votre demande.`;
       feedback.classList.remove("hidden");
+      feedback.scrollIntoView({ behavior: "smooth", block: "nearest" });
       await refreshDataAndRender(true);
     } catch (err) {
       feedback.textContent = `Erreur lors de l’enregistrement : ${err.message}`;
       feedback.classList.remove("hidden");
+      feedback.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
     return;
   }

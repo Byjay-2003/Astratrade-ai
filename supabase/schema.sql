@@ -190,6 +190,11 @@ create policy "profiles_select_own_or_admin"
     or (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin')
   );
 
+create policy "profiles_insert_own"
+  on public.profiles for insert
+  to authenticated
+  with check ((select auth.uid()) = id);
+
 create policy "profiles_update_own"
   on public.profiles for update
   to authenticated
