@@ -111,7 +111,17 @@ export const translations = {
     publishSignalTitle: "Publier une prédiction IA en temps réel (Supabase)",
     publishSignalBtn: "Publier le signal en direct",
     moncashRefLabel: "Référence / ID transaction MonCash (optionnel)",
-    payWithMonCash: "Payer avec MonCash"
+    payWithMonCash: "Payer avec MonCash",
+    manualMoncashNotice: "Nous avons un petit souci avec les paiements directs MonCash. Veuillez payer en entrant le numéro affiché ci-dessous, puis envoyez la preuve de paiement sur WhatsApp.",
+    moncashNumberLabel: "Numéro MonCash",
+    moncashOwnerLabel: "Nom du bénéficiaire",
+    amountToSendLabel: "Montant à payer",
+    whatsappProofLabel: "Numéro WhatsApp (envoi de preuve)",
+    copyBtnLabel: "Copier",
+    sendWhatsappProof: "Envoyer la preuve sur WhatsApp",
+    submitPendingTransfer: "Enregistrer ma demande (En attente)",
+    whatsappValidateNote: "Contactez-nous pour que nous puissions valider votre demande.",
+    contactWhatsappBtn: "Contacter sur WhatsApp (48325556)"
   },
   ht: {
     navDashboard: "◫ Tablo bò",
@@ -225,7 +235,17 @@ export const translations = {
     publishSignalTitle: "Pibliye yon prediksyon IA an tan reyèl (Supabase)",
     publishSignalBtn: "Pibliye siyal la",
     moncashRefLabel: "Referans / ID tranzaksyon MonCash (opsyonèl)",
-    payWithMonCash: "Peye ak MonCash"
+    payWithMonCash: "Peye ak MonCash",
+    manualMoncashNotice: "Nou gen yon ti pwoblèm tanporè ak peman dirèk MonCash yo. Tanpri peye lè w antre nimewo ki afiche anba a, epi voye prèv peman an sou WhatsApp.",
+    moncashNumberLabel: "Nimewo MonCash",
+    moncashOwnerLabel: "Non mèt kont lan",
+    amountToSendLabel: "Montan pou peye",
+    whatsappProofLabel: "Nimewo WhatsApp (pou voye prèv)",
+    copyBtnLabel: "Kopye",
+    sendWhatsappProof: "Voye prèv la sou WhatsApp",
+    submitPendingTransfer: "Anrejistre demann mwen (An atant)",
+    whatsappValidateNote: "Kontakte nou pou nou ka valide demann ou an.",
+    contactWhatsappBtn: "Kontakte sou WhatsApp (48325556)"
   },
   en: {
     navDashboard: "◫ Dashboard",
@@ -339,7 +359,17 @@ export const translations = {
     publishSignalTitle: "Publish real-time AI prediction (Supabase)",
     publishSignalBtn: "Publish live signal",
     moncashRefLabel: "MonCash transaction reference / ID (optional)",
-    payWithMonCash: "Pay with MonCash"
+    payWithMonCash: "Pay with MonCash",
+    manualMoncashNotice: "We are experiencing a temporary issue with direct MonCash checkout. Please pay by sending to the MonCash number shown below, then send your payment proof on WhatsApp.",
+    moncashNumberLabel: "MonCash Number",
+    moncashOwnerLabel: "Account Holder Name",
+    amountToSendLabel: "Amount to pay",
+    whatsappProofLabel: "WhatsApp Number (send proof)",
+    copyBtnLabel: "Copy",
+    sendWhatsappProof: "Send proof on WhatsApp",
+    submitPendingTransfer: "Register my request (Pending)",
+    whatsappValidateNote: "Contact us so we can validate your request.",
+    contactWhatsappBtn: "Contact on WhatsApp (48325556)"
   },
   es: {
     navDashboard: "◫ Panel",
@@ -453,7 +483,17 @@ export const translations = {
     publishSignalTitle: "Publicar predicción IA en tiempo real (Supabase)",
     publishSignalBtn: "Publicar señal en vivo",
     moncashRefLabel: "Referencia / ID de transacción MonCash (opcional)",
-    payWithMonCash: "Pagar con MonCash"
+    payWithMonCash: "Pagar con MonCash",
+    manualMoncashNotice: "Tenemos un inconveniente temporal con los pagos directos de MonCash. Por favor paga enviando al número mostrado abajo y envía tu comprobante por WhatsApp.",
+    moncashNumberLabel: "Número MonCash",
+    moncashOwnerLabel: "Nombre del titular",
+    amountToSendLabel: "Monto a pagar",
+    whatsappProofLabel: "Número WhatsApp (enviar comprobante)",
+    copyBtnLabel: "Copiar",
+    sendWhatsappProof: "Enviar comprobante por WhatsApp",
+    submitPendingTransfer: "Registrar mi solicitud (Pendiente)",
+    whatsappValidateNote: "Contáctanos para que podamos validar tu solicitud.",
+    contactWhatsappBtn: "Contactar por WhatsApp (48325556)"
   }
 };
 

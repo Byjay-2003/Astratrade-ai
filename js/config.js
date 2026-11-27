@@ -9,6 +9,14 @@ export const APP_CONFIG = {
   SUPABASE_ANON_KEY: "sb_publishable_29WEceI965SbvQDsWIlvww_p5I5ZCVj"
 };
 
+/**
+ * Coordonnées WhatsApp affichées aux clients pour la validation des demandes.
+ */
+export const PAYMENT_CONTACT = {
+  whatsappDisplay: "48325556",
+  whatsappLinkNumber: "50948325556"
+};
+
 export function isSupabaseConfigured() {
   return Boolean(APP_CONFIG.SUPABASE_URL && APP_CONFIG.SUPABASE_ANON_KEY);
 }

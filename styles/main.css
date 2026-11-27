@@ -706,3 +706,68 @@ th {
   font-weight: 900;
   font-size: 13px;
 }
+
+.manual-pay-box {
+  margin: 14px 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: #0a1321;
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 12px;
+}
+
+.manual-pay-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.manual-pay-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.manual-pay-val {
+  font-size: 17px;
+  color: var(--gold);
+}
+
+.btn.btn-whatsapp {
+  background: linear-gradient(135deg, #25d366, #128c7e);
+  color: #071912;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+
+.whatsapp-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: #071912;
+  color: #25d366;
+  font-weight: 800;
+  font-size: 11px;
+}
+
+.wa-logo-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #25d3661f;
+  border: 1px solid #25d36655;
+  color: #25d366;
+  flex-shrink: 0;
+}

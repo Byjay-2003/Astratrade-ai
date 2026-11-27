@@ -8,7 +8,7 @@ import {
   getLastVerification,
   playSignalChime
 } from "./ai-engine.js";
-import { isSupabaseConfigured } from "./config.js";
+import { isSupabaseConfigured, PAYMENT_CONTACT } from "./config.js";
 import {
   PLANS,
   loadState,
@@ -124,14 +124,19 @@ export function selectPlan(planKey) {
   if (input && names[planKey]) {
     input.value = names[planKey];
   }
-  const btnLabel = document.getElementById("moncashBtnLabel");
-  if (btnLabel && amounts[planKey]) {
-    btnLabel.textContent = `Payer ${amounts[planKey]} avec MonCash`;
+  const amountEl = document.getElementById("displayMoncashAmount");
+  if (amountEl && amounts[planKey]) {
+    amountEl.textContent = amounts[planKey];
   }
   const section = document.getElementById("page-plans");
   if (section) {
     section.scrollIntoView({ behavior: "smooth" });
   }
+}
+
+function renderManualPaymentContact() {
+  const waEl = document.getElementById("displayWhatsappNumber");
+  if (waEl) waEl.textContent = PAYMENT_CONTACT.whatsappDisplay;
 }
 
 function renderGlobalNotices(cfg) {
@@ -758,12 +763,26 @@ document.querySelectorAll("[data-demo-client]").forEach((btn) => {
   });
 });
 
-document.getElementById("continuePaymentBtn").addEventListener("click", async () => {
+const whatsappProofBtn = document.getElementById("whatsappProofBtn");
+if (whatsappProofBtn) {
+  whatsappProofBtn.addEventListener("click", () => {
+    const emailInput = document.getElementById("paymentEmail");
+    const digits = String(PAYMENT_CONTACT.whatsappLinkNumber || "50948325556").replace(/[^\d]/g, "");
+    const plan = selectedPlanKey && PLANS[selectedPlanKey] ? PLANS[selectedPlanKey] : null;
+    const clientEmail = (emailInput && emailInput.value.trim()) || (authUser && authUser.email) || getClientEmailLocal() || "Non précisé";
+    const msg =
+      `Bonjour ASTRATRADE AI,\nJe souhaite valider ma demande d’abonnement :\n` +
+      `Compte e-mail : ${clientEmail}\n` +
+      `Plan : ${plan ? `${plan.label} (${plan.htg.toLocaleString("en-US")} HTG)` : "À préciser"}`;
+
+    window.open(`https://wa.me/${digits}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  });
+}
+
+document.getElementById("submitManualPaymentBtn").addEventListener("click", async () => {
   const emailInput = document.getElementById("paymentEmail");
-  const refInput = document.getElementById("moncashRefInput");
-  const method = document.getElementById("paymentMethod").value;
+  const method = "MonCash";
   const feedback = document.getElementById("paymentFeedback");
-  const providerTxId = refInput ? refInput.value.trim() : "";
 
   if (!selectedPlanKey || !PLANS[selectedPlanKey]) {
     feedback.textContent = "Veuillez sélectionner un plan ci-dessus.";
@@ -773,19 +792,18 @@ document.getElementById("continuePaymentBtn").addEventListener("click", async ()
 
   if (usingSupabase) {
     if (!authUser) {
-      feedback.textContent = "Veuillez d’abord vous connecter dans « Mon compte » avant de payer avec MonCash.";
+      feedback.textContent = "Veuillez d’abord vous connecter dans « Mon compte » avant d’enregistrer votre demande.";
       feedback.classList.remove("hidden");
       showPage("account");
       return;
     }
     try {
-      const res = await submitClientPaymentDb(authUser.id, selectedPlanKey, providerTxId);
-      feedback.textContent = `Paiement MonCash enregistré en attente (${res.plan.label} · ${res.amountLabel}${providerTxId ? ` · Réf ${providerTxId}` : ""}). L’accès sera activé après vérification serveur/administrateur.`;
+      const res = await submitClientPaymentDb(authUser.id, selectedPlanKey);
+      feedback.textContent = `Demande enregistrée en attente (${res.plan.label} · ${res.amountLabel}). Contactez-nous sur WhatsApp (${PAYMENT_CONTACT.whatsappDisplay}) pour que nous puissions valider votre demande.`;
       feedback.classList.remove("hidden");
-      if (refInput) refInput.value = "";
       await refreshDataAndRender(true);
     } catch (err) {
-      feedback.textContent = `Erreur lors de l’enregistrement MonCash : ${err.message}`;
+      feedback.textContent = `Erreur lors de l’enregistrement : ${err.message}`;
       feedback.classList.remove("hidden");
     }
     return;
@@ -884,6 +902,7 @@ async function bootstrap() {
   initSavedLang();
   initPWA();
   initMarketWatch();
+  renderManualPaymentContact();
   if (usingSupabase) {
     const ctx = await getAuthContext();
     if (ctx.user && ctx.isAdmin) {
