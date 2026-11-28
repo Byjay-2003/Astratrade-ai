@@ -10,10 +10,17 @@ const ASSETS = {
   "EUR/USD": { symbol: "EUR/USD", decimals: 4, tag: "Forex · EUR/USD" },
   "GBP/USD": { symbol: "GBP/USD", decimals: 4, tag: "Forex · GBP/USD" },
   "USD/JPY": { symbol: "USD/JPY", decimals: 2, tag: "Forex · USD/JPY" },
+  "EUR/JPY": { symbol: "EUR/JPY", decimals: 2, tag: "Forex · EUR/JPY" },
   "GBP/JPY": { symbol: "GBP/JPY", decimals: 2, tag: "Forex · GBP/JPY" },
+  "AUD/USD": { symbol: "AUD/USD", decimals: 4, tag: "Forex · AUD/USD" },
+  "USD/CAD": { symbol: "USD/CAD", decimals: 4, tag: "Forex · USD/CAD" },
+  "USD/CHF": { symbol: "USD/CHF", decimals: 4, tag: "Forex · USD/CHF" },
+  "EUR/GBP": { symbol: "EUR/GBP", decimals: 4, tag: "Forex · EUR/GBP" },
   "XAU/USD": { symbol: "XAU/USD", decimals: 2, tag: "Or · XAU/USD" },
   "BTC/USD": { symbol: "BTC/USD", decimals: 2, tag: "Crypto 24/7 · BTC/USD" },
-  "ETH/USD": { symbol: "ETH/USD", decimals: 2, tag: "Crypto 24/7 · ETH/USD" }
+  "ETH/USD": { symbol: "ETH/USD", decimals: 2, tag: "Crypto 24/7 · ETH/USD" },
+  "SOL/USD": { symbol: "SOL/USD", decimals: 2, tag: "Crypto 24/7 · SOL/USD" },
+  "LTC/USD": { symbol: "LTC/USD", decimals: 2, tag: "Crypto 24/7 · LTC/USD" }
 };
 
 let activeSymbol = "EUR/USD";
@@ -378,10 +385,27 @@ export function renderFocusedMarketView({
   panelEl.classList.toggle("hidden", !isFocused);
   if (!isFocused) return activePair;
 
-  const marketPairs =
-    marketFilter === "pocket_option"
-      ? ["EUR/USD", "GBP/USD", "USD/JPY", "BTC/USD", "ETH/USD"]
-      : ["EUR/USD", "GBP/JPY", "XAU/USD", "BTC/USD", "ETH/USD"];
+  const allRealPairs = [
+    "EUR/USD",
+    "GBP/USD",
+    "USD/JPY",
+    "EUR/JPY",
+    "GBP/JPY",
+    "AUD/USD",
+    "USD/CAD",
+    "USD/CHF",
+    "EUR/GBP",
+    "XAU/USD",
+    "BTC/USD",
+    "ETH/USD",
+    "SOL/USD",
+    "LTC/USD"
+  ];
+  const marketPairs = [...allRealPairs].sort((a, b) => {
+    const aLive = feedStatus.marketOpenBySymbol && feedStatus.marketOpenBySymbol[a] ? 1 : 0;
+    const bLive = feedStatus.marketOpenBySymbol && feedStatus.marketOpenBySymbol[b] ? 1 : 0;
+    return bLive - aLive;
+  });
 
   const liveFallback =
     marketPairs.find((sym) => feedStatus.marketOpenBySymbol && feedStatus.marketOpenBySymbol[sym]) ||

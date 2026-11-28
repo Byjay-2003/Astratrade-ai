@@ -186,10 +186,17 @@
               <option value="EUR/USD">EUR/USD</option>
               <option value="GBP/USD">GBP/USD</option>
               <option value="USD/JPY">USD/JPY</option>
+              <option value="EUR/JPY">EUR/JPY</option>
               <option value="GBP/JPY">GBP/JPY</option>
+              <option value="AUD/USD">AUD/USD</option>
+              <option value="USD/CAD">USD/CAD</option>
+              <option value="USD/CHF">USD/CHF</option>
+              <option value="EUR/GBP">EUR/GBP</option>
               <option value="XAU/USD">XAU/USD</option>
               <option value="BTC/USD">BTC/USD (24/7)</option>
               <option value="ETH/USD">ETH/USD (24/7)</option>
+              <option value="SOL/USD">SOL/USD (24/7)</option>
+              <option value="LTC/USD">LTC/USD (24/7)</option>
             </select>
             <select class="pill" id="adminTfSelect" aria-label="Minuteur / Timeframe">
               <optgroup label="Secondes (Turbo)">
@@ -217,7 +224,7 @@
           <div class="inline-actions">
             <span class="pill mono" id="adminNextSignalTimer">Prochain M1 : —</span>
             <span class="pill" id="adminSignalsUpdated">Analyse IA autonome en attente…</span>
-            <button class="pill chip-btn active" id="adminPrecisionToggle" type="button" title="Mode Haute Sélectivité">🎯 Strict : ON</button>
+            <button class="pill chip-btn active" id="adminPrecisionToggle" type="button" title="Cliquez pour basculer entre Strict (haute sélectivité) et Seuil >50%">🎯 Strict : ON</button>
             <button class="btn btn-sm" id="refreshSignalsBtn" type="button" data-i18n="refreshSignals">Actualiser l’analyse IA</button>
             <button class="btn secondary btn-sm hidden" id="syncAiToDbBtn" type="button">Sauvegarder snapshot IA</button>
           </div>

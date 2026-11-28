@@ -397,8 +397,8 @@ function renderDashboard(user, cfg) {
 
       const feedOk = navigator.onLine && !cfg.maintenanceMode && getMarketFeedStatus().dataReliable;
       const count =
-        (cfg.pocketOptionEnabled ? 5 : 0) +
-        (cfg.forexEnabled ? 5 : 0);
+        (cfg.pocketOptionEnabled ? 14 : 0) +
+        (cfg.forexEnabled ? 14 : 0);
       signalsCountEl.textContent = feedOk ? String(count) : "0";
       signalsSubEl.textContent = !navigator.onLine
         ? "Connexion internet requise"
@@ -709,8 +709,14 @@ async function renderSignals(user, cfg, forceRefresh = false) {
   const tagClassFor = (action) =>
     action === "NO TRADE" ? "notrade" : action === "SELL" || action === "PUT" ? "sell" : "";
 
+  const sortSignals = (items) =>
+    [...items].sort((a, b) => {
+      const rank = (s) => (s.isTrade ? 2 : s.rejectCode === "STALE_DATA" ? 0 : 1);
+      return rank(b) - rank(a);
+    });
+
   if (poWrap && showPo) {
-    const poItems = filterPair(data.pocketOption);
+    const poItems = sortSignals(filterPair(data.pocketOption));
     if (!cfg.pocketOptionEnabled) {
       poWrap.innerHTML = `<div class="notice">Flux Pocket Option temporairement coupé par l’administrateur.</div>`;
     } else if (!poItems.length) {
@@ -732,7 +738,7 @@ async function renderSignals(user, cfg, forceRefresh = false) {
   }
 
   if (fxWrap && showFx) {
-    const fxItems = filterPair(data.forex);
+    const fxItems = sortSignals(filterPair(data.forex));
     if (!cfg.forexEnabled) {
       fxWrap.innerHTML = `<div class="notice">Flux Forex temporairement coupé par l’administrateur.</div>`;
     } else if (!fxItems.length) {
@@ -992,7 +998,7 @@ const clientPrecisionBtn = document.getElementById("clientPrecisionToggle");
 if (clientPrecisionBtn) {
   clientPrecisionBtn.addEventListener("click", () => {
     clientStrictMode = !clientStrictMode;
-    clientPrecisionBtn.textContent = clientStrictMode ? "🎯 Strict : ON" : "⚡ Seuil ≥60%";
+    clientPrecisionBtn.textContent = clientStrictMode ? "🎯 Strict : ON" : "⚡ Seuil >50%";
     clientPrecisionBtn.classList.toggle("active", clientStrictMode);
     renderSignals(getCurrentUser(), getActiveConfig(), true);
   });

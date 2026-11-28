@@ -392,8 +392,14 @@ async function renderSignals(forceRefresh = false) {
   const tagClassFor = (action) =>
     action === "NO TRADE" ? "notrade" : action === "SELL" || action === "PUT" ? "sell" : "";
 
+  const sortSignals = (items) =>
+    [...items].sort((a, b) => {
+      const rank = (s) => (s.isTrade ? 2 : s.rejectCode === "STALE_DATA" ? 0 : 1);
+      return rank(b) - rank(a);
+    });
+
   if (poWrap && showPo) {
-    const poItems = filterPair(data.pocketOption);
+    const poItems = sortSignals(filterPair(data.pocketOption));
     if (!cfg.pocketOptionEnabled) {
       poWrap.innerHTML = `<div class="notice">Flux Pocket Option désactivé depuis le Contrôle Général PWA.</div>`;
     } else if (!poItems.length) {
@@ -415,7 +421,7 @@ async function renderSignals(forceRefresh = false) {
   }
 
   if (fxWrap && showFx) {
-    const fxItems = filterPair(data.forex);
+    const fxItems = sortSignals(filterPair(data.forex));
     if (!cfg.forexEnabled) {
       fxWrap.innerHTML = `<div class="notice">Flux Forex désactivé depuis le Contrôle Général PWA.</div>`;
     } else if (!fxItems.length) {
@@ -1094,7 +1100,7 @@ const adminPrecisionBtn = document.getElementById("adminPrecisionToggle");
 if (adminPrecisionBtn) {
   adminPrecisionBtn.addEventListener("click", () => {
     adminStrictMode = !adminStrictMode;
-    adminPrecisionBtn.textContent = adminStrictMode ? "🎯 Strict : ON" : "⚡ Seuil ≥60%";
+    adminPrecisionBtn.textContent = adminStrictMode ? "🎯 Strict : ON" : "⚡ Seuil >50%";
     adminPrecisionBtn.classList.toggle("active", adminStrictMode);
     renderSignals(true);
   });

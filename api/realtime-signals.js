@@ -12,10 +12,17 @@ const SYMBOLS = [
   { pair: "EUR/USD", yahoo: "EURUSD=X" },
   { pair: "GBP/USD", yahoo: "GBPUSD=X" },
   { pair: "USD/JPY", yahoo: "USDJPY=X" },
+  { pair: "EUR/JPY", yahoo: "EURJPY=X" },
   { pair: "GBP/JPY", yahoo: "GBPJPY=X" },
+  { pair: "AUD/USD", yahoo: "AUDUSD=X" },
+  { pair: "USD/CAD", yahoo: "USDCAD=X" },
+  { pair: "USD/CHF", yahoo: "USDCHF=X" },
+  { pair: "EUR/GBP", yahoo: "EURGBP=X" },
   { pair: "XAU/USD", yahoo: "GC=F" },
   { pair: "BTC/USD", yahoo: "BTC-USD", coinbase: "BTC-USD" },
-  { pair: "ETH/USD", yahoo: "ETH-USD", coinbase: "ETH-USD" }
+  { pair: "ETH/USD", yahoo: "ETH-USD", coinbase: "ETH-USD" },
+  { pair: "SOL/USD", yahoo: "SOL-USD", coinbase: "SOL-USD" },
+  { pair: "LTC/USD", yahoo: "LTC-USD", coinbase: "LTC-USD" }
 ];
 
 const TF_CONFIG = {

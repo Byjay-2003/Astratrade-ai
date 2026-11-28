@@ -363,7 +363,10 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
   // Filter 2: Consolidation / tight range (flat EMAs + compressed Bollinger bandwidth)
   const emaSpreadAtr = Math.abs(ema9 - ema21) / atr;
   const flatThreshold = Math.max(0.00018, (atr / lastBar.close) * 0.9);
-  if (bb.bandwidth < flatThreshold && emaSpreadAtr < 0.2) {
+  if (
+    (bb.bandwidth < flatThreshold && emaSpreadAtr < 0.22) ||
+    (bb.bandwidth < flatThreshold * 1.25 && emaSpreadAtr < 0.12)
+  ) {
     return makeNoTradeResult(
       symbol,
       decimals,
@@ -453,8 +456,8 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
     );
   }
 
-  const minRequiredScore = strictMode ? (htfAligned ? 76 : 82) : 60;
-  const minSpread = strictMode ? 26 : 18;
+  const minRequiredScore = strictMode ? (htfAligned ? 76 : 82) : 52;
+  const minSpread = strictMode ? 26 : 12;
 
   if (Math.abs(bullScore - bearScore) < minSpread || Math.max(bullScore, bearScore) < minRequiredScore) {
     return makeNoTradeResult(
@@ -707,12 +710,37 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
     return candleCache.get(cacheKey);
   }
 
-  const poPairs = ["EUR/USD", "GBP/USD", "USD/JPY", "BTC/USD", "ETH/USD"];
-  const fxPairs = ["EUR/USD", "GBP/JPY", "XAU/USD", "BTC/USD", "ETH/USD"];
+  const allRealPairs = [
+    "EUR/USD",
+    "GBP/USD",
+    "USD/JPY",
+    "EUR/JPY",
+    "GBP/JPY",
+    "AUD/USD",
+    "USD/CAD",
+    "USD/CHF",
+    "EUR/GBP",
+    "XAU/USD",
+    "BTC/USD",
+    "ETH/USD",
+    "SOL/USD",
+    "LTC/USD"
+  ];
+  const poPairs = allRealPairs;
+  const fxPairs = allRealPairs;
   const nowMs = getServerNowMs();
   const strictMode = hooks.strictMode !== false;
 
   const evaluatePair = (symbol, marketKey, isOtc = false) => {
+    const fallbackDec =
+      symbol.includes("JPY") ||
+      symbol.includes("XAU") ||
+      symbol.includes("BTC") ||
+      symbol.includes("ETH") ||
+      symbol.includes("SOL") ||
+      symbol.includes("LTC")
+        ? 2
+        : 4;
     if (!feedStatus.dataReliable) {
       const reason =
         feedStatus.reason ||
@@ -720,7 +748,7 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
       recordNoTradeEvent("DATA_UNSYNCHRONIZED");
       return makeNoTradeResult(
         symbol,
-        symbol.includes("JPY") || symbol.includes("XAU") ? 2 : 4,
+        fallbackDec,
         marketKey,
         win.tf,
         "DATA_UNSYNCHRONIZED",
@@ -731,7 +759,7 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
     const asset = snap[symbol];
     const analysis = analyzeOhlcCandles(asset?.bars || [], asset?.htfBars || [], {
       symbol,
-      decimals: asset?.decimals ?? 4,
+      decimals: asset?.decimals ?? fallbackDec,
       marketKey,
       tfCode: win.tf,
       nowMs,

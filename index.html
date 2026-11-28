@@ -90,6 +90,8 @@
                 <button class="pill chip-btn" type="button" data-market-pair="XAU/USD">XAU/USD</button>
                 <button class="pill chip-btn" type="button" data-market-pair="BTC/USD">BTC/USD</button>
                 <button class="pill chip-btn" type="button" data-market-pair="ETH/USD">ETH/USD</button>
+                <button class="pill chip-btn" type="button" data-market-pair="SOL/USD">SOL/USD</button>
+                <button class="pill chip-btn" type="button" data-market-pair="LTC/USD">LTC/USD</button>
               </div>
               <div class="filter-tabs" id="marketTimeframes">
                 <button class="pill chip-btn active" type="button" data-market-tf="1m">1m</button>
@@ -154,10 +156,17 @@
               <option value="EUR/USD">EUR/USD</option>
               <option value="GBP/USD">GBP/USD</option>
               <option value="USD/JPY">USD/JPY</option>
+              <option value="EUR/JPY">EUR/JPY</option>
               <option value="GBP/JPY">GBP/JPY</option>
+              <option value="AUD/USD">AUD/USD</option>
+              <option value="USD/CAD">USD/CAD</option>
+              <option value="USD/CHF">USD/CHF</option>
+              <option value="EUR/GBP">EUR/GBP</option>
               <option value="XAU/USD">XAU/USD</option>
               <option value="BTC/USD">BTC/USD (24/7)</option>
               <option value="ETH/USD">ETH/USD (24/7)</option>
+              <option value="SOL/USD">SOL/USD (24/7)</option>
+              <option value="LTC/USD">LTC/USD (24/7)</option>
             </select>
             <select class="pill" id="clientTfSelect" aria-label="Minuteur / Timeframe">
               <optgroup label="Secondes (Turbo)">
@@ -185,7 +194,7 @@
           <div class="inline-actions">
             <span class="pill mono" id="clientNextSignalTimer">Prochain M1 : —</span>
             <span class="pill" id="clientSignalsUpdated">—</span>
-            <button class="pill chip-btn active" id="clientPrecisionToggle" type="button" title="Mode Haute Sélectivité">🎯 Strict : ON</button>
+            <button class="pill chip-btn active" id="clientPrecisionToggle" type="button" title="Cliquez pour basculer entre Strict (haute sélectivité) et Seuil >50%">🎯 Strict : ON</button>
             <button class="pill" id="clientAlertToggleBtn" type="button">🔕 Alerte : OFF</button>
             <button class="btn btn-sm" id="clientRefreshSignalsBtn" type="button" data-i18n="refreshSignals">Actualiser les prédictions IA</button>
           </div>
