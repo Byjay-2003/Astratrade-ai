@@ -574,6 +574,37 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
 }
 
 /**
+ * Compute 1-minute automatic prediction cycle and 30-second start/entry countdown
+ * synchronized to the server UTC clock.
+ */
+export function getPredictionTimingInfo() {
+  const now = getServerNowMs();
+  const cycleMs = 60_000;
+  const cycleStartMs = Math.floor(now / cycleMs) * cycleMs;
+  const nextCycleMs = cycleStartMs + cycleMs;
+  const elapsedSec = Math.max(0, Math.min(59, Math.floor((now - cycleStartMs) / 1000)));
+  const entryRemainingSec = Math.max(0, 30 - elapsedSec);
+  const nextPredictionSec = Math.max(1, 60 - elapsedSec);
+  const pad = (n) => String(n).padStart(2, "0");
+
+  return {
+    cycleStartMs,
+    nextCycleMs,
+    elapsedSec,
+    inEntryWindow: entryRemainingSec > 0,
+    entryRemainingSec,
+    nextPredictionSec,
+    entryTimerText: `00:${pad(entryRemainingSec)}`,
+    nextPredictionText: `00:${pad(nextPredictionSec)}`,
+    emittedTimeText: new Date(cycleStartMs).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    })
+  };
+}
+
+/**
  * Compute candle window and live countdown for any supported trading timeframe (S5..D1).
  */
 export function getCandleWindowInfo(timeframe = "M1") {
@@ -698,6 +729,7 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
   if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
 
   const win = getCandleWindowInfo(timeframe);
+  const timing = getPredictionTimingInfo();
   const feedStatus = getMarketFeedStatus();
   const snap = getMarketSnapshot(win.tf);
 
@@ -705,7 +737,7 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
     verifyClosedPredictions(win.tf, win.candleStartMs, snap, hooks.onSignalSettled);
   }
 
-  const cacheKey = `${win.tf}:${win.candleStartMs}:${Boolean(pwaConfig.pocketOptionEnabled)}:${Boolean(pwaConfig.forexEnabled)}:${Boolean(hooks.strictMode !== false)}:${feedStatus.fetchedAt || "none"}`;
+  const cacheKey = `${win.tf}:${win.candleStartMs}:${timing.cycleStartMs}:${Boolean(pwaConfig.pocketOptionEnabled)}:${Boolean(pwaConfig.forexEnabled)}:${Boolean(hooks.strictMode !== false)}:${feedStatus.fetchedAt || "none"}`;
   if (!forceRefresh && candleCache.has(cacheKey)) {
     return candleCache.get(cacheKey);
   }
@@ -785,6 +817,8 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
         timeframeCode: win.tf,
         expirationSec: win.periodSec,
         candleStartMs: win.candleStartMs,
+        minuteBucket: timing.cycleStartMs,
+        emittedTime: timing.emittedTimeText,
         time: win.candleLabel
       };
     })
@@ -800,6 +834,8 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
         timeframeCode: win.tf,
         expirationSec: win.periodSec,
         candleStartMs: win.candleStartMs,
+        minuteBucket: timing.cycleStartMs,
+        emittedTime: timing.emittedTimeText,
         time: win.candleLabel
       };
     })
@@ -835,6 +871,8 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
     timeframe: win.tf,
     candleStartMs: win.candleStartMs,
     candleLabel: win.candleLabel,
+    minuteBucket: timing.cycleStartMs,
+    emittedTime: timing.emittedTimeText,
     dataReliable: feedStatus.dataReliable,
     marketOpen: feedStatus.marketOpen,
     feedReason: feedStatus.reason,

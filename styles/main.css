@@ -1270,6 +1270,26 @@ th {
   line-height: 1.45;
 }
 
+.focused-pred-timers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0;
+}
+
+.pred-entry-pill.open {
+  border-color: #21664c;
+  background: #123b32;
+  color: #6de0b0;
+  font-weight: 700;
+}
+
+.pred-entry-pill.closed {
+  border-color: #705d34;
+  background: #2b2519;
+  color: #f1ca78;
+}
+
 @media (max-width: 600px) {
   .promoters-kpis {
     grid-template-columns: 1fr;

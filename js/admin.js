@@ -16,7 +16,7 @@ import {
   calculatePromoterPayouts
 } from "./store.js";
 import { initMarketWatch, renderMarketWatch, setRealMarketFeed, getMarketFeedStatus, renderFocusedMarketView } from "./market.js";
-import { generateAutonomousSignals, getCandleWindowInfo, getLastVerification } from "./ai-engine.js";
+import { generateAutonomousSignals, getCandleWindowInfo, getPredictionTimingInfo, getLastVerification } from "./ai-engine.js";
 import { getPerformanceReport, mergeRemoteSignalLogs } from "./performance-engine.js";
 import {
   getAuthContext,
@@ -67,6 +67,8 @@ let selectedAdminPair = "all";
 let focusedAdminPair = "";
 let adminStrictMode = true;
 let lastAdminCandleMs = null;
+let lastAdminMinuteBucket = null;
+let isAdminSignalsRefreshing = false;
 let signalIntervalId = null;
 let unsubscribeAdminRealtime = null;
 
@@ -324,12 +326,14 @@ async function renderSignals(forceRefresh = false) {
   }
 
   const win = getCandleWindowInfo(selectedAdminTf);
+  const timing = getPredictionTimingInfo();
   const isNewCandle = lastAdminCandleMs !== null && lastAdminCandleMs !== win.candleStartMs;
-  if (forceRefresh || isNewCandle || adminFeedTf !== selectedAdminTf) {
-    await syncAdminMarketFeed(selectedAdminTf, forceRefresh || isNewCandle);
+  const isNewMinute = lastAdminMinuteBucket !== null && lastAdminMinuteBucket !== timing.cycleStartMs;
+  if (forceRefresh || isNewCandle || isNewMinute || adminFeedTf !== selectedAdminTf) {
+    await syncAdminMarketFeed(selectedAdminTf, forceRefresh || isNewCandle || isNewMinute);
   }
 
-  const data = generateAutonomousSignals(cfg, selectedAdminTf, forceRefresh, {
+  const data = generateAutonomousSignals(cfg, selectedAdminTf, forceRefresh || isNewMinute, {
     strictMode: adminStrictMode,
     onSignalEmitted: usingSupabase ? (entry) => upsertSignalLogDb(entry) : null,
     onSignalSettled: usingSupabase ? (entry) => upsertSignalLogDb(entry) : null
@@ -348,6 +352,7 @@ async function renderSignals(forceRefresh = false) {
   }
 
   lastAdminCandleMs = data.candleStartMs;
+  lastAdminMinuteBucket = data.minuteBucket || timing.cycleStartMs;
   if (offlineNotice) {
     if ((!data.dataReliable || !data.marketOpen) && data.feedReason) {
       offlineNotice.textContent = `⚠ ${data.feedReason}`;
@@ -356,8 +361,8 @@ async function renderSignals(forceRefresh = false) {
       offlineNotice.classList.add("hidden");
     }
   }
-  if (timerEl) timerEl.textContent = `Prochain ${win.tf} : ${win.remainingText}`;
-  if (updatedEl) updatedEl.textContent = `Bougie ${data.candleLabel} · ${data.engine}`;
+  if (timerEl) timerEl.textContent = `Nouvelle (1m) : ${timing.nextPredictionText} · ${win.tf} : ${win.remainingText}`;
+  if (updatedEl) updatedEl.textContent = `🕒 ${data.emittedTime || data.candleLabel} · ${data.engine}`;
 
   focusedAdminPair = renderFocusedMarketView({
     panelEl: document.getElementById("adminFocusedMarketPanel"),
@@ -410,8 +415,8 @@ async function renderSignals(forceRefresh = false) {
           (s) => `
           <div class="signal">
             <div>
-              <strong>${s.pair} · ${s.timeframe}</strong>
-              <div class="signal-meta">${s.isTrade ? `Entrée ${s.entry} · ` : ""}${s.reason}${s.isTrade ? ` · Score ${s.confidence}%` : ""} · ${s.time}</div>
+              <strong>${s.pair} · ${s.timeframe} · <span class="mono">🕒 ${s.emittedTime || s.time}</span></strong>
+              <div class="signal-meta">${s.isTrade ? `Entrée ${s.entry} · ` : ""}${s.reason}${s.isTrade ? ` · Score ${s.confidence}%` : ""} · <span class="mono" data-entry-countdown></span></div>
             </div>
             <span class="tag ${tagClassFor(s.action)}">${s.action}</span>
           </div>`
@@ -432,8 +437,8 @@ async function renderSignals(forceRefresh = false) {
           (s) => `
           <div class="signal">
             <div>
-              <strong>${s.pair} · ${s.timeframe}</strong>
-              <div class="signal-meta">${s.isTrade ? `Entrée ${s.entry} · TP ${s.tp} · SL ${s.sl} · ` : ""}${s.reason}${s.isTrade ? ` · Score ${s.confidence}%` : ""}</div>
+              <strong>${s.pair} · ${s.timeframe} · <span class="mono">🕒 ${s.emittedTime || s.time}</span></strong>
+              <div class="signal-meta">${s.isTrade ? `Entrée ${s.entry} · TP ${s.tp} · SL ${s.sl} · ` : ""}${s.reason}${s.isTrade ? ` · Score ${s.confidence}%` : ""} · <span class="mono" data-entry-countdown></span></div>
             </div>
             <span class="tag ${tagClassFor(s.action)}">${s.action}</span>
           </div>`
@@ -441,6 +446,8 @@ async function renderSignals(forceRefresh = false) {
         .join("");
     }
   }
+
+  syncAdminPredictionCountdowns();
 
   if (verifEl) {
     const perf = getPerformanceReport();
@@ -825,6 +832,20 @@ async function renderAll() {
   await loadPromotersData();
 }
 
+function syncAdminPredictionCountdowns() {
+  const timing = getPredictionTimingInfo();
+  document.querySelectorAll("#admin-page-signals [data-entry-countdown]").forEach((el) => {
+    el.classList.toggle("open", timing.inEntryWindow);
+    el.classList.toggle("closed", !timing.inEntryWindow);
+    el.textContent = timing.inEntryWindow
+      ? `⏱ Démarrez : ${timing.entryTimerText}`
+      : `⏸ Fenêtre 30s terminée · ${timing.nextPredictionText}`;
+  });
+  document.querySelectorAll("#admin-page-signals [data-next-pred-countdown]").forEach((el) => {
+    el.textContent = `🔄 Nouvelle (1m) : ${timing.nextPredictionText}`;
+  });
+}
+
 function startRealtimeSignalLoop() {
   stopRealtimeSignalLoop();
   signalIntervalId = window.setInterval(() => {
@@ -834,11 +855,21 @@ function startRealtimeSignalLoop() {
     }
     if (navigator.onLine) {
       const win = getCandleWindowInfo(selectedAdminTf);
+      const timing = getPredictionTimingInfo();
       const timerEl = document.getElementById("adminNextSignalTimer");
-      if (timerEl) timerEl.textContent = `Prochain ${win.tf} : ${win.remainingText}`;
-      if (lastAdminCandleMs !== null && win.candleStartMs !== lastAdminCandleMs) {
+      if (timerEl) {
+        timerEl.textContent = `Nouvelle (1m) : ${timing.nextPredictionText} · ${win.tf} : ${win.remainingText}`;
+      }
+      syncAdminPredictionCountdowns();
+
+      const candleChanged = lastAdminCandleMs !== null && win.candleStartMs !== lastAdminCandleMs;
+      const minuteChanged = lastAdminMinuteBucket !== null && timing.cycleStartMs !== lastAdminMinuteBucket;
+      if ((candleChanged || minuteChanged) && !isAdminSignalsRefreshing) {
+        isAdminSignalsRefreshing = true;
         renderUsersTable();
-        renderSignals(false);
+        renderSignals(true).finally(() => {
+          isAdminSignalsRefreshing = false;
+        });
       }
     }
   }, 1000);

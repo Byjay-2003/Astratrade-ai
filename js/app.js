@@ -4,6 +4,7 @@ import { initMarketWatch, renderMarketWatch, setRealMarketFeed, getMarketFeedSta
 import {
   generateAutonomousSignals,
   getCandleWindowInfo,
+  getPredictionTimingInfo,
   getSignalHistory,
   getLastVerification,
   playSignalChime
@@ -51,6 +52,8 @@ let selectedPairFilter = "all";
 let focusedClientPair = "";
 let clientStrictMode = true;
 let lastClientCandleMs = null;
+let lastClientMinuteBucket = null;
+let isClientSignalsRefreshing = false;
 let signalAlertEnabled = false;
 let countdownTimerId = null;
 let signalsTimerId = null;
@@ -638,12 +641,14 @@ async function renderSignals(user, cfg, forceRefresh = false) {
   }
 
   const win = getCandleWindowInfo(selectedSignalTf);
+  const timing = getPredictionTimingInfo();
   const isNewCandle = lastClientCandleMs !== null && lastClientCandleMs !== win.candleStartMs;
-  if (forceRefresh || isNewCandle || lastFeedTf !== selectedSignalTf) {
-    await syncRealMarketFeed(selectedSignalTf, forceRefresh || isNewCandle);
+  const isNewMinute = lastClientMinuteBucket !== null && lastClientMinuteBucket !== timing.cycleStartMs;
+  if (forceRefresh || isNewCandle || isNewMinute || lastFeedTf !== selectedSignalTf) {
+    await syncRealMarketFeed(selectedSignalTf, forceRefresh || isNewCandle || isNewMinute);
   }
 
-  const data = generateAutonomousSignals(cfg, selectedSignalTf, forceRefresh, {
+  const data = generateAutonomousSignals(cfg, selectedSignalTf, forceRefresh || isNewMinute, {
     strictMode: clientStrictMode
   });
 
@@ -659,7 +664,8 @@ async function renderSignals(user, cfg, forceRefresh = false) {
   }
 
   lastClientCandleMs = data.candleStartMs;
-  if (isNewCandle && signalAlertEnabled && [...data.pocketOption, ...data.forex].some((s) => s.isTrade)) {
+  lastClientMinuteBucket = data.minuteBucket || timing.cycleStartMs;
+  if ((isNewCandle || isNewMinute) && signalAlertEnabled && [...data.pocketOption, ...data.forex].some((s) => s.isTrade)) {
     playSignalChime();
   }
 
@@ -673,8 +679,8 @@ async function renderSignals(user, cfg, forceRefresh = false) {
   }
   if (liveBar) liveBar.classList.remove("hidden");
   if (switchBar) switchBar.classList.remove("hidden");
-  if (timerEl) timerEl.textContent = `Prochain ${win.tf} : ${win.remainingText}`;
-  if (updatedEl) updatedEl.textContent = `Bougie ${data.candleLabel} · ${data.engine}`;
+  if (timerEl) timerEl.textContent = `Nouvelle (1m) : ${timing.nextPredictionText} · ${win.tf} : ${win.remainingText}`;
+  if (updatedEl) updatedEl.textContent = `🕒 ${data.emittedTime || data.candleLabel} · ${data.engine}`;
 
   focusedClientPair = renderFocusedMarketView({
     panelEl: focusedPanel,
@@ -727,8 +733,8 @@ async function renderSignals(user, cfg, forceRefresh = false) {
           (s) => `
           <div class="signal">
             <div>
-              <strong>${s.pair} · ${s.timeframe}</strong>
-              <div class="signal-meta">${s.isTrade ? `Entrée ${s.entry} · ` : ""}${s.reason}${s.isTrade ? ` · Score ${s.confidence}%` : ""} · ${s.time}</div>
+              <strong>${s.pair} · ${s.timeframe} · <span class="mono">🕒 ${s.emittedTime || s.time}</span></strong>
+              <div class="signal-meta">${s.isTrade ? `Entrée ${s.entry} · ` : ""}${s.reason}${s.isTrade ? ` · Score ${s.confidence}%` : ""} · <span class="mono" data-entry-countdown></span></div>
             </div>
             <span class="tag ${tagClassFor(s.action)}">${s.action}</span>
           </div>`
@@ -749,8 +755,8 @@ async function renderSignals(user, cfg, forceRefresh = false) {
           (s) => `
           <div class="signal">
             <div>
-              <strong>${s.pair} · ${s.timeframe}</strong>
-              <div class="signal-meta">${s.isTrade ? `Entrée ${s.entry} · TP ${s.tp} · SL ${s.sl} · ` : ""}${s.reason}${s.isTrade ? ` · Score ${s.confidence}%` : ""}</div>
+              <strong>${s.pair} · ${s.timeframe} · <span class="mono">🕒 ${s.emittedTime || s.time}</span></strong>
+              <div class="signal-meta">${s.isTrade ? `Entrée ${s.entry} · TP ${s.tp} · SL ${s.sl} · ` : ""}${s.reason}${s.isTrade ? ` · Score ${s.confidence}%` : ""} · <span class="mono" data-entry-countdown></span></div>
             </div>
             <span class="tag ${tagClassFor(s.action)}">${s.action}</span>
           </div>`
@@ -758,6 +764,8 @@ async function renderSignals(user, cfg, forceRefresh = false) {
         .join("");
     }
   }
+
+  syncClientPredictionCountdowns();
 
   renderVerificationNotif(verifEl, selectedSignalTf, selectedMarketFilter, selectedPairFilter);
   renderSignalHistory(selectedSignalTf);
@@ -820,6 +828,20 @@ async function refreshDataAndRender(refreshSignals = true) {
   }
 }
 
+function syncClientPredictionCountdowns() {
+  const timing = getPredictionTimingInfo();
+  document.querySelectorAll("#page-signals [data-entry-countdown]").forEach((el) => {
+    el.classList.toggle("open", timing.inEntryWindow);
+    el.classList.toggle("closed", !timing.inEntryWindow);
+    el.textContent = timing.inEntryWindow
+      ? `⏱ Démarrez : ${timing.entryTimerText}`
+      : `⏸ Fenêtre 30s terminée · ${timing.nextPredictionText}`;
+  });
+  document.querySelectorAll("#page-signals [data-next-pred-countdown]").forEach((el) => {
+    el.textContent = `🔄 Nouvelle (1m) : ${timing.nextPredictionText}`;
+  });
+}
+
 function startLoops() {
   if (countdownTimerId) clearInterval(countdownTimerId);
   if (signalsTimerId) clearInterval(signalsTimerId);
@@ -829,7 +851,7 @@ function startLoops() {
     refreshNotifications();
   }, 30000);
 
-  // 1-second loop: updates plan expiry countdown + M1/M5 candle timer & exact rollover emission
+  // 1-second loop: updates plan expiry countdown + 30s start timer + automatic 1-min rollover prediction
   countdownTimerId = window.setInterval(() => {
     const user = getCurrentUser();
     if (!user || user.status !== "active") return;
@@ -846,12 +868,20 @@ function startLoops() {
 
     if (navigator.onLine) {
       const win = getCandleWindowInfo(selectedSignalTf);
+      const timing = getPredictionTimingInfo();
       const timerEl = document.getElementById("clientNextSignalTimer");
       if (timerEl) {
-        timerEl.textContent = `Prochain ${win.tf} : ${win.remainingText}`;
+        timerEl.textContent = `Nouvelle (1m) : ${timing.nextPredictionText} · ${win.tf} : ${win.remainingText}`;
       }
-      if (lastClientCandleMs !== null && win.candleStartMs !== lastClientCandleMs) {
-        renderSignals(user, getActiveConfig(), false);
+      syncClientPredictionCountdowns();
+
+      const candleChanged = lastClientCandleMs !== null && win.candleStartMs !== lastClientCandleMs;
+      const minuteChanged = lastClientMinuteBucket !== null && timing.cycleStartMs !== lastClientMinuteBucket;
+      if ((candleChanged || minuteChanged) && !isClientSignalsRefreshing) {
+        isClientSignalsRefreshing = true;
+        renderSignals(user, getActiveConfig(), true).finally(() => {
+          isClientSignalsRefreshing = false;
+        });
       }
     }
   }, 1000);

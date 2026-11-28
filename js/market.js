@@ -442,9 +442,32 @@ export function renderFocusedMarketView({
   const match = items.find((s) => (s.pair || s.symbol) === chosenPair);
 
   if (predictionEl) {
+    const now = getServerNowMs();
+    const cycleStart = Math.floor(now / 60_000) * 60_000;
+    const elapsed = Math.max(0, Math.min(59, Math.floor((now - cycleStart) / 1000)));
+    const entryLeft = Math.max(0, 30 - elapsed);
+    const nextLeft = Math.max(1, 60 - elapsed);
+    const pad = (n) => String(n).padStart(2, "0");
+    const emittedTime =
+      match?.emittedTime ||
+      signalsData?.emittedTime ||
+      new Date(cycleStart).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const entryPill =
+      entryLeft > 0
+        ? `<span class="pill mono pred-entry-pill open" data-entry-countdown>⏱ Démarrez : 00:${pad(entryLeft)}</span>`
+        : `<span class="pill mono pred-entry-pill closed" data-entry-countdown>⏸ Fenêtre 30s terminée · 00:${pad(nextLeft)}</span>`;
+    const nextPill = `<span class="pill mono" data-next-pred-countdown>🔄 Nouvelle (1m) : 00:${pad(nextLeft)}</span>`;
+    const timersHtml = `
+      <div class="focused-pred-timers">
+        <span class="pill mono">🕒 ${emittedTime}</span>
+        ${entryPill}
+        ${nextPill}
+      </div>
+    `;
+
     if (!match) {
       predictionEl.className = "focused-pred neutral";
-      predictionEl.innerHTML = `<strong>En attente de synchronisation OHLC…</strong>`;
+      predictionEl.innerHTML = `<strong>En attente de synchronisation OHLC…</strong>${timersHtml}`;
     } else if (match.isTrade) {
       const sideCls = match.isBullish ? "bull" : "bear";
       const targetText =
@@ -457,6 +480,7 @@ export function renderFocusedMarketView({
           <span class="tag ${match.isBullish ? "" : "sell"}">${match.action} · ${match.pair || chosenPair}</span>
           <strong>Confiance ${match.confidence}%</strong>
         </div>
+        ${timersHtml}
         <div class="focused-pred-meta mono">${targetText}</div>
         <div class="focused-pred-reason">${match.reason}</div>
       `;
@@ -467,6 +491,7 @@ export function renderFocusedMarketView({
           <span class="tag notrade">NO TRADE · ${chosenPair}</span>
           <strong>Filtré par sécurité</strong>
         </div>
+        ${timersHtml}
         <div class="focused-pred-reason">${match.reason}</div>
       `;
     }
