@@ -33,6 +33,11 @@ import {
   adminCreatePromoterDb,
   adminTogglePromoterDb,
   adminDeletePromoterDb,
+  adminDeletePaymentDb,
+  adminClearPaymentsHistoryDb,
+  adminDeletePromoRedemptionDb,
+  adminClearPromoRedemptionsDb,
+  adminDeleteUserAccountDb,
   subscribeAdminRealtime
 } from "./supabase-client.js";
 
@@ -188,8 +193,12 @@ function renderOverview() {
           ? `<div class="inline-actions">
                <button class="btn btn-sm" data-pay-action="verify" data-pay-id="${pay.id}">Valider</button>
                <button class="btn secondary btn-sm" data-pay-action="reject" data-pay-id="${pay.id}">Refuser</button>
+               <button class="btn danger btn-sm" data-pay-action="delete" data-pay-id="${pay.id}">Supprimer</button>
              </div>`
-          : statusBadge(pay.status);
+          : `<div class="inline-actions">
+               ${statusBadge(pay.status)}
+               <button class="btn danger btn-sm" data-pay-action="delete" data-pay-id="${pay.id}">Supprimer</button>
+             </div>`;
       return `
         <div class="signal">
           <div>
@@ -253,6 +262,7 @@ function renderUsersTable() {
                   ? `<button class="btn secondary btn-sm" data-user-action="reactivate" data-user-id="${user.id}">Réactiver</button>`
                   : `<button class="btn danger btn-sm" data-user-action="cut" data-user-id="${user.id}">Couper</button>`
               }
+              <button class="btn danger btn-sm" data-user-action="delete" data-user-id="${user.id}">Supprimer compte</button>
             </div>
           </td>
         </tr>
@@ -678,9 +688,18 @@ function renderPromotersModal() {
             .map((per) => {
               const emailsHtml =
                 per.signups.length > 0
-                  ? `<div class="signal-meta" style="margin-top:6px">${per.signups
-                      .map((s) => `${escapeHtml(s.userEmail || s.userName)} (${fmtDate(s.createdAt)})`)
-                      .join(" · ")}</div>`
+                  ? `<div class="notes-list" style="margin-top:8px;max-height:180px">
+                      ${per.signups
+                        .map(
+                          (s) => `
+                          <div class="kpi-head-row" style="padding:4px 0;border-top:1px solid var(--line)">
+                            <span class="signal-meta" style="margin:0">${escapeHtml(s.userEmail || s.userName)} (${fmtDate(s.createdAt)})</span>
+                            <button class="btn danger btn-sm" type="button" data-delete-redemption-id="${escapeHtml(s.id)}">Supprimer</button>
+                          </div>
+                        `
+                        )
+                        .join("")}
+                    </div>`
                   : `<div class="signal-meta" style="margin-top:4px">Aucune inscription sur cette tranche de 30 jours.</div>`;
               return `
                 <div class="note-item ${per.isCurrent ? "unread" : ""}">
@@ -748,6 +767,34 @@ async function applyUserAction(userId, action) {
   const user = users.find((u) => u.id === userId);
   if (!user) return;
 
+  if (action === "delete") {
+    if (currentAdminUserId && userId === currentAdminUserId) {
+      showAdminNotice("Impossible de supprimer votre propre compte administrateur.");
+      return;
+    }
+    const ok = window.confirm(
+      `Supprimer DÉFINITIVEMENT le compte de ${user.email} ? Toutes ses données, abonnements et accès seront supprimés de façon irréversible.`
+    );
+    if (!ok) return;
+    if (usingSupabase) {
+      try {
+        await adminDeleteUserAccountDb(userId);
+        showAdminNotice(`Compte supprimé définitivement : ${user.email}.`);
+        await renderAll();
+      } catch (err) {
+        showAdminNotice(`Erreur suppression compte : ${err.message}`);
+      }
+      return;
+    }
+    state.users = (state.users || []).filter((u) => u.id !== userId);
+    state.payments = (state.payments || []).filter((p) => p.userId !== userId && p.userEmail !== user.email);
+    state.promoRedemptions = (state.promoRedemptions || []).filter((r) => r.userId !== userId && r.userEmail !== user.email);
+    saveState(state);
+    showAdminNotice(`Compte supprimé définitivement (démo) : ${user.email}.`);
+    await renderAll();
+    return;
+  }
+
   if (usingSupabase) {
     try {
       await adminUserActionDb(userId, user.latestSubscriptionId, action);
@@ -795,6 +842,26 @@ async function applyPaymentAction(payId, action) {
   const payments = getActiveAdminData().payments || [];
   const pay = payments.find((p) => p.id === payId);
   if (!pay) return;
+
+  if (action === "delete") {
+    const ok = window.confirm(`Supprimer ce paiement (${pay.amountLabel} · ${pay.userEmail}) de l’historique ?`);
+    if (!ok) return;
+    if (usingSupabase) {
+      try {
+        await adminDeletePaymentDb(payId);
+        showAdminNotice("Paiement supprimé de l’historique.");
+        await renderAll();
+      } catch (err) {
+        showAdminNotice(`Erreur suppression paiement : ${err.message}`);
+      }
+      return;
+    }
+    state.payments = (state.payments || []).filter((p) => p.id !== payId);
+    saveState(state);
+    showAdminNotice("Paiement supprimé de l’historique.");
+    await renderAll();
+    return;
+  }
 
   if (usingSupabase) {
     try {
@@ -1361,6 +1428,76 @@ const adminPromoterPayoutsCloseBtn = document.getElementById("adminPromoterPayou
 const payoutMonthSelect = document.getElementById("payoutMonthSelect");
 const payoutPromoterFilter = document.getElementById("payoutPromoterFilter");
 const adminPayoutsBody = document.getElementById("adminPayoutsBody");
+const clearPaymentsHistoryBtn = document.getElementById("clearPaymentsHistoryBtn");
+const clearPromoRedemptionsBtn = document.getElementById("clearPromoRedemptionsBtn");
+const adminPromoterPeriodsList = document.getElementById("adminPromoterPeriodsList");
+
+if (clearPaymentsHistoryBtn) {
+  clearPaymentsHistoryBtn.addEventListener("click", async () => {
+    const ok = window.confirm(
+      "Supprimer TOUTE l’historicité des paiements ? Cette action est irréversible."
+    );
+    if (!ok) return;
+    try {
+      if (usingSupabase) {
+        await adminClearPaymentsHistoryDb();
+      } else {
+        state.payments = [];
+        saveState(state);
+      }
+      showAdminNotice("Historicité des paiements supprimée.");
+      await renderAll();
+    } catch (err) {
+      showAdminNotice(`Erreur suppression paiements : ${err.message}`);
+    }
+  });
+}
+
+if (clearPromoRedemptionsBtn) {
+  clearPromoRedemptionsBtn.addEventListener("click", async () => {
+    const scopeText =
+      selectedPromoHistoryId === "all"
+        ? "TOUTE l’historicité des personnes inscrites via code promo"
+        : "l’historicité des personnes inscrites pour ce promoteur";
+    const ok = window.confirm(`Supprimer ${scopeText} ? Cette action est irréversible.`);
+    if (!ok) return;
+    try {
+      if (usingSupabase) {
+        await adminClearPromoRedemptionsDb(selectedPromoHistoryId);
+      } else {
+        state.promoRedemptions =
+          selectedPromoHistoryId === "all"
+            ? []
+            : (state.promoRedemptions || []).filter((r) => r.promoterId !== selectedPromoHistoryId);
+        saveState(state);
+      }
+      showAdminNotice("Historicité des personnes inscrites supprimée.");
+      await loadPromotersData();
+    } catch (err) {
+      showAdminNotice(`Erreur suppression historicité : ${err.message}`);
+    }
+  });
+}
+
+if (adminPromoterPeriodsList) {
+  adminPromoterPeriodsList.addEventListener("click", async (event) => {
+    const delBtn = event.target.closest("[data-delete-redemption-id]");
+    if (!delBtn) return;
+    const redId = delBtn.dataset.deleteRedemptionId;
+    if (!window.confirm("Supprimer cette inscription de l’historicité ?")) return;
+    try {
+      if (usingSupabase) {
+        await adminDeletePromoRedemptionDb(redId);
+      } else {
+        state.promoRedemptions = (state.promoRedemptions || []).filter((r) => r.id !== redId);
+        saveState(state);
+      }
+      await loadPromotersData();
+    } catch (err) {
+      showAdminNotice(`Erreur suppression inscription : ${err.message}`);
+    }
+  });
+}
 
 if (adminPromoterPayoutsBtn && adminPromoterPayoutsModal) {
   adminPromoterPayoutsBtn.addEventListener("click", async () => {

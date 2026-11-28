@@ -830,3 +830,46 @@ export async function adminDeletePromoterDb(promoterId) {
   const { error } = await sb.from("promoters").delete().eq("id", promoterId);
   if (error) throw error;
 }
+
+export async function adminDeletePaymentDb(paymentId) {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const { error } = await sb.from("payments").delete().eq("id", paymentId);
+  if (error) throw error;
+}
+
+export async function adminClearPaymentsHistoryDb() {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const { error } = await sb.from("payments").delete().not("id", "is", null);
+  if (error) throw error;
+}
+
+export async function adminDeletePromoRedemptionDb(redemptionId) {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const { error } = await sb.from("promo_redemptions").delete().eq("id", redemptionId);
+  if (error) throw error;
+}
+
+export async function adminClearPromoRedemptionsDb(promoterId = "all") {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  let query = sb.from("promo_redemptions").delete();
+  query = promoterId && promoterId !== "all" ? query.eq("promoter_id", promoterId) : query.not("id", "is", null);
+  const { error } = await query;
+  if (error) throw error;
+}
+
+export async function adminDeleteUserAccountDb(userId) {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const { error } = await sb.rpc("admin_delete_user_account", { target_user_id: userId });
+  if (error) {
+    const msg = String(error.message || "").toLowerCase();
+    if (error.code === "42883" || error.code === "PGRST202" || msg.includes("admin_delete_user_account")) {
+      throw new Error("Exécutez d’abord supabase/migration_admin_deletions.sql dans Supabase → SQL Editor.");
+    }
+    throw error;
+  }
+}

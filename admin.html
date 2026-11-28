@@ -123,7 +123,10 @@
         </div>
         <div class="layout2">
           <div class="card">
-            <h3 class="section-title" data-i18n="recentPayments">Paiements récents</h3>
+            <div class="kpi-head-row" style="margin-bottom:12px">
+              <h3 class="section-title" data-i18n="recentPayments" style="margin:0">Paiements récents</h3>
+              <button class="btn danger btn-sm" id="clearPaymentsHistoryBtn" type="button" data-i18n="clearPaymentsHistoryBtn">Vider historique</button>
+            </div>
             <div id="adminRecentPayments"></div>
           </div>
           <div class="card">
@@ -379,9 +382,12 @@
     <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
       <div class="admin-toolbar" style="margin-bottom:10px">
         <strong style="font-size:14px" data-i18n="promoHistoryTitle">Historicité par tranche de 30 jours</strong>
-        <select class="pill" id="promoHistoryFilter" aria-label="Filtrer par promoteur">
-          <option value="all">Tous les promoteurs</option>
-        </select>
+        <div class="inline-actions">
+          <select class="pill" id="promoHistoryFilter" aria-label="Filtrer par promoteur">
+            <option value="all">Tous les promoteurs</option>
+          </select>
+          <button class="btn danger btn-sm" id="clearPromoRedemptionsBtn" type="button" data-i18n="clearPromoHistoryBtn">Vider historicité</button>
+        </div>
       </div>
       <div class="notes-list" id="adminPromoterPeriodsList"></div>
     </div>

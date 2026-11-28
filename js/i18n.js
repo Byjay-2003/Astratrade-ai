@@ -171,7 +171,9 @@ export const translations = {
     pinnedBadge: "📌 Épinglé · Permanent",
     pinnedPromoterTitle: "Devenir Promoteur ASTRATRADE AI",
     pinnedPromoterMsg: "Si vous voulez devenir notre promoteur, contactez-nous sur WhatsApp.",
-    pinnedPromoterBtn: "WhatsApp (+50936882966)"
+    pinnedPromoterBtn: "WhatsApp (+50936882966)",
+    clearPaymentsHistoryBtn: "Vider historique",
+    clearPromoHistoryBtn: "Vider historicité"
   },
   ht: {
     navDashboard: "◫ Tablo bò",
@@ -345,7 +347,9 @@ export const translations = {
     pinnedBadge: "📌 Epengle · Pèmanan",
     pinnedPromoterTitle: "Vin Pwomotè ASTRATRADE AI",
     pinnedPromoterMsg: "Si ou vle vin pwomotè nou, kontakte nou sou WhatsApp.",
-    pinnedPromoterBtn: "WhatsApp (+50936882966)"
+    pinnedPromoterBtn: "WhatsApp (+50936882966)",
+    clearPaymentsHistoryBtn: "Efase istorik",
+    clearPromoHistoryBtn: "Efase istorik"
   },
   en: {
     navDashboard: "◫ Dashboard",
@@ -519,7 +523,9 @@ export const translations = {
     pinnedBadge: "📌 Pinned · Permanent",
     pinnedPromoterTitle: "Become an ASTRATRADE AI Promoter",
     pinnedPromoterMsg: "If you want to become our promoter, contact us on WhatsApp.",
-    pinnedPromoterBtn: "WhatsApp (+50936882966)"
+    pinnedPromoterBtn: "WhatsApp (+50936882966)",
+    clearPaymentsHistoryBtn: "Clear history",
+    clearPromoHistoryBtn: "Clear history"
   },
   es: {
     navDashboard: "◫ Panel",
@@ -693,7 +699,9 @@ export const translations = {
     pinnedBadge: "📌 Fijado · Permanente",
     pinnedPromoterTitle: "Conviértete en Promotor ASTRATRADE AI",
     pinnedPromoterMsg: "Si deseas convertirte en nuestro promotor, contáctanos por WhatsApp.",
-    pinnedPromoterBtn: "WhatsApp (+50936882966)"
+    pinnedPromoterBtn: "WhatsApp (+50936882966)",
+    clearPaymentsHistoryBtn: "Vaciar historial",
+    clearPromoHistoryBtn: "Vaciar historial"
   }
 };
 
