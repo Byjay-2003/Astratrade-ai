@@ -649,8 +649,8 @@ async function renderSignals(user, cfg, forceRefresh = false) {
   }
 
   if (lockedNotice) {
-    if (!data.dataReliable && data.feedReason) {
-      lockedNotice.textContent = `⚠ Flux marché réel non synchronisé : ${data.feedReason}`;
+    if ((!data.dataReliable || !data.marketOpen) && data.feedReason) {
+      lockedNotice.textContent = `⚠ ${data.feedReason}`;
       lockedNotice.classList.remove("hidden");
     } else {
       lockedNotice.classList.add("hidden");

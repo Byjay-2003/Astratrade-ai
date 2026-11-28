@@ -344,8 +344,8 @@ async function renderSignals(forceRefresh = false) {
 
   lastAdminCandleMs = data.candleStartMs;
   if (offlineNotice) {
-    if (!data.dataReliable && data.feedReason) {
-      offlineNotice.textContent = `⚠ Flux marché réel non synchronisé : ${data.feedReason}`;
+    if ((!data.dataReliable || !data.marketOpen) && data.feedReason) {
+      offlineNotice.textContent = `⚠ ${data.feedReason}`;
       offlineNotice.classList.remove("hidden");
     } else {
       offlineNotice.classList.add("hidden");

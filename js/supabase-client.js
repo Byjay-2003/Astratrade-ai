@@ -915,17 +915,15 @@ export async function fetchRealtimeMarketBundle(timeframe = "M1") {
     };
   }
 
-  const baseUrl = normalizeSupabaseUrl(APP_CONFIG.SUPABASE_URL);
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 7000);
+  const timeout = window.setTimeout(() => controller.abort(), 8500);
   try {
     const res = await fetch(
-      `${baseUrl}/functions/v1/realtime-signals?tf=${encodeURIComponent(timeframe)}`,
+      `./api/realtime-signals?tf=${encodeURIComponent(timeframe)}`,
       {
         method: "GET",
         headers: {
-          Authorization: `Bearer ${accessToken}`,
-          apikey: APP_CONFIG.SUPABASE_ANON_KEY
+          Authorization: `Bearer ${accessToken}`
         },
         signal: controller.signal
       }
@@ -934,8 +932,9 @@ export async function fetchRealtimeMarketBundle(timeframe = "M1") {
     if (!res.ok) {
       return {
         dataReliable: false,
+        marketOpen: false,
         source: "error",
-        reason: body?.error || `Flux temps réel indisponible (HTTP ${res.status}). Vérifiez le déploiement de la fonction realtime-signals.`,
+        reason: body?.error || `Flux temps réel indisponible (HTTP ${res.status}).`,
         candles: {},
         htfCandles: {},
         otcAvailable: false
@@ -945,8 +944,9 @@ export async function fetchRealtimeMarketBundle(timeframe = "M1") {
   } catch (err) {
     return {
       dataReliable: false,
+      marketOpen: false,
       source: "network_error",
-      reason: `Impossible de joindre le flux marché temps réel (${err?.name === "AbortError" ? "délai dépassé" : "Edge Function non joignable"}).`,
+      reason: `Impossible de joindre /api/realtime-signals (${err?.name === "AbortError" ? "délai dépassé" : "serveur inaccessible"}).`,
       candles: {},
       htfCandles: {},
       otcAvailable: false

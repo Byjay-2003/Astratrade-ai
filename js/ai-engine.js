@@ -743,6 +743,7 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
     candleStartMs: win.candleStartMs,
     candleLabel: win.candleLabel,
     dataReliable: feedStatus.dataReliable,
+    marketOpen: feedStatus.marketOpen,
     feedReason: feedStatus.reason,
     otcBlockReason: feedStatus.otcBlockReason,
     pocketOption,

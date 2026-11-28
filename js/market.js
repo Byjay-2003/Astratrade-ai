@@ -25,6 +25,7 @@ const ohlcByTf = {
 
 let feedStatus = {
   dataReliable: false,
+  marketOpen: false,
   source: "none",
   reason: "En attente de synchronisation du flux marché temps réel.",
   fetchedAt: null,
@@ -41,6 +42,7 @@ export function setRealMarketFeed(feedPayload) {
 
   feedStatus = {
     dataReliable: Boolean(feedPayload.dataReliable),
+    marketOpen: Boolean(feedPayload.marketOpen),
     source: feedPayload.source || "none",
     reason: feedPayload.reason || "",
     fetchedAt: feedPayload.fetchedAt || new Date().toISOString(),
@@ -200,7 +202,9 @@ export function renderMarketWatch() {
   const cfg = ASSETS[activeSymbol];
   if (tagEl) {
     tagEl.textContent = feedStatus.dataReliable
-      ? `${cfg.tag} · OHLC réel (${feedStatus.source})`
+      ? feedStatus.marketOpen
+        ? `${cfg.tag} · OHLC en direct (${feedStatus.source})`
+        : `${cfg.tag} · Clôture réelle (${feedStatus.source})`
       : `${cfg.tag} · Flux non synchronisé`;
   }
 
