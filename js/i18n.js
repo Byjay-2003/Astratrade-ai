@@ -129,7 +129,18 @@ export const translations = {
     shareModalSub: "Copiez ou partagez ce lien pour ouvrir et installer ASTRATRADE AI sur mobile ou ordinateur :",
     copyLinkBtn: "Copier le lien",
     nativeShareBtn: "Partager via...",
-    whatsappShareBtn: "Envoyer sur WhatsApp"
+    whatsappShareBtn: "Envoyer sur WhatsApp",
+    notificationsBtn: "Notifications",
+    notifModalTitle: "Notifications",
+    notifModalSub: "Messages officiels de l’administrateur — suppression automatique après 3 jours (72h).",
+    noNotifications: "Aucune notification active pour le moment.",
+    adminNotesBtn: "Notes",
+    adminNotesTitle: "Notes & Messages Clients",
+    adminNotesSub: "Écrivez un message et exécutez l’envoi vers les notifications clients. Suppression automatique après 3 jours (72h).",
+    noteTitleLabel: "Titre (optionnel)",
+    noteMessageLabel: "Message",
+    executeNoteBtn: "Exécuter & Envoyer (72h)",
+    activeNotesTitle: "Messages actifs (auto-suppression 72h)"
   },
   ht: {
     navDashboard: "◫ Tablo bò",
@@ -261,7 +272,18 @@ export const translations = {
     shareModalSub: "Kopye oswa pataje lyen sa a pou ouvri epi enstale ASTRATRADE AI sou telefòn oswa òdinatè :",
     copyLinkBtn: "Kopye lyen an",
     nativeShareBtn: "Pataje ak...",
-    whatsappShareBtn: "Voye sou WhatsApp"
+    whatsappShareBtn: "Voye sou WhatsApp",
+    notificationsBtn: "Notifikasyon",
+    notifModalTitle: "Notifikasyon",
+    notifModalSub: "Mesaj ofisyèl administratè a — efase otomatikman apre 3 jou (72è).",
+    noNotifications: "Pa gen okenn notifikasyon aktif kounye a.",
+    adminNotesBtn: "Nòt",
+    adminNotesTitle: "Nòt & Mesaj Kliyan",
+    adminNotesSub: "Ekri yon mesaj epi egzekite l pou voye bay kliyan yo. Li efase otomatikman apre 3 jou (72è).",
+    noteTitleLabel: "Tit (opsyonèl)",
+    noteMessageLabel: "Mesaj",
+    executeNoteBtn: "Egzekite & Voye (72è)",
+    activeNotesTitle: "Mesaj ki aktif yo (efase apre 72è)"
   },
   en: {
     navDashboard: "◫ Dashboard",
@@ -393,7 +415,18 @@ export const translations = {
     shareModalSub: "Copy or share this link to open and install ASTRATRADE AI on mobile or desktop:",
     copyLinkBtn: "Copy link",
     nativeShareBtn: "Share via...",
-    whatsappShareBtn: "Send on WhatsApp"
+    whatsappShareBtn: "Send on WhatsApp",
+    notificationsBtn: "Notifications",
+    notifModalTitle: "Notifications",
+    notifModalSub: "Official administrator messages — automatically deleted after 3 days (72h).",
+    noNotifications: "No active notifications right now.",
+    adminNotesBtn: "Notes",
+    adminNotesTitle: "Notes & Client Messages",
+    adminNotesSub: "Write a message and execute to publish it to client notifications. Auto-deleted after 3 days (72h).",
+    noteTitleLabel: "Title (optional)",
+    noteMessageLabel: "Message",
+    executeNoteBtn: "Execute & Send (72h)",
+    activeNotesTitle: "Active messages (auto-delete 72h)"
   },
   es: {
     navDashboard: "◫ Panel",
@@ -525,7 +558,18 @@ export const translations = {
     shareModalSub: "Copia o comparte este enlace para abrir e instalar ASTRATRADE AI en móvil o escritorio:",
     copyLinkBtn: "Copiar enlace",
     nativeShareBtn: "Compartir vía...",
-    whatsappShareBtn: "Enviar por WhatsApp"
+    whatsappShareBtn: "Enviar por WhatsApp",
+    notificationsBtn: "Notificaciones",
+    notifModalTitle: "Notificaciones",
+    notifModalSub: "Mensajes oficiales del administrador — se eliminan automáticamente después de 3 días (72h).",
+    noNotifications: "No hay notificaciones activas en este momento.",
+    adminNotesBtn: "Notas",
+    adminNotesTitle: "Notas y Mensajes a Clientes",
+    adminNotesSub: "Escribe un mensaje y ejecútalo para enviarlo a las notificaciones de los clientes. Se elimina automáticamente tras 3 días (72h).",
+    noteTitleLabel: "Título (opcional)",
+    noteMessageLabel: "Mensaje",
+    executeNoteBtn: "Ejecutar y Enviar (72h)",
+    activeNotesTitle: "Mensajes activos (auto-eliminación 72h)"
   }
 };
 

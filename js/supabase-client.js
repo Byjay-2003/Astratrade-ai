@@ -483,6 +483,117 @@ export async function adminRemoveSignalDb(signalId) {
   if (error) throw error;
 }
 
+const NOTE_TTL_MS = 72 * 60 * 60 * 1000;
+
+function isMissingNotesTableError(error) {
+  if (!error) return false;
+  const msg = String(error.message || "").toLowerCase();
+  return (
+    error.code === "42P01" ||
+    error.code === "PGRST205" ||
+    msg.includes("admin_notes") && (msg.includes("does not exist") || msg.includes("schema cache"))
+  );
+}
+
+/**
+ * Fetch active admin notes (< 72h) visible to clients and admins.
+ */
+export async function fetchAdminNotesDb() {
+  const sb = await getSupabaseClient();
+  if (!sb) return { missingTable: false, notes: [] };
+
+  const nowIso = new Date().toISOString();
+  const { data, error } = await sb
+    .from("admin_notes")
+    .select("id, title, message, created_at, expires_at")
+    .gt("expires_at", nowIso)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) {
+    if (isMissingNotesTableError(error)) {
+      return { missingTable: true, notes: [] };
+    }
+    throw error;
+  }
+
+  return {
+    missingTable: false,
+    notes: (data || []).map((r) => ({
+      id: r.id,
+      title: r.title || "",
+      message: r.message || "",
+      createdAt: r.created_at,
+      expiresAt: r.expires_at
+    }))
+  };
+}
+
+/**
+ * Admin: create a new note that automatically expires in 72 hours (3 days).
+ */
+export async function adminCreateNoteDb(title, message, userId = null) {
+  const sb = await getSupabaseClient();
+  if (!sb) throw new Error("Supabase non configuré");
+  const cleanMsg = String(message || "").trim();
+  if (!cleanMsg) throw new Error("Veuillez écrire un message.");
+
+  const now = Date.now();
+  const expiresAt = new Date(now + NOTE_TTL_MS).toISOString();
+  const { data, error } = await sb
+    .from("admin_notes")
+    .insert({
+      title: String(title || "").trim(),
+      message: cleanMsg,
+      created_by: userId || null,
+      expires_at: expiresAt
+    })
+    .select("id, title, message, created_at, expires_at")
+    .single();
+
+  if (error) {
+    if (isMissingNotesTableError(error)) {
+      throw new Error("Exécutez d’abord supabase/migration_admin_notes.sql dans Supabase → SQL Editor.");
+    }
+    throw error;
+  }
+
+  return {
+    id: data.id,
+    title: data.title || "",
+    message: data.message || "",
+    createdAt: data.created_at,
+    expiresAt: data.expires_at
+  };
+}
+
+/**
+ * Admin: manually delete an admin note.
+ */
+export async function adminDeleteNoteDb(noteId) {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const { error } = await sb.from("admin_notes").delete().eq("id", noteId);
+  if (error) throw error;
+}
+
+/**
+ * Subscribe to real-time admin_notes changes even for unauthenticated visitors.
+ */
+export async function subscribePublicNotesRealtime(onChange) {
+  const sb = await getSupabaseClient();
+  if (!sb) return () => { };
+
+  const channel = sb
+    .channel("public-admin-notes")
+    .on("postgres_changes", { event: "*", schema: "public", table: "admin_notes" }, onChange)
+    .subscribe();
+
+  return () => {
+    sb.removeChannel(channel);
+  };
+}
+
 /**
  * Subscribe to real-time Postgres changes for an authenticated client.
  */
@@ -495,6 +606,7 @@ export async function subscribeClientRealtime(userId, onChange) {
     .on("postgres_changes", { event: "*", schema: "public", table: "pwa_config" }, onChange)
     .on("postgres_changes", { event: "*", schema: "public", table: "subscriptions", filter: `user_id=eq.${userId}` }, onChange)
     .on("postgres_changes", { event: "*", schema: "public", table: "signals" }, onChange)
+    .on("postgres_changes", { event: "*", schema: "public", table: "admin_notes" }, onChange)
     .subscribe();
 
   return () => {
@@ -516,6 +628,7 @@ export async function subscribeAdminRealtime(onChange) {
     .on("postgres_changes", { event: "*", schema: "public", table: "payments" }, onChange)
     .on("postgres_changes", { event: "*", schema: "public", table: "pwa_config" }, onChange)
     .on("postgres_changes", { event: "*", schema: "public", table: "signals" }, onChange)
+    .on("postgres_changes", { event: "*", schema: "public", table: "admin_notes" }, onChange)
     .subscribe();
 
   return () => {

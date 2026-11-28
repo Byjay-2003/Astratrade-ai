@@ -7,7 +7,10 @@ import {
   saveState,
   resetDemoState,
   subscribeState,
-  formatRemainingTime
+  formatRemainingTime,
+  NOTE_TTL_MS,
+  pruneExpiredNotes,
+  formatNoteCountdown
 } from "./store.js";
 import { initMarketWatch } from "./market.js";
 import { generateAutonomousSignals, getCandleWindowInfo, getLastVerification } from "./ai-engine.js";
@@ -19,6 +22,9 @@ import {
   adminPaymentActionDb,
   adminUpdatePwaConfigDb,
   adminPublishSignalDb,
+  fetchAdminNotesDb,
+  adminCreateNoteDb,
+  adminDeleteNoteDb,
   subscribeAdminRealtime
 } from "./supabase-client.js";
 
@@ -29,6 +35,9 @@ const DEMO_ADMIN_CODE = "ASTRATRADE-ADMIN";
 const usingSupabase = isSupabaseConfigured();
 let state = loadState();
 let supabaseAdminData = null;
+let adminNotes = [];
+let adminNotesMissingTable = false;
+let currentAdminUserId = null;
 let userFilter = "all";
 let searchQuery = "";
 let selectedAdminTf = "M1";
@@ -37,6 +46,15 @@ let selectedAdminPair = "all";
 let lastAdminCandleMs = null;
 let signalIntervalId = null;
 let unsubscribeAdminRealtime = null;
+
+function escapeHtml(text) {
+  return String(text || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 function showAdminNotice(msg) {
   const el = document.getElementById("adminActionNotice");
@@ -360,6 +378,65 @@ function renderPwaControl() {
   }
 }
 
+function renderAdminNotesList() {
+  const badge = document.getElementById("adminNotesCountBadge");
+  const listEl = document.getElementById("adminNotesList");
+  adminNotes = pruneExpiredNotes(adminNotes);
+
+  if (badge) {
+    badge.textContent = String(adminNotes.length);
+    badge.classList.toggle("hidden", adminNotes.length === 0);
+  }
+  if (!listEl) return;
+
+  if (adminNotesMissingTable) {
+    listEl.innerHTML = `<div class="notice">Table <code>admin_notes</code> absente dans Supabase. Exécutez <code>supabase/migration_admin_notes.sql</code> dans Supabase → SQL Editor.</div>`;
+    return;
+  }
+
+  if (adminNotes.length === 0) {
+    listEl.innerHTML = `<div class="metric">Aucun message actif pour le moment.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = adminNotes
+    .map((n) => {
+      const sentStr = n.createdAt
+        ? new Date(n.createdAt).toLocaleString([], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+        : "";
+      const remStr = formatNoteCountdown(n.expiresAt);
+      return `
+        <div class="note-item">
+          <div class="note-item-head">
+            <div>
+              <strong>${escapeHtml(n.title || "Note Administrateur")}</strong>
+              <div class="signal-meta">${escapeHtml(sentStr)} · Suppression auto dans ${escapeHtml(remStr)}</div>
+            </div>
+            <button class="btn danger btn-sm" type="button" data-delete-note-id="${escapeHtml(n.id)}">Supprimer</button>
+          </div>
+          <p class="note-body">${escapeHtml(n.message)}</p>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+async function loadAdminNotes() {
+  try {
+    if (usingSupabase) {
+      const res = await fetchAdminNotesDb();
+      adminNotesMissingTable = Boolean(res.missingTable);
+      adminNotes = pruneExpiredNotes(res.notes);
+    } else {
+      adminNotesMissingTable = false;
+      adminNotes = pruneExpiredNotes(state.adminNotes);
+    }
+  } catch (err) {
+    showAdminNotice(`Erreur chargement notes : ${err.message}`);
+  }
+  renderAdminNotesList();
+}
+
 async function renderAll() {
   if (usingSupabase) {
     supabaseAdminData = await fetchAdminBundle();
@@ -370,12 +447,16 @@ async function renderAll() {
   renderUsersTable();
   await renderSignals();
   renderPwaControl();
+  await loadAdminNotes();
 }
 
 function startRealtimeSignalLoop() {
   stopRealtimeSignalLoop();
   signalIntervalId = window.setInterval(() => {
     if (!usingSupabase && !isAdminUnlockedLocal()) return;
+    if (new Date().getSeconds() % 30 === 0) {
+      renderAdminNotesList();
+    }
     if (navigator.onLine) {
       const win = getCandleWindowInfo(selectedAdminTf);
       const timerEl = document.getElementById("adminNextSignalTimer");
@@ -704,6 +785,97 @@ document.getElementById("resetDemoBtn").addEventListener("click", async () => {
   await renderAll();
 });
 
+const adminNotesBtn = document.getElementById("adminNotesBtn");
+const adminNotesModal = document.getElementById("adminNotesModal");
+const adminNotesCloseBtn = document.getElementById("adminNotesCloseBtn");
+const adminNoteForm = document.getElementById("adminNoteForm");
+const adminNoteFeedback = document.getElementById("adminNoteFeedback");
+const adminNotesList = document.getElementById("adminNotesList");
+
+if (adminNotesBtn && adminNotesModal) {
+  adminNotesBtn.addEventListener("click", async () => {
+    if (adminNoteFeedback) adminNoteFeedback.classList.add("hidden");
+    await loadAdminNotes();
+    adminNotesModal.classList.remove("hidden");
+    const msgEl = document.getElementById("adminNoteMessage");
+    if (msgEl) msgEl.focus();
+  });
+
+  adminNotesModal.addEventListener("click", (event) => {
+    if (event.target === adminNotesModal) adminNotesModal.classList.add("hidden");
+  });
+
+  if (adminNotesCloseBtn) {
+    adminNotesCloseBtn.addEventListener("click", () => adminNotesModal.classList.add("hidden"));
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !adminNotesModal.classList.contains("hidden")) {
+      adminNotesModal.classList.add("hidden");
+    }
+  });
+}
+
+if (adminNoteForm) {
+  adminNoteForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const titleInput = document.getElementById("adminNoteTitle");
+    const msgInput = document.getElementById("adminNoteMessage");
+    const title = titleInput ? titleInput.value.trim() : "";
+    const message = msgInput ? msgInput.value.trim() : "";
+
+    if (!message) return;
+
+    try {
+      if (usingSupabase) {
+        await adminCreateNoteDb(title, message, currentAdminUserId);
+      } else {
+        const now = Date.now();
+        state.adminNotes = pruneExpiredNotes(state.adminNotes);
+        state.adminNotes.unshift({
+          id: "note-" + now,
+          title,
+          message,
+          createdAt: new Date(now).toISOString(),
+          expiresAt: new Date(now + NOTE_TTL_MS).toISOString()
+        });
+        saveState(state);
+      }
+      if (titleInput) titleInput.value = "";
+      if (msgInput) msgInput.value = "";
+      if (adminNoteFeedback) {
+        adminNoteFeedback.textContent = "Message exécuté et publié aux notifications clients (suppression auto dans 72h).";
+        adminNoteFeedback.classList.remove("hidden");
+      }
+      await loadAdminNotes();
+    } catch (err) {
+      if (adminNoteFeedback) {
+        adminNoteFeedback.textContent = `Erreur : ${err.message}`;
+        adminNoteFeedback.classList.remove("hidden");
+      }
+    }
+  });
+}
+
+if (adminNotesList) {
+  adminNotesList.addEventListener("click", async (event) => {
+    const btn = event.target.closest("[data-delete-note-id]");
+    if (!btn) return;
+    const noteId = btn.dataset.deleteNoteId;
+    try {
+      if (usingSupabase) {
+        await adminDeleteNoteDb(noteId);
+      } else {
+        state.adminNotes = (state.adminNotes || []).filter((n) => n.id !== noteId);
+        saveState(state);
+      }
+      await loadAdminNotes();
+    } catch (err) {
+      showAdminNotice(`Erreur suppression note : ${err.message}`);
+    }
+  });
+}
+
 window.addEventListener("online", renderSignals);
 window.addEventListener("offline", renderSignals);
 if (!usingSupabase) {
@@ -723,6 +895,7 @@ async function bootstrapAdmin() {
       window.location.replace("./?page=account");
       return;
     }
+    currentAdminUserId = ctx.user.id;
     const gate = document.getElementById("adminAuthGate");
     const shell = document.getElementById("adminShell");
     const logoutBtn = document.getElementById("adminLogoutBtn");

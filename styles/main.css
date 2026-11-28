@@ -938,3 +938,107 @@ th {
   color: var(--gold);
   font-size: 13px;
 }
+
+.notif-pill,
+.notes-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.notif-pill.has-unread {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.notes-pill {
+  border-color: #4f6b8f;
+  color: #dbeafe;
+}
+
+.notes-pill:hover,
+.notif-pill:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.notif-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.notes-pill .notif-badge {
+  background: var(--gold);
+  color: #121722;
+}
+
+.pwa-share-dialog textarea {
+  background: #0a1321;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 12px;
+  width: 100%;
+  resize: vertical;
+  min-height: 82px;
+  font-size: 14px;
+}
+
+.notes-list {
+  display: grid;
+  gap: 10px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.note-item {
+  border: 1px solid var(--line);
+  background: #0a1321;
+  border-radius: 10px;
+  padding: 11px 12px;
+}
+
+.note-item.unread {
+  border-color: var(--gold);
+  background: #142136;
+}
+
+.note-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.note-body {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  .notif-pill,
+  .notes-pill {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .pwa-share-dialog textarea {
+    font-size: 16px;
+  }
+}

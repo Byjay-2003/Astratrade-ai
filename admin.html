@@ -65,6 +65,11 @@
       <div><span class="eyebrow" data-i18n="adminTopLabel">ADMINISTRATION · ACCÈS GRATUIT IA</span></div>
       <div class="top-actions">
         <span class="pill net-pill" id="netStatus" role="status" aria-live="polite">● En ligne</span>
+        <button class="pill notes-pill" id="adminNotesBtn" type="button" title="Notes &amp; messages clients (72h)" aria-label="Notes &amp; messages clients (72h)">
+          <span aria-hidden="true">📝</span>
+          <span data-i18n="adminNotesBtn">Notes</span>
+          <span class="notif-badge hidden" id="adminNotesCountBadge">0</span>
+        </button>
         <button class="pill share-pill" id="sharePwaBtn" type="button" title="Partager le lien de la PWA" aria-label="Partager le lien de la PWA">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
           <span data-i18n="shareApp">Partager</span>
@@ -261,6 +266,36 @@
       <div class="footer">ASTRATRADE AI · Administration · Trading involves substantial risk. No profit or accuracy is guaranteed.</div>
     </div>
   </main>
+</div>
+<div class="pwa-share-backdrop hidden" id="adminNotesModal" role="dialog" aria-modal="true" aria-labelledby="adminNotesModalTitle">
+  <div class="card pwa-share-dialog">
+    <div class="pwa-share-head">
+      <div>
+        <div class="eyebrow">ADMINISTRATION · DIFFUSION 72H</div>
+        <h3 class="section-title" id="adminNotesModalTitle" data-i18n="adminNotesTitle" style="margin:4px 0 0">Notes &amp; Messages Clients</h3>
+      </div>
+      <button class="pill btn-sm" id="adminNotesCloseBtn" type="button" data-i18n="closeLabel">Fermer</button>
+    </div>
+    <p class="sub" data-i18n="adminNotesSub" style="margin:8px 0 12px">Écrivez un message et exécutez l’envoi vers les notifications clients. Suppression automatique après 3 jours (72h).</p>
+    <form id="adminNoteForm">
+      <div class="field">
+        <label for="adminNoteTitle" data-i18n="noteTitleLabel">Titre (optionnel)</label>
+        <input id="adminNoteTitle" type="text" maxlength="100" placeholder="Ex : Information importante, Maintenance, Signal VIP...">
+      </div>
+      <div class="field">
+        <label for="adminNoteMessage" data-i18n="noteMessageLabel">Message</label>
+        <textarea id="adminNoteMessage" rows="3" maxlength="1000" placeholder="Écrivez votre message aux clients ici..." required></textarea>
+      </div>
+      <div class="notice hidden" id="adminNoteFeedback" style="margin-bottom:10px"></div>
+      <div class="inline-actions">
+        <button class="btn" id="adminNoteSubmitBtn" type="submit" data-i18n="executeNoteBtn">Exécuter &amp; Envoyer (72h)</button>
+      </div>
+    </form>
+    <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line)">
+      <div class="metric" style="margin-bottom:8px" data-i18n="activeNotesTitle">Messages actifs (auto-suppression 72h)</div>
+      <div class="notes-list" id="adminNotesList"></div>
+    </div>
+  </div>
 </div>
 <script type="module" src="./js/admin.js"></script>
 </body>

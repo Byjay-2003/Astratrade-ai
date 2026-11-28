@@ -14,7 +14,9 @@ import {
   loadState,
   saveState,
   subscribeState,
-  formatRemainingTime
+  formatRemainingTime,
+  pruneExpiredNotes,
+  formatNoteCountdown
 } from "./store.js";
 import {
   getAuthContext,
@@ -25,14 +27,18 @@ import {
   fetchClientBundle,
   submitClientPaymentDb,
   fetchSignalsDb,
+  fetchAdminNotesDb,
+  subscribePublicNotesRealtime,
   subscribeClientRealtime
 } from "./supabase-client.js";
 
 const CLIENT_SESSION_KEY = "astratrade_client_email_v1";
+const READ_NOTES_KEY = "astratrade_read_notes_v1";
 
 let state = loadState();
 let authUser = null;
 let supabaseBundle = null;
+let activeAdminNotes = [];
 let selectedPlanKey = null;
 let returnToPlansAfterAuth = false;
 let selectedSignalTf = "M1";
@@ -42,8 +48,125 @@ let lastClientCandleMs = null;
 let signalAlertEnabled = false;
 let countdownTimerId = null;
 let signalsTimerId = null;
+let notesTimerId = null;
 let unsubscribeRealtime = null;
+let unsubscribePublicNotes = null;
 const usingSupabase = isSupabaseConfigured();
+
+function escapeHtml(text) {
+  return String(text || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getReadNoteIds() {
+  try {
+    const raw = localStorage.getItem(READ_NOTES_KEY);
+    const parsed = JSON.parse(raw || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveReadNoteIds(ids) {
+  try {
+    localStorage.setItem(READ_NOTES_KEY, JSON.stringify(ids));
+  } catch {
+    // Ignore private mode storage errors
+  }
+}
+
+function renderNotifBadge() {
+  const btn = document.getElementById("clientNotifBtn");
+  const badge = document.getElementById("clientNotifBadge");
+  if (!btn || !badge) return;
+
+  activeAdminNotes = pruneExpiredNotes(activeAdminNotes);
+  const readSet = new Set(getReadNoteIds());
+  const unreadCount = activeAdminNotes.filter((n) => !readSet.has(n.id)).length;
+
+  badge.textContent = String(unreadCount);
+  badge.classList.toggle("hidden", unreadCount === 0);
+  btn.classList.toggle("has-unread", unreadCount > 0);
+}
+
+function renderNotifModalList(highlightUnreadIds = new Set()) {
+  const listEl = document.getElementById("clientNotifList");
+  if (!listEl) return;
+
+  activeAdminNotes = pruneExpiredNotes(activeAdminNotes);
+  const dict = translations[getLangKey()] || translations.fr;
+
+  if (activeAdminNotes.length === 0) {
+    listEl.innerHTML = `<div class="notice">${escapeHtml(dict.noNotifications || "Aucune notification active pour le moment.")}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = activeAdminNotes
+    .map((n) => {
+      const isUnread = highlightUnreadIds.has(n.id);
+      const sentStr = n.createdAt
+        ? new Date(n.createdAt).toLocaleString([], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+        : "";
+      const remStr = formatNoteCountdown(n.expiresAt);
+      return `
+        <div class="note-item ${isUnread ? "unread" : ""}">
+          <div class="note-item-head">
+            <strong>${escapeHtml(n.title || "ASTRATRADE AI")}</strong>
+            <span class="signal-meta" style="margin-top:0">
+              ${isUnread ? `<span class="tag" style="margin-right:6px">Nouveau</span>` : ""}
+              ${escapeHtml(sentStr)} · Expire dans ${escapeHtml(remStr)}
+            </span>
+          </div>
+          <p class="note-body">${escapeHtml(n.message)}</p>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+async function refreshNotifications() {
+  try {
+    if (usingSupabase) {
+      const res = await fetchAdminNotesDb();
+      activeAdminNotes = pruneExpiredNotes(res.notes);
+    } else {
+      state = loadState();
+      activeAdminNotes = pruneExpiredNotes(state.adminNotes);
+    }
+  } catch {
+    activeAdminNotes = pruneExpiredNotes(activeAdminNotes);
+  }
+
+  // Keep read list clean by removing expired IDs
+  const activeIds = new Set(activeAdminNotes.map((n) => n.id));
+  const cleanedRead = getReadNoteIds().filter((id) => activeIds.has(id));
+  saveReadNoteIds(cleanedRead);
+
+  renderNotifBadge();
+  const modal = document.getElementById("clientNotifModal");
+  if (modal && !modal.classList.contains("hidden")) {
+    renderNotifModalList(new Set());
+  }
+}
+
+function openClientNotifModal() {
+  const modal = document.getElementById("clientNotifModal");
+  if (!modal) return;
+
+  activeAdminNotes = pruneExpiredNotes(activeAdminNotes);
+  const readSet = new Set(getReadNoteIds());
+  const unreadIds = new Set(activeAdminNotes.filter((n) => !readSet.has(n.id)).map((n) => n.id));
+
+  renderNotifModalList(unreadIds);
+  saveReadNoteIds(activeAdminNotes.map((n) => n.id));
+  renderNotifBadge();
+  modal.classList.remove("hidden");
+}
 
 function getClientEmailLocal() {
   return sessionStorage.getItem(CLIENT_SESSION_KEY) || "";
@@ -338,8 +461,8 @@ function renderSignalHistory(tf) {
         item.status === "verified"
           ? `<span class="status active">✔ Vérifié (Bon)</span>`
           : item.status === "failed"
-          ? `<span class="status expired">✖ Non vérifié</span>`
-          : `<span class="status pending">⏳ En cours</span>`;
+            ? `<span class="status expired">✖ Non vérifié</span>`
+            : `<span class="status pending">⏳ En cours</span>`;
 
       return `
       <tr>
@@ -550,6 +673,11 @@ async function refreshDataAndRender(refreshSignals = true) {
 function startLoops() {
   if (countdownTimerId) clearInterval(countdownTimerId);
   if (signalsTimerId) clearInterval(signalsTimerId);
+  if (notesTimerId) clearInterval(notesTimerId);
+
+  notesTimerId = window.setInterval(() => {
+    refreshNotifications();
+  }, 30000);
 
   // 1-second loop: updates plan expiry countdown + M1/M5 candle timer & exact rollover emission
   countdownTimerId = window.setInterval(() => {
@@ -603,6 +731,26 @@ document.querySelectorAll(".nav button").forEach((btn) => {
 document.getElementById("loginBtn").addEventListener("click", () => {
   showPage("account");
 });
+
+const clientNotifBtn = document.getElementById("clientNotifBtn");
+const clientNotifModal = document.getElementById("clientNotifModal");
+const clientNotifCloseBtn = document.getElementById("clientNotifCloseBtn");
+if (clientNotifBtn && clientNotifModal) {
+  clientNotifBtn.addEventListener("click", () => {
+    refreshNotifications().then(openClientNotifModal);
+  });
+  clientNotifModal.addEventListener("click", (event) => {
+    if (event.target === clientNotifModal) clientNotifModal.classList.add("hidden");
+  });
+  if (clientNotifCloseBtn) {
+    clientNotifCloseBtn.addEventListener("click", () => clientNotifModal.classList.add("hidden"));
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !clientNotifModal.classList.contains("hidden")) {
+      clientNotifModal.classList.add("hidden");
+    }
+  });
+}
 
 document.getElementById("clientRefreshSignalsBtn").addEventListener("click", () => {
   renderSignals(getCurrentUser(), getActiveConfig(), true);
@@ -905,6 +1053,7 @@ window.addEventListener("offline", () => {
 if (!usingSupabase) {
   subscribeState((nextState) => {
     state = nextState;
+    refreshNotifications();
     refreshDataAndRender(true);
   });
 }
@@ -932,10 +1081,15 @@ async function bootstrap() {
     }
     authUser = ctx.user;
     if (authUser) {
-      unsubscribeRealtime = await subscribeClientRealtime(authUser.id, () => refreshDataAndRender(true));
+      unsubscribeRealtime = await subscribeClientRealtime(authUser.id, () => {
+        refreshNotifications();
+        refreshDataAndRender(true);
+      });
+    } else {
+      unsubscribePublicNotes = await subscribePublicNotesRealtime(() => refreshNotifications());
     }
   }
-  await refreshDataAndRender(true);
+  await Promise.all([refreshDataAndRender(true), refreshNotifications()]);
   startLoops();
 }
 

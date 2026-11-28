@@ -33,6 +33,11 @@
       <div><span class="eyebrow">TRADING INTELLIGENCE PLATFORM</span></div>
       <div class="top-actions">
         <span class="pill net-pill" id="netStatus" role="status" aria-live="polite">● Online</span>
+        <button class="pill notif-pill" id="clientNotifBtn" type="button" title="Notifications" aria-label="Notifications">
+          <span aria-hidden="true">🔔</span>
+          <span data-i18n="notificationsBtn">Notifications</span>
+          <span class="notif-badge hidden" id="clientNotifBadge">0</span>
+        </button>
         <button class="pill share-pill" id="sharePwaBtn" type="button" title="Partager le lien de la PWA" aria-label="Partager le lien de la PWA">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
           <span data-i18n="shareApp">Partager</span>
@@ -340,6 +345,19 @@
       <div class="footer">ASTRATRADE AI · Demo prototype · Trading involves substantial risk. No profit or accuracy is guaranteed.</div>
     </div>
   </main>
+</div>
+<div class="pwa-share-backdrop hidden" id="clientNotifModal" role="dialog" aria-modal="true" aria-labelledby="clientNotifModalTitle">
+  <div class="card pwa-share-dialog">
+    <div class="pwa-share-head">
+      <div>
+        <div class="eyebrow">ASTRATRADE AI · MESSAGES ADMIN</div>
+        <h3 class="section-title" id="clientNotifModalTitle" data-i18n="notifModalTitle" style="margin:4px 0 0">Notifications</h3>
+      </div>
+      <button class="pill btn-sm" id="clientNotifCloseBtn" type="button" data-i18n="closeLabel">Fermer</button>
+    </div>
+    <p class="sub" data-i18n="notifModalSub" style="margin:8px 0 12px">Messages officiels de l’administrateur — suppression automatique après 3 jours (72h).</p>
+    <div class="notes-list" id="clientNotifList"></div>
+  </div>
 </div>
 <script type="module" src="./js/app.js"></script>
 </body>

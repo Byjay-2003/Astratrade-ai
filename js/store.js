@@ -1,5 +1,27 @@
 const STORAGE_KEY = "astratrade_platform_state_v2";
 const CHANNEL_NAME = "astratrade_platform_sync";
+export const NOTE_TTL_MS = 72 * 60 * 60 * 1000;
+
+export function pruneExpiredNotes(notes) {
+  if (!Array.isArray(notes)) return [];
+  const nowMs = Date.now();
+  return notes
+    .filter((n) => n && n.expiresAt && new Date(n.expiresAt).getTime() > nowMs)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+export function formatNoteCountdown(expiresAt) {
+  if (!expiresAt) return "—";
+  const diff = new Date(expiresAt).getTime() - Date.now();
+  if (Number.isNaN(diff) || diff <= 0) return "Expiré";
+  const totalMinutes = Math.ceil(diff / 60000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const mins = totalMinutes % 60;
+  if (days > 0) return `${days}j ${hours}h`;
+  if (hours > 0) return `${hours}h ${String(mins).padStart(2, "0")}m`;
+  return `${mins} min`;
+}
 
 export const PLANS = {
   first: { key: "first", label: "Premier mois", durationDays: 30, htg: 1250 },
@@ -148,6 +170,7 @@ export function createDefaultState() {
       swVersion: "astratrade-shell-v1",
       updatedAt: new Date(now).toISOString()
     },
+    adminNotes: [],
     currentClientEmail: "jean@example.com"
   };
 }
@@ -173,6 +196,7 @@ export function loadState() {
     if (!parsed || !Array.isArray(parsed.users) || !parsed.pwaConfig) {
       throw new Error("Invalid state shape");
     }
+    parsed.adminNotes = pruneExpiredNotes(parsed.adminNotes);
     return parsed;
   } catch {
     const seed = createDefaultState();
@@ -182,6 +206,7 @@ export function loadState() {
 }
 
 export function saveState(state) {
+  state.adminNotes = pruneExpiredNotes(state.adminNotes);
   state.pwaConfig.updatedAt = new Date().toISOString();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   if (syncChannel) {
