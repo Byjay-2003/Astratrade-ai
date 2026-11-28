@@ -102,6 +102,16 @@ export async function signOutUser() {
   await sb.auth.signOut();
 }
 
+const REVENUE_RESET_FALLBACK_KEY = "astratrade_revenue_reset_v1";
+
+function getLocalRevenueResetFallback() {
+  try {
+    return localStorage.getItem(REVENUE_RESET_FALLBACK_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchPwaConfigDb() {
   const sb = await getSupabaseClient();
   if (!sb) return null;
@@ -117,6 +127,7 @@ export async function fetchPwaConfigDb() {
     forexEnabled: Boolean(data.forex_enabled),
     globalNotice: data.global_notice || "",
     swVersion: data.sw_version || "astratrade-shell-v3",
+    revenueResetAt: data.revenue_reset_at || getLocalRevenueResetFallback(),
     updatedAt: data.updated_at
   };
 }
@@ -460,6 +471,36 @@ export async function adminUpdatePwaConfigDb(patch) {
 
   const { error } = await sb.from("pwa_config").update(payload).eq("id", 1);
   if (error) throw error;
+}
+
+export async function adminResetRevenueDb(resetIso = new Date().toISOString()) {
+  const sb = await getSupabaseClient();
+  if (!sb) return { syncedToDb: false, resetAt: resetIso };
+
+  const { error } = await sb
+    .from("pwa_config")
+    .update({ revenue_reset_at: resetIso })
+    .eq("id", 1);
+
+  if (error) {
+    const msg = String(error.message || "").toLowerCase();
+    if (error.code === "42703" || error.code === "PGRST204" || msg.includes("revenue_reset_at")) {
+      try {
+        localStorage.setItem(REVENUE_RESET_FALLBACK_KEY, resetIso);
+      } catch {
+        // Ignore storage errors
+      }
+      return { syncedToDb: false, resetAt: resetIso };
+    }
+    throw error;
+  }
+
+  try {
+    localStorage.removeItem(REVENUE_RESET_FALLBACK_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+  return { syncedToDb: true, resetAt: resetIso };
 }
 
 export async function adminPublishSignalDb(signal) {

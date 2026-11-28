@@ -24,6 +24,7 @@ import {
   adminUserActionDb,
   adminPaymentActionDb,
   adminUpdatePwaConfigDb,
+  adminResetRevenueDb,
   adminPublishSignalDb,
   fetchAdminNotesDb,
   adminCreateNoteDb,
@@ -143,8 +144,15 @@ function renderOverview() {
   const activeCount = users.filter((u) => u.status === "active").length;
   const cutOrExpired = users.filter((u) => u.status === "cut" || u.status === "expired").length;
   const pendingCount = users.filter((u) => u.status === "pending").length;
+  const resetAt = data.pwaConfig?.revenueResetAt || null;
+  const resetMs = resetAt ? new Date(resetAt).getTime() : 0;
   const totalRevenue = payments
-    .filter((p) => p.status === "verified")
+    .filter((p) => {
+      if (p.status !== "verified") return false;
+      if (!resetMs || Number.isNaN(resetMs)) return true;
+      const payMs = new Date(p.verifiedAt || p.createdAt || 0).getTime();
+      return !Number.isNaN(payMs) && payMs > resetMs;
+    })
     .reduce((sum, p) => {
       const val =
         typeof p.htgValue === "number"
@@ -157,6 +165,13 @@ function renderOverview() {
   document.getElementById("kpiActivePlans").textContent = String(activeCount);
   document.getElementById("kpiCutPending").textContent = `${cutOrExpired} / ${pendingCount}`;
   document.getElementById("kpiRevenue").textContent = `${totalRevenue.toLocaleString("en-US")} HTG`;
+  const revSubEl = document.getElementById("kpiRevenueSub");
+  if (revSubEl) {
+    revSubEl.textContent =
+      resetMs && !Number.isNaN(resetMs)
+        ? `Depuis le ${new Date(resetMs).toLocaleString([], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
+        : "Cumul global vérifié";
+  }
 
   const paymentsWrap = document.getElementById("adminRecentPayments");
   if (!paymentsWrap) return;
@@ -1037,6 +1052,35 @@ document.getElementById("resetDemoBtn").addEventListener("click", async () => {
   state = resetDemoState();
   await renderAll();
 });
+
+const resetRevenueBtn = document.getElementById("resetRevenueBtn");
+if (resetRevenueBtn) {
+  resetRevenueBtn.addEventListener("click", async () => {
+    const ok = window.confirm(
+      "Voulez-vous vraiment réinitialiser le compteur du revenu total (argent entré) à 0 HTG ? L’historique des paiements et les commissions promoteurs restent conservés."
+    );
+    if (!ok) return;
+
+    const nowIso = new Date().toISOString();
+    try {
+      if (usingSupabase) {
+        const res = await adminResetRevenueDb(nowIso);
+        showAdminNotice(
+          res.syncedToDb
+            ? "Compteur d’argent entré réinitialisé à 0 HTG (synchronisé)."
+            : "Compteur d’argent entré réinitialisé à 0 HTG sur cet appareil (exécutez supabase/migration_revenue_reset.sql pour synchroniser sur tous vos appareils)."
+        );
+      } else {
+        state.pwaConfig.revenueResetAt = nowIso;
+        saveState(state);
+        showAdminNotice("Compteur d’argent entré réinitialisé à 0 HTG.");
+      }
+      await renderAll();
+    } catch (err) {
+      showAdminNotice(`Erreur réinitialisation revenu : ${err.message}`);
+    }
+  });
+}
 
 const adminNotesBtn = document.getElementById("adminNotesBtn");
 const adminNotesModal = document.getElementById("adminNotesModal");

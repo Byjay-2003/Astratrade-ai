@@ -1122,6 +1122,19 @@ th {
   color: var(--gold);
 }
 
+.payout-pill:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.kpi-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 @media (max-width: 768px) {
   .payout-pill {
     padding: 6px 9px;

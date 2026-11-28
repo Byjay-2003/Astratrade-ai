@@ -411,6 +411,7 @@ export function createDefaultState() {
       forexEnabled: true,
       globalNotice: "",
       swVersion: "astratrade-shell-v1",
+      revenueResetAt: null,
       updatedAt: new Date(now).toISOString()
     },
     adminNotes: [],

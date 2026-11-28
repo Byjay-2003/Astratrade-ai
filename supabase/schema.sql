@@ -87,6 +87,7 @@ create table if not exists public.pwa_config (
   forex_enabled boolean not null default true,
   global_notice text not null default '',
   sw_version text not null default 'astratrade-shell-v2',
+  revenue_reset_at timestamptz,
   updated_at timestamptz not null default now()
 );
 

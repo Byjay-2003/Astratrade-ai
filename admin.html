@@ -112,7 +112,14 @@
           <div class="card"><div class="metric" data-i18n="registered">Utilisateurs inscrits</div><div class="value" id="kpiTotalUsers">0</div></div>
           <div class="card"><div class="metric" data-i18n="activePlans">Abonnements actifs</div><div class="value positive" id="kpiActivePlans">0</div></div>
           <div class="card"><div class="metric" data-i18n="cutAndPending">Coupés / En attente</div><div class="value" id="kpiCutPending">0 / 0</div></div>
-          <div class="card"><div class="metric" data-i18n="totalRevenue">Revenu total (HTG)</div><div class="value gold" id="kpiRevenue">0 HTG</div></div>
+          <div class="card">
+            <div class="kpi-head-row">
+              <div class="metric" data-i18n="totalRevenue">Revenu total (HTG)</div>
+              <button class="pill btn-sm" id="resetRevenueBtn" type="button" data-i18n="resetRevenueBtn" title="Réinitialiser le compteur du revenu à 0 HTG">Réinitialiser</button>
+            </div>
+            <div class="value gold" id="kpiRevenue">0 HTG</div>
+            <div class="metric" id="kpiRevenueSub">Cumul global vérifié</div>
+          </div>
         </div>
         <div class="layout2">
           <div class="card">
