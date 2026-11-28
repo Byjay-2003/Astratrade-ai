@@ -7,7 +7,7 @@
  *  - Out-of-sample calibrated confidence (never invents winrates)
  */
 
-import { getMarketSnapshot, getMarketFeedStatus } from "./market.js";
+import { getMarketSnapshot, getMarketFeedStatus, getServerNowMs } from "./market.js";
 import {
   calibrateConfidence,
   loadPerformanceLogs,
@@ -577,7 +577,7 @@ export function getCandleWindowInfo(timeframe = "M1") {
   const tfDef = TIMEFRAMES[timeframe] || TIMEFRAMES.M1;
   const periodSec = tfDef.seconds;
   const periodMs = periodSec * 1000;
-  const now = Date.now();
+  const now = getServerNowMs();
   const candleStartMs = Math.floor(now / periodMs) * periodMs;
   const nextCandleMs = candleStartMs + periodMs;
   const remainingSec = Math.max(0, Math.ceil((nextCandleMs - now) / 1000));
@@ -692,7 +692,7 @@ function verifyClosedPredictions(tfCode, currentCandleStartMs, snap, onSettle = 
  * Enforces NO TRADE / blocked state whenever real-time feed is absent, stale, sub-minute, or OTC.
  */
 export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefresh = false, hooks = {}) {
-  if (typeof navigator !== "undefined" && !navigator.onLine) return null;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
 
   const win = getCandleWindowInfo(timeframe);
   const feedStatus = getMarketFeedStatus();
@@ -709,7 +709,7 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
 
   const poPairs = ["EUR/USD", "GBP/USD", "USD/JPY", "BTC/USD", "ETH/USD"];
   const fxPairs = ["EUR/USD", "GBP/JPY", "XAU/USD", "BTC/USD", "ETH/USD"];
-  const nowMs = Date.now();
+  const nowMs = getServerNowMs();
   const strictMode = hooks.strictMode !== false;
 
   const evaluatePair = (symbol, marketKey, isOtc = false) => {

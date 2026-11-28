@@ -992,7 +992,7 @@ const clientPrecisionBtn = document.getElementById("clientPrecisionToggle");
 if (clientPrecisionBtn) {
   clientPrecisionBtn.addEventListener("click", () => {
     clientStrictMode = !clientStrictMode;
-    clientPrecisionBtn.textContent = clientStrictMode ? "🎯 Strict : ON" : "⚡ Standard";
+    clientPrecisionBtn.textContent = clientStrictMode ? "🎯 Strict : ON" : "⚡ Seuil ≥60%";
     clientPrecisionBtn.classList.toggle("active", clientStrictMode);
     renderSignals(getCurrentUser(), getActiveConfig(), true);
   });

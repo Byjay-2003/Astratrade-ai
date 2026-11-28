@@ -1094,7 +1094,7 @@ const adminPrecisionBtn = document.getElementById("adminPrecisionToggle");
 if (adminPrecisionBtn) {
   adminPrecisionBtn.addEventListener("click", () => {
     adminStrictMode = !adminStrictMode;
-    adminPrecisionBtn.textContent = adminStrictMode ? "🎯 Strict : ON" : "⚡ Standard";
+    adminPrecisionBtn.textContent = adminStrictMode ? "🎯 Strict : ON" : "⚡ Seuil ≥60%";
     adminPrecisionBtn.classList.toggle("active", adminStrictMode);
     renderSignals(true);
   });

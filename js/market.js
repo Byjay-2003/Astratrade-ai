@@ -29,6 +29,8 @@ let feedStatus = {
   dataReliable: false,
   marketOpen: false,
   marketOpenBySymbol: {},
+  serverTimeMs: null,
+  clientSyncAtMs: null,
   source: "none",
   reason: "En attente de synchronisation du flux marché temps réel.",
   fetchedAt: null,
@@ -43,10 +45,19 @@ let feedStatus = {
 export function setRealMarketFeed(feedPayload) {
   if (!feedPayload || typeof feedPayload !== "object") return;
 
+  const parsedFetchedMs = feedPayload.fetchedAt ? Date.parse(feedPayload.fetchedAt) : NaN;
+  const serverTimeMs = Number.isFinite(feedPayload.serverTimeMs)
+    ? feedPayload.serverTimeMs
+    : Number.isFinite(parsedFetchedMs)
+      ? parsedFetchedMs
+      : null;
+
   feedStatus = {
     dataReliable: Boolean(feedPayload.dataReliable),
     marketOpen: Boolean(feedPayload.marketOpen),
     marketOpenBySymbol: feedPayload.marketOpenBySymbol || {},
+    serverTimeMs,
+    clientSyncAtMs: serverTimeMs ? Date.now() : null,
     source: feedPayload.source || "none",
     reason: feedPayload.reason || "",
     fetchedAt: feedPayload.fetchedAt || new Date().toISOString(),
@@ -74,6 +85,16 @@ export function setRealMarketFeed(feedPayload) {
 
 export function getMarketFeedStatus() {
   return { ...feedStatus };
+}
+
+/**
+ * Return server-synchronized UTC epoch ms so local PC/phone clock skew never breaks candle freshness.
+ */
+export function getServerNowMs() {
+  if (Number.isFinite(feedStatus.serverTimeMs) && Number.isFinite(feedStatus.clientSyncAtMs)) {
+    return feedStatus.serverTimeMs + Math.max(0, Date.now() - feedStatus.clientSyncAtMs);
+  }
+  return Date.now();
 }
 
 export function getOhlcSeries(symbol, timeframe = activeTimeframe) {

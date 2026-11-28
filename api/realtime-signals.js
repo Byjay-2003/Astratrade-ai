@@ -378,6 +378,7 @@ module.exports = async function handler(req, res) {
     dataReliable: newestBarMs > 0,
     marketOpen,
     marketOpenBySymbol,
+    serverTimeMs: Date.now(),
     source: primary.source,
     otcAvailable: false,
     otcBlockReason: "Actifs OTC Pocket Option bloqués : aucune source de prix OTC propriétaire synchronisée.",
