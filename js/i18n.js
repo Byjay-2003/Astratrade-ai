@@ -121,7 +121,10 @@ export const translations = {
     sendWhatsappProof: "Envoyer la preuve sur WhatsApp",
     submitPendingTransfer: "Enregistrer ma demande (En attente)",
     whatsappValidateNote: "Contactez-nous pour que nous puissions valider votre demande.",
-    contactWhatsappBtn: "Contacter sur WhatsApp (48325556)"
+    contactWhatsappBtn: "Contacter sur WhatsApp (48325556)",
+    shareApp: "Partager",
+    shareAppCopied: "✓ Lien copié",
+    shareAppText: "Découvrez ASTRATRADE AI — installez l'application de signaux Pocket Option & Forex :"
   },
   ht: {
     navDashboard: "◫ Tablo bò",
@@ -245,7 +248,10 @@ export const translations = {
     sendWhatsappProof: "Voye prèv la sou WhatsApp",
     submitPendingTransfer: "Anrejistre demann mwen (An atant)",
     whatsappValidateNote: "Kontakte nou pou nou ka valide demann ou an.",
-    contactWhatsappBtn: "Kontakte sou WhatsApp (48325556)"
+    contactWhatsappBtn: "Kontakte sou WhatsApp (48325556)",
+    shareApp: "Pataje",
+    shareAppCopied: "✓ Lyen kopye",
+    shareAppText: "Dekouvri ASTRATRADE AI — enstale aplikasyon siyal Pocket Option & Forex la :"
   },
   en: {
     navDashboard: "◫ Dashboard",
@@ -369,7 +375,10 @@ export const translations = {
     sendWhatsappProof: "Send proof on WhatsApp",
     submitPendingTransfer: "Register my request (Pending)",
     whatsappValidateNote: "Contact us so we can validate your request.",
-    contactWhatsappBtn: "Contact on WhatsApp (48325556)"
+    contactWhatsappBtn: "Contact on WhatsApp (48325556)",
+    shareApp: "Share",
+    shareAppCopied: "✓ Link copied",
+    shareAppText: "Check out ASTRATRADE AI — install the Pocket Option & Forex signal app:"
   },
   es: {
     navDashboard: "◫ Panel",
@@ -493,7 +502,10 @@ export const translations = {
     sendWhatsappProof: "Enviar comprobante por WhatsApp",
     submitPendingTransfer: "Registrar mi solicitud (Pendiente)",
     whatsappValidateNote: "Contáctanos para que podamos validar tu solicitud.",
-    contactWhatsappBtn: "Contactar por WhatsApp (48325556)"
+    contactWhatsappBtn: "Contactar por WhatsApp (48325556)",
+    shareApp: "Compartir",
+    shareAppCopied: "✓ Enlace copiado",
+    shareAppText: "Descubre ASTRATRADE AI — instala la app de señales Pocket Option y Forex:"
   }
 };
 

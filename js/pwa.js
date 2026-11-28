@@ -54,8 +54,44 @@ function updateInstallVisibility() {
   }
 }
 
+let shareResetTimer = null;
+
+function getPwaShareUrl() {
+  return new URL("./", window.location.href).href;
+}
+
+async function copyTextFallback(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return true;
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  const ok = document.execCommand("copy");
+  document.body.removeChild(textarea);
+  return ok;
+}
+
+function showShareFeedback(shareBtn) {
+  const label = shareBtn.querySelector("[data-i18n='shareApp']") || shareBtn;
+  const dict = translations[getLang()] || translations.fr;
+  label.textContent = dict.shareAppCopied || "✓ Lien copié";
+  shareBtn.classList.add("copied");
+  clearTimeout(shareResetTimer);
+  shareResetTimer = setTimeout(() => {
+    const currentDict = translations[getLang()] || translations.fr;
+    label.textContent = currentDict.shareApp || "Partager";
+    shareBtn.classList.remove("copied");
+  }, 2500);
+}
+
 /**
- * Register the service worker and bind install/network listeners.
+ * Register the service worker and bind install/share/network listeners.
  */
 export function initPWA() {
   if ("serviceWorker" in navigator) {
@@ -67,8 +103,34 @@ export function initPWA() {
   }
 
   const installBtn = document.getElementById("installBtn");
+  const shareBtn = document.getElementById("sharePwaBtn");
   const iosBanner = document.getElementById("iosInstallBanner");
   const iosCloseBtn = document.getElementById("iosInstallClose");
+
+  if (shareBtn) {
+    shareBtn.addEventListener("click", async () => {
+      const shareUrl = getPwaShareUrl();
+      const dict = translations[getLang()] || translations.fr;
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: "ASTRATRADE AI",
+            text: dict.shareAppText || "ASTRATRADE AI",
+            url: shareUrl
+          });
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+      try {
+        await copyTextFallback(shareUrl);
+        showShareFeedback(shareBtn);
+      } catch {
+        window.prompt("Lien de la PWA :", shareUrl);
+      }
+    });
+  }
 
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();

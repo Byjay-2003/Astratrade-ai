@@ -418,8 +418,15 @@ th {
     display: none;
   }
   .topbar {
-    padding: 0 15px;
-    height: 62px;
+    padding: 10px 14px;
+    min-height: 62px;
+    height: auto;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .top-actions {
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .content {
     padding: 19px 14px;
@@ -457,7 +464,9 @@ th {
     padding-top: calc(12px + env(safe-area-inset-top));
   }
   .topbar {
-    height: calc(62px + env(safe-area-inset-top));
+    height: auto;
+    min-height: calc(62px + env(safe-area-inset-top));
+    padding-top: calc(10px + env(safe-area-inset-top));
   }
 }
 
@@ -479,6 +488,26 @@ th {
   color: var(--gold);
   font-weight: 600;
   white-space: nowrap;
+}
+
+.share-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-color: #36567d;
+  color: #a9ceff;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.share-pill:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.share-pill.copied {
+  border-color: var(--green);
+  color: var(--green);
 }
 
 .ios-install-banner {
@@ -504,6 +533,7 @@ th {
 
 @media (max-width: 680px) {
   .net-pill,
+  .share-pill,
   .install-pill {
     padding: 7px 9px;
     font-size: 11px;
