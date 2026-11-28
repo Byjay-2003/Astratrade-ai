@@ -15,12 +15,6 @@
   box-sizing: border-box;
 }
 
-html,
-body {
-  max-width: 100%;
-  overflow-x: clip;
-}
-
 body {
   margin: 0;
   background: radial-gradient(circle at 80% -10%, #1a2c49 0, transparent 35%), var(--bg);
@@ -37,6 +31,14 @@ input,
 select,
 textarea {
   font: inherit;
+  touch-action: manipulation;
+}
+
+input,
+textarea,
+select {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 button {
@@ -46,6 +48,8 @@ button {
 .app {
   display: flex;
   min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
 }
 
 .sidebar {
@@ -508,7 +512,10 @@ th {
   }
   input,
   select,
-  textarea {
+  textarea,
+  .field input,
+  .field select,
+  .pwa-share-dialog textarea {
     font-size: 16px;
   }
   .top-actions .admin-toggle {
