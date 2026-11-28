@@ -35,6 +35,7 @@ import {
 
 const CLIENT_SESSION_KEY = "astratrade_client_email_v1";
 const READ_NOTES_KEY = "astratrade_read_notes_v1";
+const PINNED_PROMOTER_NOTE_ID = "pinned-promoter-whatsapp-v1";
 
 let state = loadState();
 let authUser = null;
@@ -84,18 +85,23 @@ function saveReadNoteIds(ids) {
 function renderNotifBadge() {
   const btn = document.getElementById("clientNotifBtn");
   const badge = document.getElementById("clientNotifBadge");
+  const dot = document.getElementById("clientNotifDot");
   if (!btn || !badge) return;
 
   activeAdminNotes = pruneExpiredNotes(activeAdminNotes);
   const readSet = new Set(getReadNoteIds());
-  const unreadCount = activeAdminNotes.filter((n) => !readSet.has(n.id)).length;
+  const allNoteIds = [PINNED_PROMOTER_NOTE_ID, ...activeAdminNotes.map((n) => n.id)];
+  const unreadCount = allNoteIds.filter((id) => !readSet.has(id)).length;
 
   badge.textContent = String(unreadCount);
   badge.classList.toggle("hidden", unreadCount === 0);
+  if (dot) {
+    dot.classList.toggle("hidden", unreadCount === 0);
+  }
   btn.classList.toggle("has-unread", unreadCount > 0);
 }
 
-function renderPinnedPromoterNotice(dict) {
+function renderPinnedPromoterNotice(dict, isUnread = false) {
   const waDigits = String(PROMOTER_CONTACT.whatsappLinkNumber || "50936882966").replace(/[^\d]/g, "");
   const waDisplay = PROMOTER_CONTACT.whatsappDisplay || "+50936882966";
   const waMsg = encodeURIComponent("Bonjour ASTRATRADE AI, je souhaite devenir promoteur.");
@@ -104,13 +110,16 @@ function renderPinnedPromoterNotice(dict) {
   const bodyText =
     dict.pinnedPromoterMsg ||
     "Si vous voulez devenir notre promoteur, contactez-nous sur WhatsApp.";
-  const btnText = dict.pinnedPromoterBtn || `Contacter sur WhatsApp (${waDisplay})`;
+  const btnText = dict.pinnedPromoterBtn || `WhatsApp (${waDisplay})`;
 
   return `
-    <div class="note-item pinned">
+    <div class="note-item pinned ${isUnread ? "unread" : ""}">
       <div class="note-item-head">
         <strong>${escapeHtml(titleText)}</strong>
-        <span class="tag">${escapeHtml(badgeText)}</span>
+        <span class="inline-actions" style="gap:6px">
+          ${isUnread ? `<span class="tag">Nouveau</span>` : ""}
+          <span class="tag">${escapeHtml(badgeText)}</span>
+        </span>
       </div>
       <p class="note-body">${escapeHtml(bodyText)}</p>
       <div class="inline-actions" style="margin-top:10px">
@@ -131,7 +140,7 @@ function renderNotifModalList(highlightUnreadIds = new Set()) {
 
   activeAdminNotes = pruneExpiredNotes(activeAdminNotes);
   const dict = translations[getLangKey()] || translations.fr;
-  const pinnedHtml = renderPinnedPromoterNotice(dict);
+  const pinnedHtml = renderPinnedPromoterNotice(dict, highlightUnreadIds.has(PINNED_PROMOTER_NOTE_ID));
 
   if (activeAdminNotes.length === 0) {
     listEl.innerHTML = `${pinnedHtml}<div class="notice">${escapeHtml(dict.noNotifications || "Aucune autre notification active pour le moment.")}</div>`;
@@ -176,8 +185,8 @@ async function refreshNotifications() {
     activeAdminNotes = pruneExpiredNotes(activeAdminNotes);
   }
 
-  // Keep read list clean by removing expired IDs
-  const activeIds = new Set(activeAdminNotes.map((n) => n.id));
+  // Keep read list clean by removing expired IDs while preserving pinned message state
+  const activeIds = new Set([PINNED_PROMOTER_NOTE_ID, ...activeAdminNotes.map((n) => n.id)]);
   const cleanedRead = getReadNoteIds().filter((id) => activeIds.has(id));
   saveReadNoteIds(cleanedRead);
 
@@ -194,10 +203,11 @@ function openClientNotifModal() {
 
   activeAdminNotes = pruneExpiredNotes(activeAdminNotes);
   const readSet = new Set(getReadNoteIds());
-  const unreadIds = new Set(activeAdminNotes.filter((n) => !readSet.has(n.id)).map((n) => n.id));
+  const allIds = [PINNED_PROMOTER_NOTE_ID, ...activeAdminNotes.map((n) => n.id)];
+  const unreadIds = new Set(allIds.filter((id) => !readSet.has(id)));
 
   renderNotifModalList(unreadIds);
-  saveReadNoteIds(activeAdminNotes.map((n) => n.id));
+  saveReadNoteIds(allIds);
   renderNotifBadge();
   modal.classList.remove("hidden");
 }
@@ -1229,6 +1239,7 @@ window.selectPlan = selectPlan;
 async function bootstrap() {
   initSavedLang();
   initPWA();
+  renderNotifBadge();
   initMarketWatch();
   renderManualPaymentContact();
   if (usingSupabase) {

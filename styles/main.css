@@ -978,6 +978,38 @@ th {
   line-height: 1;
 }
 
+.notif-icon-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.notif-dot {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--red);
+  border: 1.5px solid #0b1321;
+  box-shadow: 0 0 0 0 #ff687899;
+  animation: notifPulse 1.8s infinite;
+}
+
+@keyframes notifPulse {
+  0% {
+    box-shadow: 0 0 0 0 #ff687899;
+  }
+  70% {
+    box-shadow: 0 0 0 6px #ff687800;
+  }
+  100% {
+    box-shadow: 0 0 0 0 #ff687800;
+  }
+}
+
 .notes-pill .notif-badge {
   background: var(--gold);
   color: #121722;
