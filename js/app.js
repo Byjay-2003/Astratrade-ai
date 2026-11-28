@@ -48,7 +48,7 @@ let returnToPlansAfterAuth = false;
 let selectedSignalTf = "M1";
 let selectedMarketFilter = "all";
 let selectedPairFilter = "all";
-let focusedClientPair = "EUR/USD";
+let focusedClientPair = "";
 let clientStrictMode = true;
 let lastClientCandleMs = null;
 let signalAlertEnabled = false;
@@ -397,8 +397,8 @@ function renderDashboard(user, cfg) {
 
       const feedOk = navigator.onLine && !cfg.maintenanceMode && getMarketFeedStatus().dataReliable;
       const count =
-        (cfg.pocketOptionEnabled ? 3 : 0) +
-        (cfg.forexEnabled ? 3 : 0);
+        (cfg.pocketOptionEnabled ? 4 : 0) +
+        (cfg.forexEnabled ? 4 : 0);
       signalsCountEl.textContent = feedOk ? String(count) : "0";
       signalsSubEl.textContent = !navigator.onLine
         ? "Connexion internet requise"
@@ -684,6 +684,7 @@ async function renderSignals(user, cfg, forceRefresh = false) {
     titleEl: document.getElementById("clientFocusedTitle"),
     pairsEl: document.getElementById("clientFocusedPairs"),
     chartEl: document.getElementById("clientFocusedChart"),
+    predictionEl: document.getElementById("clientFocusedPrediction"),
     priceEl: document.getElementById("clientFocusedPrice"),
     deltaEl: document.getElementById("clientFocusedDelta"),
     tagEl: document.getElementById("clientFocusedTag"),

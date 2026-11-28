@@ -761,13 +761,13 @@ th {
   position: relative;
   padding: 0;
   overflow: hidden;
-  height: 185px;
+  height: 230px;
   border: 1px solid var(--line);
 }
 
 @media (max-width: 768px) {
   .market-chart {
-    height: 160px;
+    height: 195px;
   }
 }
 
@@ -1223,6 +1223,51 @@ th {
 
 .layout2.single-market {
   grid-template-columns: 1fr;
+}
+
+.focused-pred {
+  margin-top: 10px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #0a1321;
+  display: grid;
+  gap: 5px;
+}
+
+.focused-pred.bull {
+  border-color: #21664c;
+  background: #0e2820;
+}
+
+.focused-pred.bear {
+  border-color: #6e303e;
+  background: #2b151c;
+}
+
+.focused-pred.neutral {
+  border-color: #705d34;
+  background: #221d14;
+}
+
+.focused-pred-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.focused-pred-meta {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.focused-pred-reason {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.45;
 }
 
 @media (max-width: 600px) {

@@ -88,6 +88,7 @@
                 <button class="pill chip-btn" type="button" data-market-pair="USD/JPY">USD/JPY</button>
                 <button class="pill chip-btn" type="button" data-market-pair="GBP/JPY">GBP/JPY</button>
                 <button class="pill chip-btn" type="button" data-market-pair="XAU/USD">XAU/USD</button>
+                <button class="pill chip-btn" type="button" data-market-pair="BTC/USD">BTC/USD</button>
               </div>
               <div class="filter-tabs" id="marketTimeframes">
                 <button class="pill chip-btn active" type="button" data-market-tf="1m">1m</button>
@@ -154,6 +155,7 @@
               <option value="USD/JPY">USD/JPY</option>
               <option value="GBP/JPY">GBP/JPY</option>
               <option value="XAU/USD">XAU/USD</option>
+              <option value="BTC/USD">BTC/USD (24/7)</option>
             </select>
             <select class="pill" id="clientTfSelect" aria-label="Minuteur / Timeframe">
               <optgroup label="Secondes (Turbo)">
@@ -204,6 +206,7 @@
           </div>
           <div class="filter-tabs" id="clientFocusedPairs" style="margin-bottom:10px"></div>
           <div class="chart market-chart" id="clientFocusedChart"></div>
+          <div class="focused-pred neutral" id="clientFocusedPrediction"></div>
           <div class="telemetry-strip" id="clientFocusedTelemetry"></div>
           <div class="metric" id="clientFocusedTag" style="margin-top:8px">—</div>
         </div>

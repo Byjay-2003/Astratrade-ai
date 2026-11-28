@@ -13,7 +13,8 @@ const SYMBOLS = [
   { pair: "GBP/USD", yahoo: "GBPUSD=X" },
   { pair: "USD/JPY", yahoo: "USDJPY=X" },
   { pair: "GBP/JPY", yahoo: "GBPJPY=X" },
-  { pair: "XAU/USD", yahoo: "GC=F" }
+  { pair: "XAU/USD", yahoo: "GC=F" },
+  { pair: "BTC/USD", yahoo: "BTC-USD" }
 ];
 
 const TF_CONFIG = {
@@ -276,16 +277,27 @@ module.exports = async function handler(req, res) {
   }
 
   let newestBarMs = 0;
+  const maxLiveAgeMs = Math.max(tfSpec.seconds * 6, 900) * 1000;
+  const marketOpenBySymbol = {};
+  const openPairs = [];
+  const closedPairs = [];
+
   for (const s of SYMBOLS) {
     const bars = primary.barsBySymbol[s.pair] || [];
-    if (bars.length) {
-      const t = bars[bars.length - 1].time;
-      if (t > newestBarMs) newestBarMs = t;
-    }
+    const lastMs = bars.length ? bars[bars.length - 1].time : 0;
+    if (lastMs > newestBarMs) newestBarMs = lastMs;
+    const isLive = lastMs > 0 && Date.now() - lastMs <= maxLiveAgeMs;
+    marketOpenBySymbol[s.pair] = isLive;
+    if (isLive) openPairs.push(s.pair);
+    else closedPairs.push(s.pair);
   }
 
-  const maxLiveAgeMs = Math.max(tfSpec.seconds * 4, 300) * 1000;
-  const marketOpen = newestBarMs > 0 && Date.now() - newestBarMs <= maxLiveAgeMs;
+  const marketOpen = openPairs.length > 0;
+  const reason = !marketOpen
+    ? "Marchés Forex/Or/Crypto actuellement fermés ou indisponibles (bougies réelles de clôture affichées ; signaux bloqués)."
+    : closedPairs.length > 0
+      ? `En direct : ${openPairs.join(", ")} · Fermés (week-end / hors séance) : ${closedPairs.join(", ")}.`
+      : "";
 
   return res.status(200).json({
     role: isAdmin ? "admin_free" : "subscriber",
@@ -294,10 +306,11 @@ module.exports = async function handler(req, res) {
     htfInterval: tfSpec.htfKey,
     dataReliable: newestBarMs > 0,
     marketOpen,
+    marketOpenBySymbol,
     source: primary.source,
     otcAvailable: false,
     otcBlockReason: "Actifs OTC Pocket Option bloqués : aucune source de prix OTC propriétaire synchronisée.",
-    reason: marketOpen ? "" : "Marché Forex/Or actuellement fermé (données historiques réelles de clôture affichées ; signaux bloqués jusqu’à réouverture).",
+    reason,
     candles: primary.barsBySymbol,
     htfCandles: htf.barsBySymbol || {},
     fetchedAt: new Date().toISOString()

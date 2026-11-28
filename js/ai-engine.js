@@ -193,9 +193,9 @@ function analyzeHigherTimeframeTrend(htfBars) {
   const slope21 = ema21[last] - ema21[Math.max(0, last - 3)];
 
   let bias = "neutral";
-  if (emaDiff > 0 && slope21 >= 0 && (!macd || macd.histogram >= 0)) {
+  if (emaDiff > 0 && slope21 >= 0 && (!macd || macd.macdLine >= macd.signalLine * 0.9999 || macd.histogram >= 0)) {
     bias = "bullish";
-  } else if (emaDiff < 0 && slope21 <= 0 && (!macd || macd.histogram <= 0)) {
+  } else if (emaDiff < 0 && slope21 <= 0 && (!macd || macd.macdLine <= macd.signalLine * 1.0001 || macd.histogram <= 0)) {
     bias = "bearish";
   }
   return { available: true, bias };
@@ -318,7 +318,7 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
   };
 
   if (checkFreshness) {
-    const maxStaleMs = Math.max(tfDef.seconds * 3, 240) * 1000;
+    const maxStaleMs = Math.max(tfDef.seconds * 6, 900) * 1000;
     const ageMs = nowMs - lastBar.time;
     if (!Number.isFinite(lastBar.time) || ageMs > maxStaleMs) {
       return makeNoTradeResult(
@@ -327,7 +327,7 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
         marketKey,
         tfCode,
         "STALE_DATA",
-        "NO TRADE · Données marché obsolètes ou marché fermé (sécurité anti-signal périmé).",
+        "NO TRADE · Marché fermé ou bougies expirées (utilisez BTC/USD 24/7 le week-end).",
         telemetry
       );
     }
@@ -407,9 +407,28 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
 
   const bullScore = bullScoreParts.reduce((a, b) => a + b, 0);
   const bearScore = bearScoreParts.reduce((a, b) => a + b, 0);
-  const minRequiredScore = strictMode ? 78 : 66;
+  const isBullish = bullScore > bearScore;
+  const htfOpposes =
+    htf.available &&
+    ((isBullish && htf.bias === "bearish") || (!isBullish && htf.bias === "bullish"));
+  const htfAligned = htf.available && htf.bias === (isBullish ? "bullish" : "bearish");
 
-  if (Math.abs(bullScore - bearScore) < 28 || Math.max(bullScore, bearScore) < minRequiredScore) {
+  // Filter 3: Multi-timeframe consistency (never trade against higher timeframe)
+  if (htfOpposes) {
+    return makeNoTradeResult(
+      symbol,
+      decimals,
+      marketKey,
+      tfCode,
+      "MTF_CONTRADICTION",
+      `NO TRADE · Contre-tendance multi-timeframe (${tfCode} vs tendance supérieure ${htf.bias}).`,
+      telemetry
+    );
+  }
+
+  const minRequiredScore = strictMode ? (htfAligned ? 76 : 82) : 64;
+
+  if (Math.abs(bullScore - bearScore) < 26 || Math.max(bullScore, bearScore) < minRequiredScore) {
     return makeNoTradeResult(
       symbol,
       decimals,
@@ -421,26 +440,7 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
     );
   }
 
-  const isBullish = bullScore > bearScore;
   const technicalScore = Math.min(100, isBullish ? bullScore : bearScore);
-
-  // Filter 3: Multi-timeframe consistency (strict mode requires active HTF agreement)
-  if (
-    htf.available &&
-    (strictMode
-      ? htf.bias !== (isBullish ? "bullish" : "bearish")
-      : (isBullish && htf.bias === "bearish") || (!isBullish && htf.bias === "bullish"))
-  ) {
-    return makeNoTradeResult(
-      symbol,
-      decimals,
-      marketKey,
-      tfCode,
-      "MTF_CONTRADICTION",
-      `NO TRADE · Multi-timeframe non aligné (${tfCode} vs tendance supérieure ${htf.bias}).`,
-      telemetry
-    );
-  }
 
   // Filter 4: Fake breakout rejection
   if ((isBullish && traps.bullTrap) || (!isBullish && traps.bearTrap)) {
@@ -679,8 +679,8 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
     return candleCache.get(cacheKey);
   }
 
-  const poPairs = ["EUR/USD", "GBP/USD", "USD/JPY"];
-  const fxPairs = ["EUR/USD", "GBP/JPY", "XAU/USD"];
+  const poPairs = ["EUR/USD", "GBP/USD", "USD/JPY", "BTC/USD"];
+  const fxPairs = ["EUR/USD", "GBP/JPY", "XAU/USD", "BTC/USD"];
   const nowMs = Date.now();
   const strictMode = hooks.strictMode !== false;
 

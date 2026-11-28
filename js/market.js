@@ -11,7 +11,8 @@ const ASSETS = {
   "GBP/USD": { symbol: "GBP/USD", decimals: 4, tag: "Forex · GBP/USD" },
   "USD/JPY": { symbol: "USD/JPY", decimals: 2, tag: "Forex · USD/JPY" },
   "GBP/JPY": { symbol: "GBP/JPY", decimals: 2, tag: "Forex · GBP/JPY" },
-  "XAU/USD": { symbol: "XAU/USD", decimals: 2, tag: "Or · XAU/USD" }
+  "XAU/USD": { symbol: "XAU/USD", decimals: 2, tag: "Or · XAU/USD" },
+  "BTC/USD": { symbol: "BTC/USD", decimals: 2, tag: "Crypto 24/7 · BTC/USD" }
 };
 
 let activeSymbol = "EUR/USD";
@@ -26,6 +27,7 @@ const ohlcByTf = {
 let feedStatus = {
   dataReliable: false,
   marketOpen: false,
+  marketOpenBySymbol: {},
   source: "none",
   reason: "En attente de synchronisation du flux marché temps réel.",
   fetchedAt: null,
@@ -43,6 +45,7 @@ export function setRealMarketFeed(feedPayload) {
   feedStatus = {
     dataReliable: Boolean(feedPayload.dataReliable),
     marketOpen: Boolean(feedPayload.marketOpen),
+    marketOpenBySymbol: feedPayload.marketOpenBySymbol || {},
     source: feedPayload.source || "none",
     reason: feedPayload.reason || "",
     fetchedAt: feedPayload.fetchedAt || new Date().toISOString(),
@@ -101,82 +104,121 @@ export function getMarketSnapshot(timeframe = activeTimeframe) {
   return snapshot;
 }
 
-let chartUidCounter = 0;
+function computeDisplayEma(values, period) {
+  if (!values.length) return [];
+  const k = 2 / (period + 1);
+  const out = [values[0]];
+  for (let i = 1; i < values.length; i++) {
+    out.push(values[i] * k + out[i - 1] * (1 - k));
+  }
+  return out;
+}
 
-function buildSvgChart(bars, cfg, isUp) {
-  const w = 620;
-  const h = 190;
-  const padX = 10;
-  const padY = 18;
-  chartUidCounter += 1;
-  const gradId = `astraAreaGrad_${chartUidCounter}`;
+const CANDLE_COUNT = 38;
+const CHART_W = 640;
+const CHART_H = 225;
+const PAD_L = 10;
+const PAD_R = 58;
+const PAD_Y = 16;
 
-  const slice = bars.slice(-45);
-  const values = slice.map((b) => b.close);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+function buildSvgChart(allBars, cfg) {
+  const slice = allBars.slice(-CANDLE_COUNT);
+  const offset = Math.max(0, allBars.length - slice.length);
+  const fullCloses = allBars.map((b) => b.close);
+  const ema9All = computeDisplayEma(fullCloses, 9).slice(offset);
+  const ema21All = computeDisplayEma(fullCloses, 21).slice(offset);
+
+  const rawMin = Math.min(...slice.map((b) => b.low));
+  const rawMax = Math.max(...slice.map((b) => b.high));
+  const rawSpan = rawMax - rawMin || Math.max(1e-5, rawMax * 0.001);
+  const min = rawMin - rawSpan * 0.06;
+  const max = rawMax + rawSpan * 0.06;
   const span = max - min || 1e-5;
 
-  const coords = slice.map((b, idx) => {
-    const x = padX + (idx / Math.max(1, slice.length - 1)) * (w - padX * 2);
-    const y = h - padY - ((b.close - min) / span) * (h - padY * 2);
-    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), v: b.close, t: b.time };
-  });
+  const plotW = CHART_W - PAD_L - PAD_R;
+  const plotH = CHART_H - PAD_Y * 2;
+  const stepX = plotW / Math.max(1, slice.length);
+  const bodyW = Math.max(4, Math.min(12, stepX * 0.62));
+  const toY = (price) => Number((CHART_H - PAD_Y - ((price - min) / span) * plotH).toFixed(1));
+  const toX = (idx) => Number((PAD_L + stepX * (idx + 0.5)).toFixed(1));
 
-  const linePath = coords
-    .map((c, idx) => `${idx === 0 ? "M" : "L"} ${c.x} ${c.y}`)
-    .join(" ");
-
-  const areaPath = `${linePath} L ${coords[coords.length - 1].x} ${h} L ${coords[0].x} ${h} Z`;
-  const stroke = isUp ? "#35c98b" : "#ff6878";
-  const lastPt = coords[coords.length - 1];
-
-  const gridLines = [0.2, 0.5, 0.8]
+  const gridLines = [0.15, 0.4, 0.65, 0.88]
     .map((f) => {
-      const y = (h * f).toFixed(1);
-      return `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="#26364d" stroke-opacity="0.55" stroke-dasharray="4 4"/>`;
+      const y = Number((PAD_Y + plotH * f).toFixed(1));
+      const priceVal = (max - f * span).toFixed(cfg.decimals);
+      return `<line x1="${PAD_L}" y1="${y}" x2="${CHART_W - PAD_R}" y2="${y}" stroke="#223249" stroke-opacity="0.7" stroke-dasharray="3 4"/>
+        <text x="${CHART_W - PAD_R + 5}" y="${y + 3}" fill="#8ba0bd" font-size="9.5" font-family="ui-monospace,monospace">${priceVal}</text>`;
     })
     .join("");
 
+  const ema9Path = ema9All
+    .map((v, i) => `${i === 0 ? "M" : "L"} ${toX(i)} ${toY(v)}`)
+    .join(" ");
+  const ema21Path = ema21All
+    .map((v, i) => `${i === 0 ? "M" : "L"} ${toX(i)} ${toY(v)}`)
+    .join(" ");
+
+  const candlesSvg = slice
+    .map((b, idx) => {
+      const cx = toX(idx);
+      const isBull = b.close >= b.open;
+      const col = isBull ? "#35c98b" : "#ff6878";
+      const yHigh = toY(b.high);
+      const yLow = toY(b.low);
+      const yOpen = toY(b.open);
+      const yClose = toY(b.close);
+      const bodyTop = Math.min(yOpen, yClose);
+      const bodyH = Math.max(2, Math.abs(yClose - yOpen));
+      return `<line x1="${cx}" y1="${yHigh}" x2="${cx}" y2="${yLow}" stroke="${col}" stroke-width="1.35"/>
+        <rect x="${(cx - bodyW / 2).toFixed(1)}" y="${bodyTop.toFixed(1)}" width="${bodyW.toFixed(1)}" height="${bodyH.toFixed(1)}" rx="1" fill="${col}" fill-opacity="0.92"/>`;
+    })
+    .join("");
+
+  const last = slice[slice.length - 1];
+  const lastY = toY(last.close);
+  const lastCol = last.close >= last.open ? "#35c98b" : "#ff6878";
+
   return `
-    <svg class="market-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${cfg.symbol} chart">
-      <defs>
-        <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${stroke}" stop-opacity="0.32"/>
-          <stop offset="100%" stop-color="${stroke}" stop-opacity="0.01"/>
-        </linearGradient>
-      </defs>
+    <svg class="market-svg" viewBox="0 0 ${CHART_W} ${CHART_H}" preserveAspectRatio="none" role="img" aria-label="Bougies OHLC ${cfg.symbol}">
       ${gridLines}
-      <path d="${areaPath}" fill="url(#${gradId})"/>
-      <path d="${linePath}" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="${lastPt.x}" cy="${lastPt.y}" r="4.5" fill="${stroke}" stroke="#080d18" stroke-width="2"/>
-      <line class="market-crosshair" x1="-10" y1="0" x2="-10" y2="${h}" stroke="#d9b568" stroke-opacity="0.6" stroke-dasharray="3 3"/>
+      <path d="${ema21Path}" fill="none" stroke="#5da9e9" stroke-width="1.3" stroke-opacity="0.8"/>
+      <path d="${ema9Path}" fill="none" stroke="#d9b568" stroke-width="1.4" stroke-opacity="0.9"/>
+      ${candlesSvg}
+      <line x1="${PAD_L}" y1="${lastY}" x2="${CHART_W - PAD_R}" y2="${lastY}" stroke="${lastCol}" stroke-width="1" stroke-dasharray="2 3" stroke-opacity="0.85"/>
+      <rect x="${CHART_W - PAD_R + 2}" y="${lastY - 8}" width="${PAD_R - 4}" height="16" rx="3" fill="${lastCol}"/>
+      <text x="${CHART_W - PAD_R + 5}" y="${lastY + 3.2}" fill="#080d18" font-size="9.5" font-weight="700" font-family="ui-monospace,monospace">${last.close.toFixed(cfg.decimals)}</text>
+      <line class="market-crosshair" x1="-10" y1="0" x2="-10" y2="${CHART_H}" stroke="#d9b568" stroke-opacity="0.65" stroke-dasharray="3 3"/>
     </svg>
     <div class="market-tooltip hidden"></div>
   `;
 }
 
-function attachChartHover(chartBox, bars, cfg) {
+function attachChartHover(chartBox, allBars, cfg) {
   const svg = chartBox.querySelector(".market-svg");
   const tooltip = chartBox.querySelector(".market-tooltip");
   const crosshair = chartBox.querySelector(".market-crosshair");
   if (!svg || !tooltip || !crosshair) return;
 
-  const slice = bars.slice(-45);
+  const slice = allBars.slice(-CANDLE_COUNT);
+  const plotW = CHART_W - PAD_L - PAD_R;
+  const stepX = plotW / Math.max(1, slice.length);
+
   const updatePoint = (clientX) => {
     const rect = svg.getBoundingClientRect();
     if (!rect.width) return;
-    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-    const idx = Math.round(ratio * (slice.length - 1));
+    const svgPointerX = ((clientX - rect.left) / rect.width) * CHART_W;
+    const rawIdx = Math.floor((svgPointerX - PAD_L) / Math.max(1, stepX));
+    const idx = Math.min(slice.length - 1, Math.max(0, rawIdx));
     const pt = slice[idx];
     if (!pt) return;
 
-    const svgX = 10 + (idx / Math.max(1, slice.length - 1)) * 600;
-    crosshair.setAttribute("x1", String(svgX));
-    crosshair.setAttribute("x2", String(svgX));
+    const svgX = PAD_L + stepX * (idx + 0.5);
+    crosshair.setAttribute("x1", svgX.toFixed(1));
+    crosshair.setAttribute("x2", svgX.toFixed(1));
 
     const timeStr = new Date(pt.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    tooltip.textContent = `${cfg.symbol} · ${pt.close.toFixed(cfg.decimals)} (${timeStr})`;
+    const d = cfg.decimals;
+    tooltip.textContent = `${cfg.symbol} (${timeStr}) · O ${pt.open.toFixed(d)} · H ${pt.high.toFixed(d)} · L ${pt.low.toFixed(d)} · C ${pt.close.toFixed(d)}`;
     tooltip.classList.remove("hidden");
   };
 
@@ -198,12 +240,18 @@ export function renderRealChartInto(chartBox, symbol, tfKey, els = {}) {
   if (!chartBox) return;
   const cfg = ASSETS[symbol] || ASSETS["EUR/USD"];
   const { priceEl, deltaEl, tagEl, highEl, lowEl, trendEl } = els;
+  const bars = getOhlcSeries(cfg.symbol, tfKey);
+  const lastBarTime = bars.length ? bars[bars.length - 1].time : 0;
+  const pairLive =
+    feedStatus.marketOpenBySymbol && cfg.symbol in feedStatus.marketOpenBySymbol
+      ? Boolean(feedStatus.marketOpenBySymbol[cfg.symbol])
+      : Boolean(feedStatus.marketOpen && lastBarTime > 0);
 
   if (tagEl) {
     tagEl.textContent = feedStatus.dataReliable
-      ? feedStatus.marketOpen
-        ? `${cfg.tag} · OHLC en direct (${feedStatus.source})`
-        : `${cfg.tag} · Clôture réelle (${feedStatus.source})`
+      ? pairLive
+        ? `${cfg.tag} · Bougies OHLC en direct (${feedStatus.source}) · Or: EMA9 / Bleu: EMA21`
+        : `${cfg.tag} · Clôture réelle / Marché fermé (${feedStatus.source}) · Or: EMA9 / Bleu: EMA21`
       : `${cfg.tag} · Flux non synchronisé`;
   }
 
@@ -222,8 +270,6 @@ export function renderRealChartInto(chartBox, symbol, tfKey, els = {}) {
     chartBox.innerHTML = `<div class="market-offline">HORS LIGNE<br>Connexion internet requise pour afficher les bougies OHLC réelles.</div>`;
     return;
   }
-
-  const bars = getOhlcSeries(cfg.symbol, tfKey);
 
   if (!feedStatus.dataReliable || bars.length < 2) {
     if (priceEl) priceEl.textContent = "—";
@@ -244,8 +290,8 @@ export function renderRealChartInto(chartBox, symbol, tfKey, els = {}) {
     return;
   }
 
-  const slice = bars.slice(-45);
-  const first = slice[0].close;
+  const slice = bars.slice(-CANDLE_COUNT);
+  const first = slice[0].open;
   const last = slice[slice.length - 1].close;
   const high = Math.max(...slice.map((b) => b.high));
   const low = Math.min(...slice.map((b) => b.low));
@@ -266,12 +312,12 @@ export function renderRealChartInto(chartBox, symbol, tfKey, els = {}) {
     else trendEl.style.color = "";
   }
 
-  chartBox.innerHTML = buildSvgChart(slice, cfg, isUp);
-  attachChartHover(chartBox, slice, cfg);
+  chartBox.innerHTML = buildSvgChart(bars, cfg);
+  attachChartHover(chartBox, bars, cfg);
 }
 
 /**
- * Render the dedicated Pocket Option or Forex real-market analysis panel & telemetry.
+ * Render the dedicated Pocket Option or Forex real-market analysis panel, prediction banner & telemetry.
  */
 export function renderFocusedMarketView({
   panelEl,
@@ -281,6 +327,7 @@ export function renderFocusedMarketView({
   titleEl,
   pairsEl,
   chartEl,
+  predictionEl,
   priceEl,
   deltaEl,
   tagEl,
@@ -311,23 +358,28 @@ export function renderFocusedMarketView({
 
   const marketPairs =
     marketFilter === "pocket_option"
-      ? ["EUR/USD", "GBP/USD", "USD/JPY"]
-      : ["EUR/USD", "GBP/JPY", "XAU/USD", "GBP/USD", "USD/JPY"];
+      ? ["EUR/USD", "GBP/USD", "USD/JPY", "BTC/USD"]
+      : ["EUR/USD", "GBP/JPY", "XAU/USD", "BTC/USD"];
 
-  const chosenPair = marketPairs.includes(activePair) ? activePair : marketPairs[0];
+  const liveFallback =
+    marketPairs.find((sym) => feedStatus.marketOpenBySymbol && feedStatus.marketOpenBySymbol[sym]) ||
+    marketPairs[0];
+  const chosenPair = activePair && marketPairs.includes(activePair) ? activePair : liveFallback;
+
   if (titleEl) {
     titleEl.textContent =
       marketFilter === "pocket_option"
-        ? `Pocket Option — Marché Réel (${tfCode})`
-        : `Forex — Marché Réel (${tfCode})`;
+        ? `Pocket Option — Bougies Réelles (${tfCode})`
+        : `Forex — Bougies Réelles (${tfCode})`;
   }
 
   if (pairsEl) {
     pairsEl.innerHTML = marketPairs
-      .map(
-        (sym) =>
-          `<button class="pill chip-btn ${sym === chosenPair ? "active" : ""}" type="button" data-focused-pair="${sym}">${sym}</button>`
-      )
+      .map((sym) => {
+        const isLive = feedStatus.marketOpenBySymbol && feedStatus.marketOpenBySymbol[sym];
+        const dot = feedStatus.dataReliable ? (isLive ? "🟢 " : "⏸ ") : "";
+        return `<button class="pill chip-btn ${sym === chosenPair ? "active" : ""}" type="button" data-focused-pair="${sym}">${dot}${sym}</button>`;
+      })
       .join("");
   }
 
@@ -337,14 +389,46 @@ export function renderFocusedMarketView({
     tagEl
   });
 
+  const items =
+    marketFilter === "pocket_option"
+      ? signalsData?.pocketOption || []
+      : signalsData?.forex || [];
+  const match = items.find((s) => (s.pair || s.symbol) === chosenPair);
+
+  if (predictionEl) {
+    if (!match) {
+      predictionEl.className = "focused-pred neutral";
+      predictionEl.innerHTML = `<strong>En attente de synchronisation OHLC…</strong>`;
+    } else if (match.isTrade) {
+      const sideCls = match.isBullish ? "bull" : "bear";
+      const targetText =
+        marketFilter === "forex"
+          ? `Entrée ${match.entry} · TP ${match.tp} · SL ${match.sl}`
+          : `Entrée ${match.entry} · Exp. ${match.timeframe}`;
+      predictionEl.className = `focused-pred ${sideCls}`;
+      predictionEl.innerHTML = `
+        <div class="focused-pred-head">
+          <span class="tag ${match.isBullish ? "" : "sell"}">${match.action} · ${match.pair || chosenPair}</span>
+          <strong>Confiance ${match.confidence}%</strong>
+        </div>
+        <div class="focused-pred-meta mono">${targetText}</div>
+        <div class="focused-pred-reason">${match.reason}</div>
+      `;
+    } else {
+      predictionEl.className = "focused-pred neutral";
+      predictionEl.innerHTML = `
+        <div class="focused-pred-head">
+          <span class="tag notrade">NO TRADE · ${chosenPair}</span>
+          <strong>Filtré par sécurité</strong>
+        </div>
+        <div class="focused-pred-reason">${match.reason}</div>
+      `;
+    }
+  }
+
   if (telemetryEl) {
-    const items =
-      marketFilter === "pocket_option"
-        ? signalsData?.pocketOption || []
-        : signalsData?.forex || [];
-    const match = items.find((s) => (s.pair || s.symbol) === chosenPair);
     const t = match?.telemetry;
-    const dec = t?.decimals ?? 4;
+    const dec = t?.decimals ?? (chosenPair === "EUR/USD" || chosenPair === "GBP/USD" ? 4 : 2);
     if (!t) {
       telemetryEl.innerHTML = `<div class="telemetry-cell"><span>Statut</span><strong>${match ? match.action : "En attente"}</strong></div>`;
     } else {

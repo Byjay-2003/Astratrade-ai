@@ -64,7 +64,7 @@ let searchQuery = "";
 let selectedAdminTf = "M1";
 let selectedAdminMarket = "all";
 let selectedAdminPair = "all";
-let focusedAdminPair = "EUR/USD";
+let focusedAdminPair = "";
 let adminStrictMode = true;
 let lastAdminCandleMs = null;
 let signalIntervalId = null;
@@ -367,6 +367,7 @@ async function renderSignals(forceRefresh = false) {
     titleEl: document.getElementById("adminFocusedTitle"),
     pairsEl: document.getElementById("adminFocusedPairs"),
     chartEl: document.getElementById("adminFocusedChart"),
+    predictionEl: document.getElementById("adminFocusedPrediction"),
     priceEl: document.getElementById("adminFocusedPrice"),
     deltaEl: document.getElementById("adminFocusedDelta"),
     tagEl: document.getElementById("adminFocusedTag"),
