@@ -189,10 +189,8 @@ function openShareModal() {
   nativeBtn.classList.toggle("hidden", typeof navigator.share !== "function");
 
   modal.classList.remove("hidden");
-  setTimeout(() => {
-    urlInput.focus();
-    urlInput.select();
-  }, 20);
+  urlInput.focus();
+  urlInput.select();
 }
 
 function showShareFeedback(shareBtn) {
@@ -267,6 +265,32 @@ export function initPWA() {
 
   window.addEventListener("online", updateNetworkStatus);
   window.addEventListener("offline", updateNetworkStatus);
+
+  // iOS standalone WebKit safeguard: keep editable fields responsive inside direct taps
+  if (isStandaloneMode()) {
+    document.addEventListener(
+      "touchend",
+      (event) => {
+        const el = event.target && event.target.closest("input, textarea");
+        if (!el || el.readOnly || el.disabled) return;
+        if (document.activeElement !== el) {
+          el.focus();
+        }
+      },
+      { passive: true }
+    );
+
+    document.addEventListener(
+      "blur",
+      (event) => {
+        const tag = event.target && event.target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+          window.scrollTo(window.scrollX, window.scrollY);
+        }
+      },
+      true
+    );
+  }
 
   updateNetworkStatus();
   updateInstallVisibility();

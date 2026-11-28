@@ -39,11 +39,16 @@ select {
 }
 
 input,
-textarea {
-  -webkit-user-select: text;
-  user-select: text;
+textarea,
+select {
+  -webkit-user-select: text !important;
+  user-select: text !important;
   -webkit-touch-callout: default;
   touch-action: auto;
+}
+
+input,
+textarea {
   -webkit-appearance: none;
   appearance: none;
 }
