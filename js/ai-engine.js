@@ -375,33 +375,60 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
     );
   }
 
-  // Multi-factor scoring for bullish & bearish alignment
-  const emaBull = ema9 > ema21 && ema9 >= prevEma9 && ema21 >= prevEma21 * 0.99999;
-  const emaBear = ema9 < ema21 && ema9 <= prevEma9 && ema21 <= prevEma21 * 1.00001;
+  // Multi-factor scoring: Strict requires active EMA slope + full momentum; Standard allows gentle pullbacks
   const emaCrossUp = prevEma9 <= prevEma21 && ema9 > ema21;
   const emaCrossDown = prevEma9 >= prevEma21 && ema9 < ema21;
+  const emaBullActive = ema9 > ema21 && ema9 >= prevEma9 && ema21 >= prevEma21 * 0.99999;
+  const emaBearActive = ema9 < ema21 && ema9 <= prevEma9 && ema21 <= prevEma21 * 1.00001;
 
-  const macdBull = macd.macdLine > macd.signalLine && macd.histogram > 0 && macd.histogram >= macd.prevHistogram * 0.9;
-  const macdBear = macd.macdLine < macd.signalLine && macd.histogram < 0 && macd.histogram <= macd.prevHistogram * 0.9;
+  const emaBullPts = emaCrossUp ? 28 : emaBullActive ? 26 : !strictMode && ema9 > ema21 ? 18 : 0;
+  const emaBearPts = emaCrossDown ? 28 : emaBearActive ? 26 : !strictMode && ema9 < ema21 ? 18 : 0;
 
-  const rsiBullZone = rsi >= 51 && rsi <= 67 && rsi >= prevRsi - 1.5;
-  const rsiBearZone = rsi <= 49 && rsi >= 33 && rsi <= prevRsi + 1.5;
+  const macdBullPts =
+    macd.macdLine > macd.signalLine && macd.histogram > 0 && macd.histogram >= macd.prevHistogram * 0.9
+      ? 22
+      : macd.macdLine > macd.signalLine && macd.histogram > 0
+        ? 14
+        : macd.histogram > 0
+          ? 8
+          : 0;
+  const macdBearPts =
+    macd.macdLine < macd.signalLine && macd.histogram < 0 && macd.histogram <= macd.prevHistogram * 0.9
+      ? 22
+      : macd.macdLine < macd.signalLine && macd.histogram < 0
+        ? 14
+        : macd.histogram < 0
+          ? 8
+          : 0;
 
-  const priceAboveEma21 = lastBar.close > ema21 && lastBar.close >= prevBar.close;
-  const priceBelowEma21 = lastBar.close < ema21 && lastBar.close <= prevBar.close;
+  const rsiBullPts =
+    rsi >= 51 && rsi <= 67 && rsi >= prevRsi - 1.5
+      ? 18
+      : !strictMode && rsi >= 48 && rsi <= 69
+        ? 12
+        : 0;
+  const rsiBearPts =
+    rsi <= 49 && rsi >= 33 && rsi <= prevRsi + 1.5
+      ? 18
+      : !strictMode && rsi <= 52 && rsi >= 31
+        ? 12
+        : 0;
+
+  const priceBullPts = lastBar.close > ema21 && lastBar.close >= prevBar.close ? 14 : !strictMode && lastBar.close > ema21 ? 8 : 0;
+  const priceBearPts = lastBar.close < ema21 && lastBar.close <= prevBar.close ? 14 : !strictMode && lastBar.close < ema21 ? 8 : 0;
 
   const bullScoreParts = [
-    emaBull ? 26 : emaCrossUp ? 28 : 0,
-    macdBull ? 22 : macd.histogram > 0 ? 10 : 0,
-    rsiBullZone ? 18 : 0,
-    priceAboveEma21 ? 14 : 0,
+    emaBullPts,
+    macdBullPts,
+    rsiBullPts,
+    priceBullPts,
     htf.bias === "bullish" ? 20 : htf.bias === "neutral" ? 8 : 0
   ];
   const bearScoreParts = [
-    emaBear ? 26 : emaCrossDown ? 28 : 0,
-    macdBear ? 22 : macd.histogram < 0 ? 10 : 0,
-    rsiBearZone ? 18 : 0,
-    priceBelowEma21 ? 14 : 0,
+    emaBearPts,
+    macdBearPts,
+    rsiBearPts,
+    priceBearPts,
     htf.bias === "bearish" ? 20 : htf.bias === "neutral" ? 8 : 0
   ];
 
@@ -426,9 +453,10 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
     );
   }
 
-  const minRequiredScore = strictMode ? (htfAligned ? 76 : 82) : 64;
+  const minRequiredScore = strictMode ? (htfAligned ? 76 : 82) : 60;
+  const minSpread = strictMode ? 26 : 18;
 
-  if (Math.abs(bullScore - bearScore) < 26 || Math.max(bullScore, bearScore) < minRequiredScore) {
+  if (Math.abs(bullScore - bearScore) < minSpread || Math.max(bullScore, bearScore) < minRequiredScore) {
     return makeNoTradeResult(
       symbol,
       decimals,
@@ -679,8 +707,8 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
     return candleCache.get(cacheKey);
   }
 
-  const poPairs = ["EUR/USD", "GBP/USD", "USD/JPY", "BTC/USD"];
-  const fxPairs = ["EUR/USD", "GBP/JPY", "XAU/USD", "BTC/USD"];
+  const poPairs = ["EUR/USD", "GBP/USD", "USD/JPY", "BTC/USD", "ETH/USD"];
+  const fxPairs = ["EUR/USD", "GBP/JPY", "XAU/USD", "BTC/USD", "ETH/USD"];
   const nowMs = Date.now();
   const strictMode = hooks.strictMode !== false;
 

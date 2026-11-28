@@ -12,7 +12,8 @@ const ASSETS = {
   "USD/JPY": { symbol: "USD/JPY", decimals: 2, tag: "Forex · USD/JPY" },
   "GBP/JPY": { symbol: "GBP/JPY", decimals: 2, tag: "Forex · GBP/JPY" },
   "XAU/USD": { symbol: "XAU/USD", decimals: 2, tag: "Or · XAU/USD" },
-  "BTC/USD": { symbol: "BTC/USD", decimals: 2, tag: "Crypto 24/7 · BTC/USD" }
+  "BTC/USD": { symbol: "BTC/USD", decimals: 2, tag: "Crypto 24/7 · BTC/USD" },
+  "ETH/USD": { symbol: "ETH/USD", decimals: 2, tag: "Crypto 24/7 · ETH/USD" }
 };
 
 let activeSymbol = "EUR/USD";
@@ -358,8 +359,8 @@ export function renderFocusedMarketView({
 
   const marketPairs =
     marketFilter === "pocket_option"
-      ? ["EUR/USD", "GBP/USD", "USD/JPY", "BTC/USD"]
-      : ["EUR/USD", "GBP/JPY", "XAU/USD", "BTC/USD"];
+      ? ["EUR/USD", "GBP/USD", "USD/JPY", "BTC/USD", "ETH/USD"]
+      : ["EUR/USD", "GBP/JPY", "XAU/USD", "BTC/USD", "ETH/USD"];
 
   const liveFallback =
     marketPairs.find((sym) => feedStatus.marketOpenBySymbol && feedStatus.marketOpenBySymbol[sym]) ||

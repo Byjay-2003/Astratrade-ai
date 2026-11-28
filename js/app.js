@@ -397,8 +397,8 @@ function renderDashboard(user, cfg) {
 
       const feedOk = navigator.onLine && !cfg.maintenanceMode && getMarketFeedStatus().dataReliable;
       const count =
-        (cfg.pocketOptionEnabled ? 4 : 0) +
-        (cfg.forexEnabled ? 4 : 0);
+        (cfg.pocketOptionEnabled ? 5 : 0) +
+        (cfg.forexEnabled ? 5 : 0);
       signalsCountEl.textContent = feedOk ? String(count) : "0";
       signalsSubEl.textContent = !navigator.onLine
         ? "Connexion internet requise"
