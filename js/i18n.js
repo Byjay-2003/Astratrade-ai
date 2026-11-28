@@ -156,7 +156,17 @@ export const translations = {
     totalCol: "Total",
     promoHistoryTitle: "Historicité par tranche de 30 jours",
     promoCodeOptionalLabel: "Code promo (optionnel — pour l’inscription)",
-    verifyPromoBtn: "Vérifier"
+    verifyPromoBtn: "Vérifier",
+    promoterPayoutsBtn: "Paiement mensuel des promoteurs",
+    promoterPayoutsTitle: "Paiement mensuel des promoteurs",
+    promoterPayoutsSub: "1er paiement vérifié d’un client invité = 250 HTG · Chaque renouvellement vérifié = 150 HTG.",
+    payoutMonthLabel: "Période :",
+    payoutMonthTotalLabel: "Montant du mois",
+    payoutFirstLabel: "1ers paiements (250 HTG)",
+    payoutRenewalLabel: "Renouvellements (150 HTG)",
+    payoutAllTimeLabel: "Total cumulé (tous mois)",
+    payoutAllTimeCol: "Cumul total",
+    payoutDetailsTitle: "Détail des commissions calculées"
   },
   ht: {
     navDashboard: "◫ Tablo bò",
@@ -315,7 +325,17 @@ export const translations = {
     totalCol: "Total",
     promoHistoryTitle: "Istorik chak 30 jou",
     promoCodeOptionalLabel: "Kòd promo (opsyonèl — pou enskripsyon)",
-    verifyPromoBtn: "Verifye"
+    verifyPromoBtn: "Verifye",
+    promoterPayoutsBtn: "Peman chak mwa pwomotè yo",
+    promoterPayoutsTitle: "Peman chak mwa pwomotè yo",
+    promoterPayoutsSub: "Premye peman verifye yon kliyan envite = 250 HTG · Chak renouvèlman verifye = 150 HTG.",
+    payoutMonthLabel: "Peryòd :",
+    payoutMonthTotalLabel: "Montan mwa a",
+    payoutFirstLabel: "Premye peman (250 HTG)",
+    payoutRenewalLabel: "Renouvèlman (150 HTG)",
+    payoutAllTimeLabel: "Total kimile (tout mwa)",
+    payoutAllTimeCol: "Total kimile",
+    payoutDetailsTitle: "Detay komisyon ki kalkile yo"
   },
   en: {
     navDashboard: "◫ Dashboard",
@@ -474,7 +494,17 @@ export const translations = {
     totalCol: "Total",
     promoHistoryTitle: "30-day period history",
     promoCodeOptionalLabel: "Promo code (optional — for registration)",
-    verifyPromoBtn: "Verify"
+    verifyPromoBtn: "Verify",
+    promoterPayoutsBtn: "Monthly Promoter Payouts",
+    promoterPayoutsTitle: "Monthly Promoter Payouts",
+    promoterPayoutsSub: "1st verified payment by referred client = 250 HTG · Each verified renewal = 150 HTG.",
+    payoutMonthLabel: "Period:",
+    payoutMonthTotalLabel: "Monthly amount",
+    payoutFirstLabel: "1st payments (250 HTG)",
+    payoutRenewalLabel: "Renewals (150 HTG)",
+    payoutAllTimeLabel: "All-time total",
+    payoutAllTimeCol: "All-time total",
+    payoutDetailsTitle: "Calculated commission breakdown"
   },
   es: {
     navDashboard: "◫ Panel",
@@ -633,7 +663,17 @@ export const translations = {
     totalCol: "Total",
     promoHistoryTitle: "Historial cada 30 días",
     promoCodeOptionalLabel: "Código promo (opcional — para el registro)",
-    verifyPromoBtn: "Verificar"
+    verifyPromoBtn: "Verificar",
+    promoterPayoutsBtn: "Pago mensual de promotores",
+    promoterPayoutsTitle: "Pago mensual de promotores",
+    promoterPayoutsSub: "1er pago verificado de un referido = 250 HTG · Cada renovación verificada = 150 HTG.",
+    payoutMonthLabel: "Período:",
+    payoutMonthTotalLabel: "Monto del mes",
+    payoutFirstLabel: "1eros pagos (250 HTG)",
+    payoutRenewalLabel: "Renovaciones (150 HTG)",
+    payoutAllTimeLabel: "Total acumulado",
+    payoutAllTimeCol: "Acumulado total",
+    payoutDetailsTitle: "Detalle de comisiones calculadas"
   }
 };
 

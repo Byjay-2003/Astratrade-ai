@@ -1070,6 +1070,28 @@ th {
   gap: 10px;
 }
 
+.payouts-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.payout-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+@media (max-width: 768px) {
+  .payout-pill {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+}
+
 .promo-generated-box {
   margin-top: 14px;
   padding: 12px;

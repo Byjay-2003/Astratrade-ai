@@ -357,6 +357,7 @@ export async function fetchAdminBundle() {
     amountLabel: pay.amount_label,
     htgValue: Number(pay.amount_htg || String(pay.amount_label || "").replace(/[^\d]/g, "") || 0),
     status: pay.status,
+    verifiedAt: pay.verified_at || null,
     createdAt: pay.created_at
   }));
 

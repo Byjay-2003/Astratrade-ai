@@ -113,6 +113,159 @@ export function buildPromoterStats(promoters = [], redemptions = [], nowMs = Dat
   };
 }
 
+export const FIRST_PAYMENT_COMMISSION_HTG = 250;
+export const RENEWAL_COMMISSION_HTG = 150;
+
+function toMonthKey(dateInput) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/**
+ * Calculate monthly & all-time promoter commissions:
+ * - 1st verified payment of each referred client = 250 HTG
+ * - Each subsequent verified renewal of that client = 150 HTG
+ */
+export function calculatePromoterPayouts(
+  promoters = [],
+  redemptions = [],
+  payments = [],
+  monthFilter = "current",
+  nowDate = new Date()
+) {
+  const safePromoters = Array.isArray(promoters) ? promoters : [];
+  const safeRedemptions = Array.isArray(redemptions) ? redemptions : [];
+  const safePayments = Array.isArray(payments) ? payments : [];
+  const currentMonthKey = toMonthKey(nowDate);
+
+  const promoterById = new Map(safePromoters.map((p) => [p.id, p]));
+  const promoterByCode = new Map(
+    safePromoters.map((p) => [String(p.promoCode || "").toUpperCase(), p])
+  );
+
+  const redemptionByUserId = new Map();
+  const redemptionByEmail = new Map();
+  safeRedemptions.forEach((r) => {
+    if (r.userId) redemptionByUserId.set(r.userId, r);
+    if (r.userEmail) redemptionByEmail.set(String(r.userEmail).toLowerCase(), r);
+  });
+
+  const verifiedByClient = new Map();
+  safePayments.forEach((pay) => {
+    if (!pay || pay.status !== "verified") return;
+    const emailKey = pay.userEmail ? String(pay.userEmail).toLowerCase() : "";
+    const red = (pay.userId && redemptionByUserId.get(pay.userId)) || (emailKey && redemptionByEmail.get(emailKey));
+    if (!red) return;
+    const clientKey = red.userId || emailKey || pay.userId;
+    if (!verifiedByClient.has(clientKey)) {
+      verifiedByClient.set(clientKey, { red, payments: [] });
+    }
+    verifiedByClient.get(clientKey).payments.push(pay);
+  });
+
+  const allEvents = [];
+  const monthsSet = new Set([currentMonthKey]);
+
+  verifiedByClient.forEach(({ red, payments: clientPayments }) => {
+    const sorted = [...clientPayments].sort((a, b) => {
+      const ta = new Date(a.verifiedAt || a.createdAt || 0).getTime();
+      const tb = new Date(b.verifiedAt || b.createdAt || 0).getTime();
+      return ta - tb;
+    });
+    const promoter =
+      promoterById.get(red.promoterId) ||
+      promoterByCode.get(String(red.promoCode || "").toUpperCase()) ||
+      null;
+    const promoterId = promoter ? promoter.id : red.promoterId;
+
+    sorted.forEach((pay, idx) => {
+      const isFirst = idx === 0;
+      const commissionHtg = isFirst ? FIRST_PAYMENT_COMMISSION_HTG : RENEWAL_COMMISSION_HTG;
+      const eventDate = pay.verifiedAt || pay.createdAt;
+      const monthKey = toMonthKey(eventDate) || currentMonthKey;
+      monthsSet.add(monthKey);
+      allEvents.push({
+        paymentId: pay.id,
+        promoterId,
+        promoterName: promoter ? promoter.name : red.promoCode,
+        promoCode: promoter ? promoter.promoCode : red.promoCode,
+        userId: red.userId || pay.userId,
+        userEmail: red.userEmail || pay.userEmail || "",
+        userName: red.userName || "",
+        planKey: pay.planKey || "",
+        isFirst,
+        typeLabel: isFirst ? "1er paiement" : "Renouvellement",
+        commissionHtg,
+        paidAt: eventDate,
+        monthKey
+      });
+    });
+  });
+
+  allEvents.sort((a, b) => new Date(b.paidAt || 0).getTime() - new Date(a.paidAt || 0).getTime());
+
+  const availableMonths = Array.from(monthsSet).filter(Boolean).sort().reverse();
+  const selectedMonth = monthFilter === "current" ? currentMonthKey : monthFilter;
+
+  const rows = safePromoters.map((p) => {
+    const pAll = allEvents.filter(
+      (ev) =>
+        ev.promoterId === p.id ||
+        String(ev.promoCode || "").toUpperCase() === String(p.promoCode || "").toUpperCase()
+    );
+    const pPeriod =
+      selectedMonth === "all" ? pAll : pAll.filter((ev) => ev.monthKey === selectedMonth);
+
+    const periodFirstCount = pPeriod.filter((ev) => ev.isFirst).length;
+    const periodRenewalCount = pPeriod.filter((ev) => !ev.isFirst).length;
+    const periodFirstHtg = periodFirstCount * FIRST_PAYMENT_COMMISSION_HTG;
+    const periodRenewalHtg = periodRenewalCount * RENEWAL_COMMISSION_HTG;
+    const periodTotalHtg = periodFirstHtg + periodRenewalHtg;
+
+    const allTimeFirstCount = pAll.filter((ev) => ev.isFirst).length;
+    const allTimeRenewalCount = pAll.filter((ev) => !ev.isFirst).length;
+    const allTimeTotalHtg =
+      allTimeFirstCount * FIRST_PAYMENT_COMMISSION_HTG +
+      allTimeRenewalCount * RENEWAL_COMMISSION_HTG;
+
+    return {
+      id: p.id,
+      name: p.name,
+      promoCode: p.promoCode,
+      isActive: p.isActive !== false,
+      periodFirstCount,
+      periodRenewalCount,
+      periodFirstHtg,
+      periodRenewalHtg,
+      periodTotalHtg,
+      allTimeFirstCount,
+      allTimeRenewalCount,
+      allTimeTotalHtg,
+      periodEvents: pPeriod
+    };
+  });
+
+  rows.sort((a, b) => b.periodTotalHtg - a.periodTotalHtg || b.allTimeTotalHtg - a.allTimeTotalHtg);
+
+  const periodEvents =
+    selectedMonth === "all" ? allEvents : allEvents.filter((ev) => ev.monthKey === selectedMonth);
+
+  return {
+    currentMonthKey,
+    selectedMonth,
+    availableMonths,
+    summary: {
+      periodTotalHtg: rows.reduce((s, r) => s + r.periodTotalHtg, 0),
+      periodFirstCount: rows.reduce((s, r) => s + r.periodFirstCount, 0),
+      periodRenewalCount: rows.reduce((s, r) => s + r.periodRenewalCount, 0),
+      allTimeTotalHtg: rows.reduce((s, r) => s + r.allTimeTotalHtg, 0)
+    },
+    rows,
+    events: periodEvents
+  };
+}
+
 export const PLANS = {
   first: { key: "first", label: "Premier mois", durationDays: 30, htg: 1250 },
   annual: { key: "annual", label: "Plan annuel", durationDays: 365, htg: 10250 },

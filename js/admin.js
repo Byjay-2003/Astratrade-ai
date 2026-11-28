@@ -12,7 +12,8 @@ import {
   pruneExpiredNotes,
   formatNoteCountdown,
   generatePromoCode,
-  buildPromoterStats
+  buildPromoterStats,
+  calculatePromoterPayouts
 } from "./store.js";
 import { initMarketWatch } from "./market.js";
 import { generateAutonomousSignals, getCandleWindowInfo, getLastVerification } from "./ai-engine.js";
@@ -45,6 +46,8 @@ let adminNotes = [];
 let adminNotesMissingTable = false;
 let promotersBundle = { missingTable: false, promoters: [], redemptions: [] };
 let selectedPromoHistoryId = "all";
+let selectedPayoutMonth = "current";
+let selectedPayoutPromoterId = "all";
 let currentAdminUserId = null;
 let userFilter = "all";
 let searchQuery = "";
@@ -460,6 +463,115 @@ async function loadPromotersData() {
     showAdminNotice(`Erreur chargement promoteurs : ${err.message}`);
   }
   renderPromotersModal();
+  renderPromoterPayoutsModal();
+}
+
+function formatMonthLabel(monthKey) {
+  if (!monthKey || monthKey === "all") return "Tous les mois (Cumulé)";
+  const [y, m] = monthKey.split("-").map(Number);
+  if (!y || !m) return monthKey;
+  const d = new Date(y, m - 1, 1);
+  return d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+}
+
+function renderPromoterPayoutsModal() {
+  const data = getActiveAdminData();
+  const payouts = calculatePromoterPayouts(
+    promotersBundle.promoters,
+    promotersBundle.redemptions,
+    data.payments || [],
+    selectedPayoutMonth
+  );
+
+  const monthSelect = document.getElementById("payoutMonthSelect");
+  if (monthSelect) {
+    const opts = [
+      ...payouts.availableMonths.map((mk) => {
+        const prefix = mk === payouts.currentMonthKey ? "Mois en cours — " : "";
+        return `<option value="${escapeHtml(mk)}">${escapeHtml(prefix + formatMonthLabel(mk))}</option>`;
+      }),
+      `<option value="all">Tous les mois (Total cumulé)</option>`
+    ];
+    monthSelect.innerHTML = opts.join("");
+    monthSelect.value = payouts.selectedMonth;
+  }
+
+  const promFilter = document.getElementById("payoutPromoterFilter");
+  if (promFilter) {
+    const opts = [
+      `<option value="all">Tous les promoteurs (${payouts.rows.length})</option>`,
+      ...payouts.rows.map(
+        (r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)} (${escapeHtml(r.promoCode)})</option>`
+      )
+    ];
+    promFilter.innerHTML = opts.join("");
+    const exists = payouts.rows.some((r) => r.id === selectedPayoutPromoterId);
+    promFilter.value = exists ? selectedPayoutPromoterId : "all";
+    selectedPayoutPromoterId = promFilter.value;
+  }
+
+  const kpiTotal = document.getElementById("kpiPayoutPeriodHtg");
+  const kpiFirst = document.getElementById("kpiPayoutFirstCount");
+  const kpiRenewal = document.getElementById("kpiPayoutRenewalCount");
+  const kpiAllTime = document.getElementById("kpiPayoutAllTimeHtg");
+  if (kpiTotal) kpiTotal.textContent = `${payouts.summary.periodTotalHtg.toLocaleString("en-US")} HTG`;
+  if (kpiFirst) kpiFirst.textContent = `${payouts.summary.periodFirstCount} (${(payouts.summary.periodFirstCount * 250).toLocaleString("en-US")} HTG)`;
+  if (kpiRenewal) kpiRenewal.textContent = `${payouts.summary.periodRenewalCount} (${(payouts.summary.periodRenewalCount * 150).toLocaleString("en-US")} HTG)`;
+  if (kpiAllTime) kpiAllTime.textContent = `${payouts.summary.allTimeTotalHtg.toLocaleString("en-US")} HTG`;
+
+  const tbody = document.getElementById("adminPayoutsBody");
+  if (tbody) {
+    if (payouts.rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="metric">Aucun promoteur enregistré.</td></tr>`;
+    } else {
+      tbody.innerHTML = payouts.rows
+        .map(
+          (r) => `
+          <tr>
+            <td><strong>${escapeHtml(r.name)}</strong></td>
+            <td><span class="mono gold">${escapeHtml(r.promoCode)}</span></td>
+            <td class="mono">${r.periodFirstCount} <span class="metric">(${r.periodFirstHtg.toLocaleString("en-US")} HTG)</span></td>
+            <td class="mono">${r.periodRenewalCount} <span class="metric">(${r.periodRenewalHtg.toLocaleString("en-US")} HTG)</span></td>
+            <td class="mono gold"><strong>${r.periodTotalHtg.toLocaleString("en-US")} HTG</strong></td>
+            <td class="mono positive">${r.allTimeTotalHtg.toLocaleString("en-US")} HTG</td>
+            <td><button class="btn secondary btn-sm" type="button" data-payout-promoter="${escapeHtml(r.id)}">Détails</button></td>
+          </tr>
+        `
+        )
+        .join("");
+    }
+  }
+
+  const eventsEl = document.getElementById("adminPayoutEventsList");
+  if (eventsEl) {
+    const visibleEvents =
+      selectedPayoutPromoterId === "all"
+        ? payouts.events
+        : payouts.events.filter((ev) => ev.promoterId === selectedPayoutPromoterId);
+
+    if (visibleEvents.length === 0) {
+      eventsEl.innerHTML = `<div class="metric">Aucun paiement vérifié de client invité sur cette période.</div>`;
+    } else {
+      eventsEl.innerHTML = visibleEvents
+        .map((ev) => {
+          const dt = ev.paidAt ? new Date(ev.paidAt).toLocaleString([], { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+          return `
+            <div class="note-item">
+              <div class="note-item-head">
+                <div>
+                  <strong>${escapeHtml(ev.promoterName)} (${escapeHtml(ev.promoCode)})</strong>
+                  <div class="signal-meta">Client : ${escapeHtml(ev.userEmail || ev.userName)} · ${escapeHtml(dt)}</div>
+                </div>
+                <span class="tag ${ev.isFirst ? "" : "sell"}" style="${ev.isFirst ? "" : "background:#1b2b42;color:#70a9ff"}">
+                  ${escapeHtml(ev.typeLabel)} · +${ev.commissionHtg} HTG
+                </span>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+  }
 }
 
 function renderPromotersModal() {
@@ -681,6 +793,7 @@ async function applyPaymentAction(payId, action) {
   }
 
   pay.status = action === "verify" ? "verified" : "rejected";
+  pay.verifiedAt = action === "verify" ? new Date().toISOString() : null;
   const user = state.users.find((u) => u.id === pay.userId || u.email === pay.userEmail);
   if (user && action === "verify") {
     const now = Date.now();
@@ -1195,6 +1308,54 @@ if (adminPromotersBody) {
         showAdminNotice(`Erreur suppression promoteur : ${err.message}`);
       }
     }
+  });
+}
+
+const adminPromoterPayoutsBtn = document.getElementById("adminPromoterPayoutsBtn");
+const adminPromoterPayoutsModal = document.getElementById("adminPromoterPayoutsModal");
+const adminPromoterPayoutsCloseBtn = document.getElementById("adminPromoterPayoutsCloseBtn");
+const payoutMonthSelect = document.getElementById("payoutMonthSelect");
+const payoutPromoterFilter = document.getElementById("payoutPromoterFilter");
+const adminPayoutsBody = document.getElementById("adminPayoutsBody");
+
+if (adminPromoterPayoutsBtn && adminPromoterPayoutsModal) {
+  adminPromoterPayoutsBtn.addEventListener("click", async () => {
+    await renderAll();
+    adminPromoterPayoutsModal.classList.remove("hidden");
+  });
+  adminPromoterPayoutsModal.addEventListener("click", (event) => {
+    if (event.target === adminPromoterPayoutsModal) adminPromoterPayoutsModal.classList.add("hidden");
+  });
+  if (adminPromoterPayoutsCloseBtn) {
+    adminPromoterPayoutsCloseBtn.addEventListener("click", () => adminPromoterPayoutsModal.classList.add("hidden"));
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !adminPromoterPayoutsModal.classList.contains("hidden")) {
+      adminPromoterPayoutsModal.classList.add("hidden");
+    }
+  });
+}
+
+if (payoutMonthSelect) {
+  payoutMonthSelect.addEventListener("change", (event) => {
+    selectedPayoutMonth = event.target.value;
+    renderPromoterPayoutsModal();
+  });
+}
+
+if (payoutPromoterFilter) {
+  payoutPromoterFilter.addEventListener("change", (event) => {
+    selectedPayoutPromoterId = event.target.value;
+    renderPromoterPayoutsModal();
+  });
+}
+
+if (adminPayoutsBody) {
+  adminPayoutsBody.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-payout-promoter]");
+    if (!btn) return;
+    selectedPayoutPromoterId = btn.dataset.payoutPromoter;
+    renderPromoterPayoutsModal();
   });
 }
 
