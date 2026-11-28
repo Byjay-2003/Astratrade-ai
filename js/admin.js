@@ -10,7 +10,9 @@ import {
   formatRemainingTime,
   NOTE_TTL_MS,
   pruneExpiredNotes,
-  formatNoteCountdown
+  formatNoteCountdown,
+  generatePromoCode,
+  buildPromoterStats
 } from "./store.js";
 import { initMarketWatch } from "./market.js";
 import { generateAutonomousSignals, getCandleWindowInfo, getLastVerification } from "./ai-engine.js";
@@ -25,6 +27,10 @@ import {
   fetchAdminNotesDb,
   adminCreateNoteDb,
   adminDeleteNoteDb,
+  fetchPromotersBundleDb,
+  adminCreatePromoterDb,
+  adminTogglePromoterDb,
+  adminDeletePromoterDb,
   subscribeAdminRealtime
 } from "./supabase-client.js";
 
@@ -37,6 +43,8 @@ let state = loadState();
 let supabaseAdminData = null;
 let adminNotes = [];
 let adminNotesMissingTable = false;
+let promotersBundle = { missingTable: false, promoters: [], redemptions: [] };
+let selectedPromoHistoryId = "all";
 let currentAdminUserId = null;
 let userFilter = "all";
 let searchQuery = "";
@@ -437,6 +445,137 @@ async function loadAdminNotes() {
   renderAdminNotesList();
 }
 
+async function loadPromotersData() {
+  try {
+    if (usingSupabase) {
+      promotersBundle = await fetchPromotersBundleDb();
+    } else {
+      promotersBundle = {
+        missingTable: false,
+        promoters: state.promoters || [],
+        redemptions: state.promoRedemptions || []
+      };
+    }
+  } catch (err) {
+    showAdminNotice(`Erreur chargement promoteurs : ${err.message}`);
+  }
+  renderPromotersModal();
+}
+
+function renderPromotersModal() {
+  const stats = buildPromoterStats(promotersBundle.promoters, promotersBundle.redemptions);
+  const badge = document.getElementById("adminPromotersCountBadge");
+  if (badge) {
+    badge.textContent = String(stats.totalPromoters);
+    badge.classList.toggle("hidden", stats.totalPromoters === 0);
+  }
+
+  const kpiCount = document.getElementById("kpiPromotersCount");
+  const kpi30 = document.getElementById("kpiPromoters30d");
+  const kpiTotal = document.getElementById("kpiPromotersTotal");
+  if (kpiCount) kpiCount.textContent = String(stats.totalPromoters);
+  if (kpi30) kpi30.textContent = String(stats.last30DaysTotal);
+  if (kpiTotal) kpiTotal.textContent = String(stats.allTimeTotal);
+
+  const missingEl = document.getElementById("adminPromotersMissingNotice");
+  if (missingEl) {
+    if (promotersBundle.missingTable) {
+      missingEl.innerHTML = `Tables promoteurs absentes dans Supabase. Exécutez <code>supabase/migration_promoters.sql</code> dans Supabase → SQL Editor.`;
+      missingEl.classList.remove("hidden");
+    } else {
+      missingEl.classList.add("hidden");
+    }
+  }
+
+  const filterEl = document.getElementById("promoHistoryFilter");
+  if (filterEl) {
+    const options = [
+      `<option value="all">Tous les promoteurs (${stats.totalPromoters})</option>`,
+      ...stats.promoters.map(
+        (p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.promoCode)})</option>`
+      )
+    ];
+    filterEl.innerHTML = options.join("");
+    const hasSelected = stats.promoters.some((p) => p.id === selectedPromoHistoryId);
+    filterEl.value = hasSelected ? selectedPromoHistoryId : "all";
+    selectedPromoHistoryId = filterEl.value;
+  }
+
+  const tbody = document.getElementById("adminPromotersBody");
+  if (tbody) {
+    if (stats.promoters.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" class="metric">Aucun promoteur inscrit pour le moment.</td></tr>`;
+    } else {
+      tbody.innerHTML = stats.promoters
+        .map((p) => {
+          const active = p.isActive !== false;
+          return `
+            <tr>
+              <td><strong>${escapeHtml(p.name)}</strong></td>
+              <td><span class="mono gold">${escapeHtml(p.promoCode)}</span></td>
+              <td class="mono positive"><strong>${p.rolling30Days}</strong></td>
+              <td class="mono">${p.totalSignups}</td>
+              <td><span class="status ${active ? "active" : "cut"}">${active ? "Actif" : "Inactif"}</span></td>
+              <td>
+                <div class="inline-actions">
+                  <button class="btn secondary btn-sm" type="button" data-promo-copy="${escapeHtml(p.promoCode)}">Copier</button>
+                  <button class="btn secondary btn-sm" type="button" data-promo-history="${escapeHtml(p.id)}">Historique 30j</button>
+                  <button class="btn ${active ? "danger" : ""} btn-sm" type="button" data-promo-toggle="${escapeHtml(p.id)}" data-promo-active="${active ? "1" : "0"}">${active ? "Couper" : "Activer"}</button>
+                  <button class="btn danger btn-sm" type="button" data-promo-delete="${escapeHtml(p.id)}">Supprimer</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+  }
+
+  const periodsEl = document.getElementById("adminPromoterPeriodsList");
+  if (periodsEl) {
+    const visiblePromoters =
+      selectedPromoHistoryId === "all"
+        ? stats.promoters
+        : stats.promoters.filter((p) => p.id === selectedPromoHistoryId);
+
+    if (visiblePromoters.length === 0) {
+      periodsEl.innerHTML = `<div class="metric">Aucune historicité disponible.</div>`;
+    } else {
+      const fmtDate = (iso) => {
+        const d = new Date(iso);
+        return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString();
+      };
+      periodsEl.innerHTML = visiblePromoters
+        .map((p) => {
+          const periodsHtml = p.periods
+            .map((per) => {
+              const emailsHtml =
+                per.signups.length > 0
+                  ? `<div class="signal-meta" style="margin-top:6px">${per.signups
+                      .map((s) => `${escapeHtml(s.userEmail || s.userName)} (${fmtDate(s.createdAt)})`)
+                      .join(" · ")}</div>`
+                  : `<div class="signal-meta" style="margin-top:4px">Aucune inscription sur cette tranche de 30 jours.</div>`;
+              return `
+                <div class="note-item ${per.isCurrent ? "unread" : ""}">
+                  <div class="note-item-head">
+                    <div>
+                      <strong>${escapeHtml(p.name)} · ${escapeHtml(p.promoCode)}</strong>
+                      <div class="signal-meta">Tranche #${per.index} (30 jours) : ${fmtDate(per.startAt)} → ${fmtDate(per.endAt)} ${per.isCurrent ? "· En cours" : "· Archivée"}</div>
+                    </div>
+                    <span class="tag">${per.count} inscrit(s)</span>
+                  </div>
+                  ${emailsHtml}
+                </div>
+              `;
+            })
+            .join("");
+          return periodsHtml;
+        })
+        .join("");
+    }
+  }
+}
+
 async function renderAll() {
   if (usingSupabase) {
     supabaseAdminData = await fetchAdminBundle();
@@ -448,6 +587,7 @@ async function renderAll() {
   await renderSignals();
   renderPwaControl();
   await loadAdminNotes();
+  await loadPromotersData();
 }
 
 function startRealtimeSignalLoop() {
@@ -872,6 +1012,188 @@ if (adminNotesList) {
       await loadAdminNotes();
     } catch (err) {
       showAdminNotice(`Erreur suppression note : ${err.message}`);
+    }
+  });
+}
+
+const adminAddPromoterBtn = document.getElementById("adminAddPromoterBtn");
+const adminAddPromoterModal = document.getElementById("adminAddPromoterModal");
+const adminAddPromoterCloseBtn = document.getElementById("adminAddPromoterCloseBtn");
+const adminPromoterForm = document.getElementById("adminPromoterForm");
+const generatedPromoBox = document.getElementById("generatedPromoBox");
+const generatedPromoOwner = document.getElementById("generatedPromoOwner");
+const generatedPromoCodeInput = document.getElementById("generatedPromoCodeInput");
+const copyGeneratedPromoBtn = document.getElementById("copyGeneratedPromoBtn");
+const adminPromoterFeedback = document.getElementById("adminPromoterFeedback");
+
+if (adminAddPromoterBtn && adminAddPromoterModal) {
+  adminAddPromoterBtn.addEventListener("click", () => {
+    if (generatedPromoBox) generatedPromoBox.classList.add("hidden");
+    if (adminPromoterFeedback) adminPromoterFeedback.classList.add("hidden");
+    adminAddPromoterModal.classList.remove("hidden");
+    const nameEl = document.getElementById("promoterNameInput");
+    if (nameEl) nameEl.focus();
+  });
+  adminAddPromoterModal.addEventListener("click", (event) => {
+    if (event.target === adminAddPromoterModal) adminAddPromoterModal.classList.add("hidden");
+  });
+  if (adminAddPromoterCloseBtn) {
+    adminAddPromoterCloseBtn.addEventListener("click", () => adminAddPromoterModal.classList.add("hidden"));
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !adminAddPromoterModal.classList.contains("hidden")) {
+      adminAddPromoterModal.classList.add("hidden");
+    }
+  });
+}
+
+if (adminPromoterForm) {
+  adminPromoterForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const nameInput = document.getElementById("promoterNameInput");
+    const name = nameInput ? nameInput.value.trim() : "";
+    if (!name) return;
+
+    try {
+      let created;
+      if (usingSupabase) {
+        created = await adminCreatePromoterDb(name, generatePromoCode, currentAdminUserId);
+      } else {
+        if (!Array.isArray(state.promoters)) state.promoters = [];
+        const code = generatePromoCode(
+          name,
+          state.promoters.map((p) => p.promoCode)
+        );
+        created = {
+          id: "prm-" + Date.now(),
+          name,
+          promoCode: code,
+          isActive: true,
+          createdAt: new Date().toISOString()
+        };
+        state.promoters.unshift(created);
+        saveState(state);
+      }
+
+      if (nameInput) nameInput.value = "";
+      if (generatedPromoOwner) generatedPromoOwner.textContent = `Promoteur : ${created.name}`;
+      if (generatedPromoCodeInput) generatedPromoCodeInput.value = created.promoCode;
+      if (generatedPromoBox) generatedPromoBox.classList.remove("hidden");
+      if (adminPromoterFeedback) adminPromoterFeedback.classList.add("hidden");
+      await loadPromotersData();
+    } catch (err) {
+      if (adminPromoterFeedback) {
+        adminPromoterFeedback.textContent = `Erreur : ${err.message}`;
+        adminPromoterFeedback.classList.remove("hidden");
+      }
+    }
+  });
+}
+
+if (copyGeneratedPromoBtn && generatedPromoCodeInput) {
+  copyGeneratedPromoBtn.addEventListener("click", async () => {
+    const code = generatedPromoCodeInput.value;
+    try {
+      await navigator.clipboard.writeText(code);
+      copyGeneratedPromoBtn.textContent = "✓ Copié";
+      setTimeout(() => {
+        copyGeneratedPromoBtn.textContent = "Copier";
+      }, 2000);
+    } catch {
+      generatedPromoCodeInput.select();
+    }
+  });
+}
+
+const adminPromotersStatsBtn = document.getElementById("adminPromotersStatsBtn");
+const adminPromotersStatsModal = document.getElementById("adminPromotersStatsModal");
+const adminPromotersStatsCloseBtn = document.getElementById("adminPromotersStatsCloseBtn");
+const promoHistoryFilter = document.getElementById("promoHistoryFilter");
+const adminPromotersBody = document.getElementById("adminPromotersBody");
+
+if (adminPromotersStatsBtn && adminPromotersStatsModal) {
+  adminPromotersStatsBtn.addEventListener("click", async () => {
+    await loadPromotersData();
+    adminPromotersStatsModal.classList.remove("hidden");
+  });
+  adminPromotersStatsModal.addEventListener("click", (event) => {
+    if (event.target === adminPromotersStatsModal) adminPromotersStatsModal.classList.add("hidden");
+  });
+  if (adminPromotersStatsCloseBtn) {
+    adminPromotersStatsCloseBtn.addEventListener("click", () => adminPromotersStatsModal.classList.add("hidden"));
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !adminPromotersStatsModal.classList.contains("hidden")) {
+      adminPromotersStatsModal.classList.add("hidden");
+    }
+  });
+}
+
+if (promoHistoryFilter) {
+  promoHistoryFilter.addEventListener("change", (event) => {
+    selectedPromoHistoryId = event.target.value;
+    renderPromotersModal();
+  });
+}
+
+if (adminPromotersBody) {
+  adminPromotersBody.addEventListener("click", async (event) => {
+    const copyBtn = event.target.closest("[data-promo-copy]");
+    if (copyBtn) {
+      const code = copyBtn.dataset.promoCopy;
+      try {
+        await navigator.clipboard.writeText(code);
+        copyBtn.textContent = "✓";
+        setTimeout(() => {
+          copyBtn.textContent = "Copier";
+        }, 1500);
+      } catch {
+        showAdminNotice(`Code promo : ${code}`);
+      }
+      return;
+    }
+
+    const histBtn = event.target.closest("[data-promo-history]");
+    if (histBtn) {
+      selectedPromoHistoryId = histBtn.dataset.promoHistory;
+      renderPromotersModal();
+      return;
+    }
+
+    const toggleBtn = event.target.closest("[data-promo-toggle]");
+    if (toggleBtn) {
+      const id = toggleBtn.dataset.promoToggle;
+      const currentlyActive = toggleBtn.dataset.promoActive === "1";
+      try {
+        if (usingSupabase) {
+          await adminTogglePromoterDb(id, !currentlyActive);
+        } else {
+          const item = (state.promoters || []).find((p) => p.id === id);
+          if (item) item.isActive = !currentlyActive;
+          saveState(state);
+        }
+        await loadPromotersData();
+      } catch (err) {
+        showAdminNotice(`Erreur statut promoteur : ${err.message}`);
+      }
+      return;
+    }
+
+    const delBtn = event.target.closest("[data-promo-delete]");
+    if (delBtn) {
+      const id = delBtn.dataset.promoDelete;
+      try {
+        if (usingSupabase) {
+          await adminDeletePromoterDb(id);
+        } else {
+          state.promoters = (state.promoters || []).filter((p) => p.id !== id);
+          state.promoRedemptions = (state.promoRedemptions || []).filter((r) => r.promoterId !== id);
+          saveState(state);
+        }
+        await loadPromotersData();
+      } catch (err) {
+        showAdminNotice(`Erreur suppression promoteur : ${err.message}`);
+      }
     }
   });
 }

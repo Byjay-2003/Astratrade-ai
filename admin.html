@@ -70,6 +70,15 @@
           <span data-i18n="adminNotesBtn">Notes</span>
           <span class="notif-badge hidden" id="adminNotesCountBadge">0</span>
         </button>
+        <button class="pill promo-pill" id="adminAddPromoterBtn" type="button" title="Ajouter un promoteur et générer son code promo" aria-label="Ajouter un promoteur">
+          <span aria-hidden="true">➕</span>
+          <span data-i18n="addPromoterBtn">Promoteur</span>
+        </button>
+        <button class="pill notes-pill" id="adminPromotersStatsBtn" type="button" title="Voir les promoteurs et l’historique 30 jours" aria-label="Promoteurs et statistiques">
+          <span aria-hidden="true">📊</span>
+          <span data-i18n="promotersStatsBtn">Promoteurs</span>
+          <span class="notif-badge hidden" id="adminPromotersCountBadge">0</span>
+        </button>
         <button class="pill share-pill" id="sharePwaBtn" type="button" title="Partager le lien de la PWA" aria-label="Partager le lien de la PWA">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
           <span data-i18n="shareApp">Partager</span>
@@ -294,6 +303,76 @@
     <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line)">
       <div class="metric" style="margin-bottom:8px" data-i18n="activeNotesTitle">Messages actifs (auto-suppression 72h)</div>
       <div class="notes-list" id="adminNotesList"></div>
+    </div>
+  </div>
+</div>
+<div class="pwa-share-backdrop hidden" id="adminAddPromoterModal" role="dialog" aria-modal="true" aria-labelledby="adminAddPromoterTitle">
+  <div class="card pwa-share-dialog">
+    <div class="pwa-share-head">
+      <div>
+        <div class="eyebrow">ADMINISTRATION · PROMOTEURS</div>
+        <h3 class="section-title" id="adminAddPromoterTitle" data-i18n="addPromoterTitle" style="margin:4px 0 0">Ajouter un promoteur</h3>
+      </div>
+      <button class="pill btn-sm" id="adminAddPromoterCloseBtn" type="button" data-i18n="closeLabel">Fermer</button>
+    </div>
+    <p class="sub" data-i18n="addPromoterSub" style="margin:8px 0 12px">Saisissez le nom du promoteur : le système génère automatiquement un code promo unique.</p>
+    <form id="adminPromoterForm">
+      <div class="field">
+        <label for="promoterNameInput" data-i18n="promoterNameLabel">Nom du promoteur</label>
+        <input id="promoterNameInput" type="text" maxlength="80" placeholder="Ex : Jean Baptiste" required>
+      </div>
+      <div class="inline-actions">
+        <button class="btn" id="createPromoterSubmitBtn" type="submit" data-i18n="generatePromoBtn">Générer le code promo</button>
+      </div>
+    </form>
+    <div class="promo-generated-box hidden" id="generatedPromoBox">
+      <div class="metric" id="generatedPromoOwner"></div>
+      <div class="pwa-share-url-row" style="margin-top:8px">
+        <input class="pwa-share-input mono" id="generatedPromoCodeInput" type="text" readonly>
+        <button class="btn btn-sm" id="copyGeneratedPromoBtn" type="button" data-i18n="copyBtnLabel">Copier</button>
+      </div>
+    </div>
+    <div class="notice hidden" id="adminPromoterFeedback" style="margin-top:12px"></div>
+  </div>
+</div>
+<div class="pwa-share-backdrop hidden" id="adminPromotersStatsModal" role="dialog" aria-modal="true" aria-labelledby="adminPromotersStatsTitle">
+  <div class="card pwa-share-dialog wide">
+    <div class="pwa-share-head">
+      <div>
+        <div class="eyebrow">HISTORICITÉ · CHAQUE 30 JOURS</div>
+        <h3 class="section-title" id="adminPromotersStatsTitle" data-i18n="promotersStatsTitle" style="margin:4px 0 0">Promoteurs &amp; Inscriptions (30 jours)</h3>
+      </div>
+      <button class="pill btn-sm" id="adminPromotersStatsCloseBtn" type="button" data-i18n="closeLabel">Fermer</button>
+    </div>
+    <div class="promoters-kpis" style="margin-top:12px">
+      <div class="note-item"><div class="metric" data-i18n="totalPromotersLabel">Promoteurs inscrits</div><div class="value gold" id="kpiPromotersCount">0</div></div>
+      <div class="note-item"><div class="metric" data-i18n="signups30dLabel">Inscriptions (30 derniers jours)</div><div class="value positive" id="kpiPromoters30d">0</div></div>
+      <div class="note-item"><div class="metric" data-i18n="signupsTotalLabel">Total inscriptions promo</div><div class="value" id="kpiPromotersTotal">0</div></div>
+    </div>
+    <div id="adminPromotersMissingNotice" class="notice hidden" style="margin-top:12px"></div>
+    <div class="table-wrap" style="margin-top:12px">
+      <table>
+        <thead>
+          <tr>
+            <th data-i18n="name">Nom</th>
+            <th data-i18n="promoCodeCol">Code promo</th>
+            <th data-i18n="period30dCol">30 derniers jours</th>
+            <th data-i18n="totalCol">Total</th>
+            <th data-i18n="status">Statut</th>
+            <th data-i18n="actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="adminPromotersBody"></tbody>
+      </table>
+    </div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+      <div class="admin-toolbar" style="margin-bottom:10px">
+        <strong style="font-size:14px" data-i18n="promoHistoryTitle">Historicité par tranche de 30 jours</strong>
+        <select class="pill" id="promoHistoryFilter" aria-label="Filtrer par promoteur">
+          <option value="all">Tous les promoteurs</option>
+        </select>
+      </div>
+      <div class="notes-list" id="adminPromoterPeriodsList"></div>
     </div>
   </div>
 </div>

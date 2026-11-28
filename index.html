@@ -322,6 +322,14 @@
             <div class="field"><label data-i18n="fullName">Full name</label><input id="accountName" placeholder="Your name"></div>
             <div class="field"><label data-i18n="email">Email address</label><input id="accountEmail" type="email" placeholder="you@example.com" required></div>
             <div class="field"><label data-i18n="password">Password</label><input id="accountPassword" type="password" placeholder="••••••••" required></div>
+            <div class="field">
+              <label for="accountPromoCode" data-i18n="promoCodeOptionalLabel">Code promo (optionnel — pour l’inscription)</label>
+              <div class="promo-input-wrap">
+                <input id="accountPromoCode" type="text" maxlength="32" placeholder="Ex : JEAN-4829" autocomplete="off">
+                <button class="pill btn-sm" id="accountPromoCheckBtn" type="button" data-i18n="verifyPromoBtn">Vérifier</button>
+              </div>
+              <div class="metric hidden" id="accountPromoStatus" style="margin-top:4px"></div>
+            </div>
             <div class="inline-actions">
               <button class="btn" id="accountSaveBtn" type="submit" data-i18n="signInBtn">Se connecter</button>
               <button class="btn secondary" id="accountRegisterBtn" type="button" data-i18n="signUpBtn">Créer un compte</button>

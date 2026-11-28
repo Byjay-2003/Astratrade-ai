@@ -71,16 +71,21 @@ export async function signInWithPassword(email, password) {
   };
 }
 
-export async function signUpWithEmail(fullName, email, password) {
+export async function signUpWithEmail(fullName, email, password, promoCode = "") {
   const sb = await getSupabaseClient();
   if (!sb) throw new Error("Supabase non configuré");
+  const cleanPromo = String(promoCode || "").trim().toUpperCase();
+  const metadata = {
+    full_name: fullName || email.split("@")[0]
+  };
+  if (cleanPromo) {
+    metadata.promo_code = cleanPromo;
+  }
   const { data, error } = await sb.auth.signUp({
     email,
     password,
     options: {
-      data: {
-        full_name: fullName || email.split("@")[0]
-      }
+      data: metadata
     }
   });
   if (error) throw error;
@@ -629,9 +634,157 @@ export async function subscribeAdminRealtime(onChange) {
     .on("postgres_changes", { event: "*", schema: "public", table: "pwa_config" }, onChange)
     .on("postgres_changes", { event: "*", schema: "public", table: "signals" }, onChange)
     .on("postgres_changes", { event: "*", schema: "public", table: "admin_notes" }, onChange)
+    .on("postgres_changes", { event: "*", schema: "public", table: "promoters" }, onChange)
+    .on("postgres_changes", { event: "*", schema: "public", table: "promo_redemptions" }, onChange)
     .subscribe();
 
   return () => {
     sb.removeChannel(channel);
   };
+}
+
+function isMissingPromotersError(error) {
+  if (!error) return false;
+  const msg = String(error.message || "").toLowerCase();
+  return (
+    error.code === "42P01" ||
+    error.code === "42883" ||
+    error.code === "PGRST205" ||
+    error.code === "PGRST202" ||
+    ((msg.includes("promoters") || msg.includes("promo_redemptions") || msg.includes("validate_promo_code")) &&
+      (msg.includes("does not exist") || msg.includes("schema cache") || msg.includes("could not find")))
+  );
+}
+
+/**
+ * Verify whether an optional promo code exists and is active before signup.
+ */
+export async function validatePromoCodeDb(rawCode) {
+  const clean = String(rawCode || "").trim().toUpperCase();
+  if (!clean) return { valid: true, promoCode: "" };
+
+  const sb = await getSupabaseClient();
+  if (!sb) throw new Error("Supabase non configuré");
+
+  const { data, error } = await sb.rpc("validate_promo_code", { p_code: clean });
+  if (error) {
+    if (isMissingPromotersError(error)) {
+      throw new Error("Système code promo non initialisé dans Supabase. Exécutez supabase/migration_promoters.sql.");
+    }
+    throw error;
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row || !row.valid) {
+    return { valid: false, promoCode: "" };
+  }
+  return { valid: true, promoCode: row.promo_code || clean };
+}
+
+/**
+ * Admin: fetch all promoters and promo redemptions for 30-day historicity.
+ */
+export async function fetchPromotersBundleDb() {
+  const sb = await getSupabaseClient();
+  if (!sb) return { missingTable: false, promoters: [], redemptions: [] };
+
+  const [promRes, redRes] = await Promise.all([
+    sb.from("promoters").select("*").order("created_at", { ascending: false }),
+    sb.from("promo_redemptions").select("*").order("created_at", { ascending: false })
+  ]);
+
+  if (promRes.error || redRes.error) {
+    const err = promRes.error || redRes.error;
+    if (isMissingPromotersError(err)) {
+      return { missingTable: true, promoters: [], redemptions: [] };
+    }
+    throw err;
+  }
+
+  return {
+    missingTable: false,
+    promoters: (promRes.data || []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      promoCode: p.promo_code,
+      isActive: Boolean(p.is_active),
+      createdAt: p.created_at
+    })),
+    redemptions: (redRes.data || []).map((r) => ({
+      id: r.id,
+      promoterId: r.promoter_id,
+      promoCode: r.promo_code,
+      userId: r.user_id,
+      userEmail: r.user_email,
+      userName: r.user_name || "",
+      createdAt: r.created_at
+    }))
+  };
+}
+
+/**
+ * Admin: add a promoter and persist their auto-generated unique promo code.
+ */
+export async function adminCreatePromoterDb(name, promoCodeGenerator, userId = null) {
+  const sb = await getSupabaseClient();
+  if (!sb) throw new Error("Supabase non configuré");
+  const cleanName = String(name || "").trim();
+  if (!cleanName) throw new Error("Veuillez saisir le nom du promoteur.");
+
+  const existing = await fetchPromotersBundleDb();
+  if (existing.missingTable) {
+    throw new Error("Exécutez d’abord supabase/migration_promoters.sql dans Supabase → SQL Editor.");
+  }
+
+  const usedCodes = existing.promoters.map((p) => p.promoCode);
+  for (let i = 0; i < 4; i += 1) {
+    const code = promoCodeGenerator(cleanName, usedCodes);
+    const { data, error } = await sb
+      .from("promoters")
+      .insert({
+        name: cleanName,
+        promo_code: code,
+        is_active: true,
+        created_by: userId || null
+      })
+      .select("*")
+      .single();
+
+    if (!error && data) {
+      return {
+        id: data.id,
+        name: data.name,
+        promoCode: data.promo_code,
+        isActive: Boolean(data.is_active),
+        createdAt: data.created_at
+      };
+    }
+    if (error && error.code === "23505") {
+      usedCodes.push(code);
+      continue;
+    }
+    if (isMissingPromotersError(error)) {
+      throw new Error("Exécutez d’abord supabase/migration_promoters.sql dans Supabase → SQL Editor.");
+    }
+    throw error;
+  }
+
+  throw new Error("Impossible de générer un code promo unique, réessayez.");
+}
+
+export async function adminTogglePromoterDb(promoterId, isActive) {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const { error } = await sb
+    .from("promoters")
+    .update({ is_active: Boolean(isActive) })
+    .eq("id", promoterId);
+  if (error) throw error;
+}
+
+export async function adminDeletePromoterDb(promoterId) {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const { error } = await sb.from("promoters").delete().eq("id", promoterId);
+  if (error) throw error;
 }

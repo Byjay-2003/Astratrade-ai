@@ -29,7 +29,8 @@ import {
   fetchSignalsDb,
   fetchAdminNotesDb,
   subscribePublicNotesRealtime,
-  subscribeClientRealtime
+  subscribeClientRealtime,
+  validatePromoCodeDb
 } from "./supabase-client.js";
 
 const CLIENT_SESSION_KEY = "astratrade_client_email_v1";
@@ -640,11 +641,16 @@ function renderAccountUI(user) {
     if (nameInput && document.activeElement !== nameInput) nameInput.value = user.name;
     if (emailInput && document.activeElement !== emailInput) emailInput.value = user.email;
     if (payEmailInput && !payEmailInput.value) payEmailInput.value = user.email;
+    const promoEl = document.getElementById("accountPromoCode");
+    if (promoEl && document.activeElement !== promoEl) promoEl.value = "";
+    setPromoStatus("");
   } else {
     const passInput = document.getElementById("accountPassword");
+    const promoEl = document.getElementById("accountPromoCode");
     if (nameInput && document.activeElement !== nameInput) nameInput.value = "";
     if (emailInput && document.activeElement !== emailInput) emailInput.value = "";
     if (passInput && document.activeElement !== passInput) passInput.value = "";
+    if (promoEl && document.activeElement !== promoEl) promoEl.value = "";
   }
 }
 
@@ -712,6 +718,49 @@ function showAccountMessage(msg) {
   if (!feedback) return;
   feedback.textContent = msg;
   feedback.classList.remove("hidden");
+}
+
+function setPromoStatus(text, isError = false) {
+  const el = document.getElementById("accountPromoStatus");
+  if (!el) return;
+  if (!text) {
+    el.textContent = "";
+    el.classList.add("hidden");
+    el.style.color = "";
+    return;
+  }
+  el.textContent = text;
+  el.style.color = isError ? "var(--red)" : "var(--green)";
+  el.classList.remove("hidden");
+}
+
+async function verifyOptionalPromoCode(rawCode) {
+  const clean = String(rawCode || "").trim().toUpperCase();
+  if (!clean) {
+    setPromoStatus("");
+    return { ok: true, promoCode: "", promoter: null };
+  }
+
+  if (usingSupabase) {
+    const res = await validatePromoCodeDb(clean);
+    if (!res.valid) {
+      setPromoStatus("✖ Code promo inexistant ou inactif.", true);
+      return { ok: false, promoCode: "", promoter: null };
+    }
+    setPromoStatus(`✓ Code promo valide : ${res.promoCode}`, false);
+    return { ok: true, promoCode: res.promoCode, promoter: null };
+  }
+
+  state = loadState();
+  const match = (state.promoters || []).find(
+    (p) => p.isActive !== false && String(p.promoCode || "").toUpperCase() === clean
+  );
+  if (!match) {
+    setPromoStatus("✖ Code promo inexistant ou inactif.", true);
+    return { ok: false, promoCode: "", promoter: null };
+  }
+  setPromoStatus(`✓ Code promo valide : ${match.promoCode} (${match.name})`, false);
+  return { ok: true, promoCode: match.promoCode, promoter: match };
 }
 
 // Event bindings
@@ -792,11 +841,33 @@ if (alertToggleBtn) {
   });
 }
 
+const promoInputEl = document.getElementById("accountPromoCode");
+const promoCheckBtn = document.getElementById("accountPromoCheckBtn");
+if (promoCheckBtn && promoInputEl) {
+  promoCheckBtn.addEventListener("click", async () => {
+    try {
+      const clean = promoInputEl.value.trim().toUpperCase();
+      promoInputEl.value = clean;
+      if (!clean) {
+        setPromoStatus("Entrez un code promo ou laissez vide (optionnel).", true);
+        return;
+      }
+      await verifyOptionalPromoCode(clean);
+    } catch (err) {
+      setPromoStatus(`✖ ${err.message}`, true);
+    }
+  });
+  promoInputEl.addEventListener("input", () => {
+    if (!promoInputEl.value.trim()) setPromoStatus("");
+  });
+}
+
 document.getElementById("accountAuthForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const name = document.getElementById("accountName").value.trim() || "Client";
   const email = document.getElementById("accountEmail").value.trim().toLowerCase();
   const password = document.getElementById("accountPassword").value;
+  const promoRaw = promoInputEl ? promoInputEl.value.trim().toUpperCase() : "";
 
   if (!email || !email.includes("@")) {
     showAccountMessage("Veuillez saisir une adresse e-mail valide.");
@@ -833,6 +904,15 @@ document.getElementById("accountAuthForm").addEventListener("submit", async (eve
 
   let user = state.users.find((u) => u.email.toLowerCase() === email);
   if (!user) {
+    let appliedPromo = null;
+    if (promoRaw) {
+      const check = await verifyOptionalPromoCode(promoRaw);
+      if (!check.ok) {
+        showAccountMessage("Code promo invalide ou inexistant. Laissez le champ vide ou entrez un code valide.");
+        return;
+      }
+      appliedPromo = check;
+    }
     user = {
       id: "usr-" + Date.now(),
       name,
@@ -844,9 +924,22 @@ document.getElementById("accountAuthForm").addEventListener("submit", async (eve
       expiresAt: null,
       amountLabel: "—",
       method: "—",
+      promoCode: appliedPromo ? appliedPromo.promoCode : "",
       history: []
     };
     state.users.push(user);
+    if (appliedPromo && appliedPromo.promoter) {
+      if (!Array.isArray(state.promoRedemptions)) state.promoRedemptions = [];
+      state.promoRedemptions.unshift({
+        id: "red-" + Date.now(),
+        promoterId: appliedPromo.promoter.id,
+        promoCode: appliedPromo.promoCode,
+        userId: user.id,
+        userEmail: user.email,
+        userName: user.name,
+        createdAt: new Date().toISOString()
+      });
+    }
     saveState(state);
   }
   setClientEmailLocal(email);
@@ -859,6 +952,7 @@ document.getElementById("accountRegisterBtn").addEventListener("click", async ()
   const name = document.getElementById("accountName").value.trim();
   const email = document.getElementById("accountEmail").value.trim().toLowerCase();
   const password = document.getElementById("accountPassword").value;
+  const promoRaw = promoInputEl ? promoInputEl.value.trim().toUpperCase() : "";
 
   if (!email || !email.includes("@")) {
     showAccountMessage("Veuillez saisir une adresse e-mail valide.");
@@ -869,18 +963,44 @@ document.getElementById("accountRegisterBtn").addEventListener("click", async ()
     return;
   }
 
+  let verifiedPromoCode = "";
+  if (promoRaw) {
+    if (promoInputEl) promoInputEl.value = promoRaw;
+    try {
+      const check = await verifyOptionalPromoCode(promoRaw);
+      if (!check.ok) {
+        showAccountMessage("Code promo invalide ou inexistant. Laissez le champ vide ou saisissez un code valide.");
+        return;
+      }
+      verifiedPromoCode = check.promoCode;
+    } catch (err) {
+      showAccountMessage(`Erreur vérification code promo : ${err.message}`);
+      return;
+    }
+  } else {
+    setPromoStatus("");
+  }
+
   if (usingSupabase) {
     try {
-      const res = await signUpWithEmail(name, email, password);
+      const res = await signUpWithEmail(name, email, password, verifiedPromoCode);
       if (res.needsEmailConfirm) {
-        showAccountMessage("Compte créé ! Vérifiez votre boîte e-mail pour confirmer votre inscription, puis connectez-vous.");
+        showAccountMessage(
+          verifiedPromoCode
+            ? `Compte créé avec le code promo ${verifiedPromoCode} ! Vérifiez votre boîte e-mail pour confirmer votre inscription.`
+            : "Compte créé ! Vérifiez votre boîte e-mail pour confirmer votre inscription, puis connectez-vous."
+        );
         return;
       }
       authUser = res.user;
       if (unsubscribeRealtime) unsubscribeRealtime();
       unsubscribeRealtime = await subscribeClientRealtime(authUser.id, () => refreshDataAndRender(true));
       await refreshDataAndRender(true);
-      showAccountMessage(`Compte créé et connecté : ${email}.`);
+      showAccountMessage(
+        verifiedPromoCode
+          ? `Compte créé et connecté (${email}) · Code promo ${verifiedPromoCode} validé.`
+          : `Compte créé et connecté : ${email}.`
+      );
       if (returnToPlansAfterAuth) {
         returnToPlansAfterAuth = false;
         showPage("plans");
@@ -893,6 +1013,11 @@ document.getElementById("accountRegisterBtn").addEventListener("click", async ()
     return;
   }
 
+  const existingLocal = state.users.find((u) => u.email.toLowerCase() === email);
+  if (existingLocal) {
+    showAccountMessage("Un compte démo existe déjà avec cet e-mail. Cliquez sur « Se connecter ».");
+    return;
+  }
   document.getElementById("accountAuthForm").requestSubmit();
 });
 

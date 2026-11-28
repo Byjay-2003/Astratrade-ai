@@ -23,6 +23,96 @@ export function formatNoteCountdown(expiresAt) {
   return `${mins} min`;
 }
 
+export const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function generatePromoCode(name, existingCodes = []) {
+  const used = new Set((existingCodes || []).map((c) => String(c || "").toUpperCase()));
+  const ascii = String(name || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase();
+  const prefix = (ascii.slice(0, 6) || "PROMO").padEnd(3, "X");
+
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const suffix = String(Math.floor(1000 + Math.random() * 9000));
+    const candidate = `${prefix}-${suffix}`;
+    if (!used.has(candidate)) return candidate;
+  }
+  return `${prefix}-${Date.now().toString().slice(-5)}`;
+}
+
+/**
+ * Group promoter signups into rolling 30-day historical periods from promoter creation.
+ */
+export function buildPromoterStats(promoters = [], redemptions = [], nowMs = Date.now()) {
+  const safePromoters = Array.isArray(promoters) ? promoters : [];
+  const safeRedemptions = Array.isArray(redemptions) ? redemptions : [];
+  const rollingCutoff = nowMs - THIRTY_DAYS_MS;
+
+  const promoterRows = safePromoters.map((p) => {
+    const startMs = p.createdAt ? new Date(p.createdAt).getTime() : nowMs;
+    const pStart = Number.isNaN(startMs) ? nowMs : startMs;
+    const pSignups = safeRedemptions
+      .filter((r) => r.promoterId === p.id || String(r.promoCode || "").toUpperCase() === String(p.promoCode || "").toUpperCase())
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    const rolling30Days = pSignups.filter((r) => {
+      const t = new Date(r.createdAt).getTime();
+      return !Number.isNaN(t) && t >= rollingCutoff;
+    }).length;
+
+    const latestMs = pSignups.reduce((max, r) => {
+      const t = new Date(r.createdAt).getTime();
+      return !Number.isNaN(t) && t > max ? t : max;
+    }, nowMs);
+    const totalPeriods = Math.max(1, Math.floor(Math.max(0, latestMs - pStart) / THIRTY_DAYS_MS) + 1);
+
+    const periods = [];
+    for (let idx = 0; idx < totalPeriods; idx += 1) {
+      const winStart = pStart + idx * THIRTY_DAYS_MS;
+      const winEnd = winStart + THIRTY_DAYS_MS;
+      const items = pSignups.filter((r) => {
+        const t = new Date(r.createdAt).getTime();
+        if (Number.isNaN(t)) return false;
+        if (idx === 0 && t < winStart) return true;
+        return t >= winStart && t < winEnd;
+      });
+      periods.push({
+        index: idx + 1,
+        startAt: new Date(winStart).toISOString(),
+        endAt: new Date(winEnd).toISOString(),
+        isCurrent: nowMs >= winStart && nowMs < winEnd,
+        count: items.length,
+        signups: items
+      });
+    }
+    periods.reverse();
+
+    return {
+      ...p,
+      rolling30Days,
+      currentPeriodCount: periods[0]?.count || 0,
+      totalSignups: pSignups.length,
+      periods,
+      recentSignups: pSignups
+    };
+  });
+
+  const last30DaysTotal = safeRedemptions.filter((r) => {
+    const t = new Date(r.createdAt).getTime();
+    return !Number.isNaN(t) && t >= rollingCutoff;
+  }).length;
+
+  return {
+    totalPromoters: safePromoters.length,
+    activePromoters: safePromoters.filter((p) => p.isActive !== false).length,
+    last30DaysTotal,
+    allTimeTotal: safeRedemptions.length,
+    promoters: promoterRows
+  };
+}
+
 export const PLANS = {
   first: { key: "first", label: "Premier mois", durationDays: 30, htg: 1250 },
   annual: { key: "annual", label: "Plan annuel", durationDays: 365, htg: 10250 },
@@ -171,6 +261,8 @@ export function createDefaultState() {
       updatedAt: new Date(now).toISOString()
     },
     adminNotes: [],
+    promoters: [],
+    promoRedemptions: [],
     currentClientEmail: "jean@example.com"
   };
 }
@@ -197,6 +289,8 @@ export function loadState() {
       throw new Error("Invalid state shape");
     }
     parsed.adminNotes = pruneExpiredNotes(parsed.adminNotes);
+    if (!Array.isArray(parsed.promoters)) parsed.promoters = [];
+    if (!Array.isArray(parsed.promoRedemptions)) parsed.promoRedemptions = [];
     return parsed;
   } catch {
     const seed = createDefaultState();
