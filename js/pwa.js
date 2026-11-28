@@ -77,7 +77,126 @@ async function copyTextFallback(text) {
   return ok;
 }
 
+function ensureShareModal() {
+  let modal = document.getElementById("pwaShareModal");
+  if (modal) return modal;
+
+  modal = document.createElement("div");
+  modal.id = "pwaShareModal";
+  modal.className = "pwa-share-backdrop hidden";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-labelledby", "pwaShareModalTitle");
+
+  modal.innerHTML = `
+    <div class="card pwa-share-dialog">
+      <div class="pwa-share-head">
+        <div>
+          <div class="eyebrow">ASTRATRADE AI · PWA</div>
+          <h3 class="section-title" id="pwaShareModalTitle" data-i18n="shareModalTitle" style="margin:4px 0 0">Partager le lien de la PWA</h3>
+        </div>
+        <button class="pill btn-sm" id="pwaShareCloseBtn" type="button" data-i18n="closeLabel">Fermer</button>
+      </div>
+      <p class="sub" id="pwaShareModalSub" data-i18n="shareModalSub" style="margin:10px 0 14px">Copiez ou partagez ce lien pour ouvrir et installer ASTRATRADE AI sur mobile ou ordinateur :</p>
+      <div class="pwa-share-url-row">
+        <input class="pwa-share-input mono" id="pwaShareUrlInput" type="text" readonly aria-label="Lien PWA">
+        <button class="btn btn-sm" id="pwaCopyLinkBtn" type="button" data-i18n="copyLinkBtn">Copier le lien</button>
+      </div>
+      <div class="notice hidden" id="pwaShareStatus" style="margin-top:10px"></div>
+      <div class="inline-actions" style="margin-top:14px">
+        <a class="btn btn-whatsapp btn-sm" id="pwaWhatsappShareBtn" target="_blank" rel="noopener noreferrer" style="text-decoration:none" data-i18n="whatsappShareBtn">Envoyer sur WhatsApp</a>
+        <button class="btn secondary btn-sm hidden" id="pwaNativeShareBtn" type="button" data-i18n="nativeShareBtn">Partager via...</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  const closeModal = () => modal.classList.add("hidden");
+  modal.addEventListener("click", (event) => {
+    if (event.target === modal) closeModal();
+  });
+  modal.querySelector("#pwaShareCloseBtn").addEventListener("click", closeModal);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !modal.classList.contains("hidden")) {
+      closeModal();
+    }
+  });
+
+  const urlInput = modal.querySelector("#pwaShareUrlInput");
+  urlInput.addEventListener("click", () => urlInput.select());
+
+  const copyBtn = modal.querySelector("#pwaCopyLinkBtn");
+  const statusEl = modal.querySelector("#pwaShareStatus");
+  copyBtn.addEventListener("click", async () => {
+    const shareUrl = urlInput.value;
+    const dict = translations[getLang()] || translations.fr;
+    try {
+      await copyTextFallback(shareUrl);
+      statusEl.textContent = `${dict.shareAppCopied || "✓ Lien copié"} : ${shareUrl}`;
+      statusEl.classList.remove("hidden");
+      showShareFeedback(document.getElementById("sharePwaBtn"));
+    } catch {
+      urlInput.focus();
+      urlInput.select();
+    }
+  });
+
+  const nativeBtn = modal.querySelector("#pwaNativeShareBtn");
+  nativeBtn.addEventListener("click", async () => {
+    const shareUrl = urlInput.value;
+    const dict = translations[getLang()] || translations.fr;
+    if (!navigator.share) return;
+    try {
+      await navigator.share({
+        title: "ASTRATRADE AI",
+        text: dict.shareAppText || "ASTRATRADE AI",
+        url: shareUrl
+      });
+    } catch (err) {
+      if (err && err.name !== "AbortError") {
+        urlInput.focus();
+        urlInput.select();
+      }
+    }
+  });
+
+  return modal;
+}
+
+function openShareModal() {
+  const modal = ensureShareModal();
+  const shareUrl = getPwaShareUrl();
+  const dict = translations[getLang()] || translations.fr;
+
+  modal.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.dataset.i18n;
+    if (dict[key]) el.textContent = dict[key];
+  });
+
+  const urlInput = modal.querySelector("#pwaShareUrlInput");
+  urlInput.value = shareUrl;
+
+  const statusEl = modal.querySelector("#pwaShareStatus");
+  statusEl.classList.add("hidden");
+  statusEl.textContent = "";
+
+  const waBtn = modal.querySelector("#pwaWhatsappShareBtn");
+  const waMessage = `${dict.shareAppText || "ASTRATRADE AI"} ${shareUrl}`;
+  waBtn.href = `https://wa.me/?text=${encodeURIComponent(waMessage)}`;
+
+  const nativeBtn = modal.querySelector("#pwaNativeShareBtn");
+  nativeBtn.classList.toggle("hidden", typeof navigator.share !== "function");
+
+  modal.classList.remove("hidden");
+  setTimeout(() => {
+    urlInput.focus();
+    urlInput.select();
+  }, 20);
+}
+
 function showShareFeedback(shareBtn) {
+  if (!shareBtn) return;
   const label = shareBtn.querySelector("[data-i18n='shareApp']") || shareBtn;
   const dict = translations[getLang()] || translations.fr;
   label.textContent = dict.shareAppCopied || "✓ Lien copié";
@@ -108,27 +227,8 @@ export function initPWA() {
   const iosCloseBtn = document.getElementById("iosInstallClose");
 
   if (shareBtn) {
-    shareBtn.addEventListener("click", async () => {
-      const shareUrl = getPwaShareUrl();
-      const dict = translations[getLang()] || translations.fr;
-      if (navigator.share) {
-        try {
-          await navigator.share({
-            title: "ASTRATRADE AI",
-            text: dict.shareAppText || "ASTRATRADE AI",
-            url: shareUrl
-          });
-          return;
-        } catch (err) {
-          if (err && err.name === "AbortError") return;
-        }
-      }
-      try {
-        await copyTextFallback(shareUrl);
-        showShareFeedback(shareBtn);
-      } catch {
-        window.prompt("Lien de la PWA :", shareUrl);
-      }
+    shareBtn.addEventListener("click", () => {
+      openShareModal();
     });
   }
 

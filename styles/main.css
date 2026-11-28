@@ -801,3 +801,51 @@ th {
   color: #25d366;
   flex-shrink: 0;
 }
+
+.pwa-share-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #060b14cc;
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.pwa-share-backdrop.hidden {
+  display: none;
+}
+
+.pwa-share-dialog {
+  width: 100%;
+  max-width: 520px;
+  border-color: var(--gold);
+  box-shadow: 0 24px 60px #00000088;
+}
+
+.pwa-share-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pwa-share-url-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.pwa-share-input {
+  flex: 1;
+  min-width: 210px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #0a1321;
+  color: var(--gold);
+  font-size: 13px;
+}

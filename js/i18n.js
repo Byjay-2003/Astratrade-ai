@@ -124,7 +124,12 @@ export const translations = {
     contactWhatsappBtn: "Contacter sur WhatsApp (48325556)",
     shareApp: "Partager",
     shareAppCopied: "✓ Lien copié",
-    shareAppText: "Découvrez ASTRATRADE AI — installez l'application de signaux Pocket Option & Forex :"
+    shareAppText: "Découvrez ASTRATRADE AI — installez l'application de signaux Pocket Option & Forex :",
+    shareModalTitle: "Partager le lien de la PWA",
+    shareModalSub: "Copiez ou partagez ce lien pour ouvrir et installer ASTRATRADE AI sur mobile ou ordinateur :",
+    copyLinkBtn: "Copier le lien",
+    nativeShareBtn: "Partager via...",
+    whatsappShareBtn: "Envoyer sur WhatsApp"
   },
   ht: {
     navDashboard: "◫ Tablo bò",
@@ -251,7 +256,12 @@ export const translations = {
     contactWhatsappBtn: "Kontakte sou WhatsApp (48325556)",
     shareApp: "Pataje",
     shareAppCopied: "✓ Lyen kopye",
-    shareAppText: "Dekouvri ASTRATRADE AI — enstale aplikasyon siyal Pocket Option & Forex la :"
+    shareAppText: "Dekouvri ASTRATRADE AI — enstale aplikasyon siyal Pocket Option & Forex la :",
+    shareModalTitle: "Pataje lyen PWA a",
+    shareModalSub: "Kopye oswa pataje lyen sa a pou ouvri epi enstale ASTRATRADE AI sou telefòn oswa òdinatè :",
+    copyLinkBtn: "Kopye lyen an",
+    nativeShareBtn: "Pataje ak...",
+    whatsappShareBtn: "Voye sou WhatsApp"
   },
   en: {
     navDashboard: "◫ Dashboard",
@@ -378,7 +388,12 @@ export const translations = {
     contactWhatsappBtn: "Contact on WhatsApp (48325556)",
     shareApp: "Share",
     shareAppCopied: "✓ Link copied",
-    shareAppText: "Check out ASTRATRADE AI — install the Pocket Option & Forex signal app:"
+    shareAppText: "Check out ASTRATRADE AI — install the Pocket Option & Forex signal app:",
+    shareModalTitle: "Share PWA Link",
+    shareModalSub: "Copy or share this link to open and install ASTRATRADE AI on mobile or desktop:",
+    copyLinkBtn: "Copy link",
+    nativeShareBtn: "Share via...",
+    whatsappShareBtn: "Send on WhatsApp"
   },
   es: {
     navDashboard: "◫ Panel",
@@ -505,7 +520,12 @@ export const translations = {
     contactWhatsappBtn: "Contactar por WhatsApp (48325556)",
     shareApp: "Compartir",
     shareAppCopied: "✓ Enlace copiado",
-    shareAppText: "Descubre ASTRATRADE AI — instala la app de señales Pocket Option y Forex:"
+    shareAppText: "Descubre ASTRATRADE AI — instala la app de señales Pocket Option y Forex:",
+    shareModalTitle: "Compartir enlace de la PWA",
+    shareModalSub: "Copia o comparte este enlace para abrir e instalar ASTRATRADE AI en móvil o escritorio:",
+    copyLinkBtn: "Copiar enlace",
+    nativeShareBtn: "Compartir vía...",
+    whatsappShareBtn: "Enviar por WhatsApp"
   }
 };
 
