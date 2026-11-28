@@ -31,14 +31,21 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+button,
+select {
   touch-action: manipulation;
 }
 
 input,
-textarea,
-select {
+textarea {
   -webkit-user-select: text;
   user-select: text;
+  -webkit-touch-callout: default;
+  touch-action: auto;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 button {
@@ -48,8 +55,7 @@ button {
 .app {
   display: flex;
   min-height: 100vh;
-  min-height: 100dvh;
-  overflow-x: clip;
+  max-width: 100%;
 }
 
 .sidebar {
@@ -515,6 +521,7 @@ th {
   textarea,
   .field input,
   .field select,
+  .pwa-share-input,
   .pwa-share-dialog textarea {
     font-size: 16px;
   }
@@ -902,12 +909,20 @@ th {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: #060b14cc;
-  backdrop-filter: blur(4px);
+  background: #060b14d9;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 18px;
+}
+
+@media (max-width: 768px) {
+  .pwa-share-backdrop {
+    align-items: flex-start;
+    padding: 20px 12px 40px;
+  }
 }
 
 .pwa-share-backdrop.hidden {
