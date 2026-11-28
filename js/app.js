@@ -1,6 +1,6 @@
 import { setLang, initSavedLang, translations } from "./i18n.js";
 import { initPWA, updateNetworkStatus } from "./pwa.js";
-import { initMarketWatch, renderMarketWatch } from "./market.js";
+import { initMarketWatch, renderMarketWatch, setRealMarketFeed, getMarketFeedStatus } from "./market.js";
 import {
   generateAutonomousSignals,
   getCandleWindowInfo,
@@ -8,6 +8,7 @@ import {
   getLastVerification,
   playSignalChime
 } from "./ai-engine.js";
+import { getPerformanceReport, mergeRemoteSignalLogs } from "./performance-engine.js";
 import { isSupabaseConfigured, PAYMENT_CONTACT, PROMOTER_CONTACT } from "./config.js";
 import {
   PLANS,
@@ -26,7 +27,8 @@ import {
   fetchPwaConfigDb,
   fetchClientBundle,
   submitClientPaymentDb,
-  fetchSignalsDb,
+  fetchRealtimeMarketBundle,
+  fetchSignalLogsDb,
   fetchAdminNotesDb,
   subscribePublicNotesRealtime,
   subscribeClientRealtime,
@@ -391,14 +393,18 @@ function renderDashboard(user, cfg) {
       expiryValEl.textContent = rem.text;
       expirySubEl.textContent = `Expire le ${formatDate(user.expiresAt)}`;
 
-      const online = navigator.onLine && !cfg.maintenanceMode;
+      const feedOk = navigator.onLine && !cfg.maintenanceMode && getMarketFeedStatus().dataReliable;
       const count =
         (cfg.pocketOptionEnabled ? 3 : 0) +
         (cfg.forexEnabled ? 3 : 0);
-      signalsCountEl.textContent = online ? String(count) : "0";
-      signalsSubEl.textContent = online
-        ? "Temps réel disponible (en ligne)"
-        : "Connexion internet requise";
+      signalsCountEl.textContent = feedOk ? String(count) : "0";
+      signalsSubEl.textContent = !navigator.onLine
+        ? "Connexion internet requise"
+        : cfg.maintenanceMode
+          ? "Maintenance en cours"
+          : feedOk
+            ? "Flux OHLC temps réel synchronisé"
+            : "Flux temps réel non synchronisé";
     } else if (user.status === "pending") {
       planStatusEl.textContent = "En attente";
       planStatusEl.className = "value gold";
@@ -466,15 +472,18 @@ function renderVerificationNotif(el, tf, marketFilter, pairFilter) {
   const last = getLastVerification(tf, marketFilter, pairFilter);
   if (!last) {
     el.className = "notice";
-    el.textContent = `⏳ En attente de clôture de la bougie ${tf} pour vérifier si la prédiction était bonne ou non.`;
+    el.textContent = `⏳ En attente de clôture de la bougie ${tf} pour vérifier le résultat réel (WIN / LOSS / INCONCLUSIVE).`;
     return;
   }
-  if (last.status === "verified") {
+  if (last.result === "WIN") {
     el.className = "notice verif-ok";
-    el.textContent = `✔ Vérifié — Prédiction précédente BONNE (${last.market} · ${last.pair} · ${last.action} à ${last.time}) : Entrée ${last.entry} → Clôture ${last.exit}`;
+    el.textContent = `✔ WIN — Prédiction précédente BONNE (${last.market} · ${last.pair} · ${last.action} à ${last.time}) : Entrée ${last.entry} → Clôture ${last.exit}`;
+  } else if (last.result === "INCONCLUSIVE") {
+    el.className = "notice";
+    el.textContent = `⚪ INCONCLUSIVE — Clôture neutre ou donnée de clôture indisponible (${last.market} · ${last.pair} · ${last.action} à ${last.time}).`;
   } else {
     el.className = "notice verif-fail";
-    el.textContent = `✖ Non vérifié — Prédiction précédente PAS BONNE (${last.market} · ${last.pair} · ${last.action} à ${last.time}) : Entrée ${last.entry} → Clôture ${last.exit}`;
+    el.textContent = `✖ LOSS — Prédiction précédente PERDANTE (${last.market} · ${last.pair} · ${last.action} à ${last.time}) : Entrée ${last.entry} → Clôture ${last.exit}`;
   }
 }
 
@@ -485,35 +494,41 @@ function renderSignalHistory(tf) {
   if (!card || !tbody) return;
 
   const list = getSignalHistory(tf, selectedMarketFilter, selectedPairFilter);
-  if (!list.length) {
+  const perf = getPerformanceReport();
+  if (!list.length && perf.overall.total === 0) {
     card.classList.add("hidden");
     return;
   }
 
-  const closed = list.filter((i) => i.status === "verified" || i.status === "failed");
-  const wins = closed.filter((i) => i.status === "verified").length;
   if (statsEl) {
-    statsEl.textContent = closed.length
-      ? `Vérifiées : ${wins} / ${closed.length}`
-      : "En attente de clôture";
+    const o = perf.overall;
+    const wr = o.winratePct !== null ? `${o.winratePct}% réel` : "Échantillon insuffisant";
+    statsEl.textContent = `WIN ${o.wins} · LOSS ${o.losses} · INCONCL. ${o.inconclusive} (${wr} · Filtrés NO TRADE: ${perf.noTradeFiltered})`;
   }
 
   card.classList.remove("hidden");
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="7" class="metric">Aucun trade émis sur ${tf} (les configurations faibles sont filtrées en NO TRADE).</td></tr>`;
+    return;
+  }
+
   tbody.innerHTML = list
     .map((item) => {
       const badge =
-        item.status === "verified"
-          ? `<span class="status active">✔ Vérifié (Bon)</span>`
-          : item.status === "failed"
-            ? `<span class="status expired">✖ Non vérifié</span>`
-            : `<span class="status pending">⏳ En cours</span>`;
+        item.result === "WIN"
+          ? `<span class="status active">✔ WIN</span>`
+          : item.result === "LOSS"
+            ? `<span class="status expired">✖ LOSS</span>`
+            : item.result === "INCONCLUSIVE"
+              ? `<span class="status">⚪ INCONCLUSIVE</span>`
+              : `<span class="status pending">⏳ En cours</span>`;
 
       return `
       <tr>
         <td class="mono">${item.time}</td>
         <td>${item.market}</td>
         <td><strong>${item.pair}</strong></td>
-        <td><span class="tag ${item.action === "SELL" ? "sell" : ""}">${item.action}</span></td>
+        <td><span class="tag ${item.action === "SELL" || item.action === "PUT" ? "sell" : ""}">${item.action}</span></td>
         <td class="mono">${item.entry || "—"}</td>
         <td class="mono">${item.exit || "—"}</td>
         <td>${badge}</td>
@@ -521,6 +536,36 @@ function renderSignalHistory(tf) {
     `;
     })
     .join("");
+}
+
+let lastFeedFetchAt = 0;
+let lastFeedTf = "";
+
+async function syncRealMarketFeed(tfCode, forceFetch = false) {
+  const now = Date.now();
+  if (!forceFetch && lastFeedTf === tfCode && now - lastFeedFetchAt < 18000 && getMarketFeedStatus().dataReliable) {
+    return;
+  }
+  lastFeedTf = tfCode;
+  lastFeedFetchAt = now;
+
+  if (!usingSupabase) {
+    setRealMarketFeed({
+      dataReliable: false,
+      source: "none",
+      timeframe: tfCode,
+      reason: "Mode démo local : aucune source de bougies OHLC réelles connectée (signaux bloqués par sécurité).",
+      candles: {},
+      htfCandles: {},
+      otcAvailable: false
+    });
+    renderMarketWatch();
+    return;
+  }
+
+  const feed = await fetchRealtimeMarketBundle(tfCode);
+  setRealMarketFeed(feed);
+  renderMarketWatch();
 }
 
 async function renderSignals(user, cfg, forceRefresh = false) {
@@ -583,6 +628,10 @@ async function renderSignals(user, cfg, forceRefresh = false) {
 
   const win = getCandleWindowInfo(selectedSignalTf);
   const isNewCandle = lastClientCandleMs !== null && lastClientCandleMs !== win.candleStartMs;
+  if (forceRefresh || isNewCandle || lastFeedTf !== selectedSignalTf) {
+    await syncRealMarketFeed(selectedSignalTf, forceRefresh || isNewCandle);
+  }
+
   const data = generateAutonomousSignals(cfg, selectedSignalTf, forceRefresh);
 
   if (!data) {
@@ -595,11 +644,18 @@ async function renderSignals(user, cfg, forceRefresh = false) {
   }
 
   lastClientCandleMs = data.candleStartMs;
-  if (isNewCandle && signalAlertEnabled) {
+  if (isNewCandle && signalAlertEnabled && [...data.pocketOption, ...data.forex].some((s) => s.isTrade)) {
     playSignalChime();
   }
 
-  if (lockedNotice) lockedNotice.classList.add("hidden");
+  if (lockedNotice) {
+    if (!data.dataReliable && data.feedReason) {
+      lockedNotice.textContent = `⚠ Flux marché réel non synchronisé : ${data.feedReason}`;
+      lockedNotice.classList.remove("hidden");
+    } else {
+      lockedNotice.classList.add("hidden");
+    }
+  }
   if (liveBar) liveBar.classList.remove("hidden");
   if (timerEl) timerEl.textContent = `Prochain ${win.tf} : ${win.remainingText}`;
   if (updatedEl) updatedEl.textContent = `Bougie ${data.candleLabel} · ${data.engine}`;
@@ -612,7 +668,10 @@ async function renderSignals(user, cfg, forceRefresh = false) {
   const filterPair = (items) =>
     selectedPairFilter === "all"
       ? items
-      : items.filter((s) => s.pair === selectedPairFilter);
+      : items.filter((s) => (s.pair || s.symbol) === selectedPairFilter);
+
+  const tagClassFor = (action) =>
+    action === "NO TRADE" ? "notrade" : action === "SELL" || action === "PUT" ? "sell" : "";
 
   if (poWrap && showPo) {
     const poItems = filterPair(data.pocketOption);
@@ -627,9 +686,9 @@ async function renderSignals(user, cfg, forceRefresh = false) {
           <div class="signal">
             <div>
               <strong>${s.pair} · ${s.timeframe}</strong>
-              <div class="signal-meta">Entrée ${s.entry} · ${s.reason} · Confiance ${s.confidence}% · ${s.time}</div>
+              <div class="signal-meta">${s.isTrade ? `Entrée ${s.entry} · ` : ""}${s.reason}${s.isTrade ? ` · Score ${s.confidence}%` : ""} · ${s.time}</div>
             </div>
-            <span class="tag ${s.action === "SELL" ? "sell" : ""}">${s.action}</span>
+            <span class="tag ${tagClassFor(s.action)}">${s.action}</span>
           </div>`
         )
         .join("");
@@ -649,9 +708,9 @@ async function renderSignals(user, cfg, forceRefresh = false) {
           <div class="signal">
             <div>
               <strong>${s.pair} · ${s.timeframe}</strong>
-              <div class="signal-meta">Entrée ${s.entry} · TP ${s.tp} · SL ${s.sl} · ${s.reason} · ${s.confidence}%</div>
+              <div class="signal-meta">${s.isTrade ? `Entrée ${s.entry} · TP ${s.tp} · SL ${s.sl} · ` : ""}${s.reason}${s.isTrade ? ` · Score ${s.confidence}%` : ""}</div>
             </div>
-            <span class="tag ${s.action === "SELL" ? "sell" : ""}">${s.action}</span>
+            <span class="tag ${tagClassFor(s.action)}">${s.action}</span>
           </div>`
         )
         .join("");
@@ -1240,7 +1299,10 @@ async function bootstrap() {
   initSavedLang();
   initPWA();
   renderNotifBadge();
-  initMarketWatch();
+  initMarketWatch((tf) => {
+    const mapped = tf === "1m" ? "M1" : tf === "5m" ? "M5" : tf === "15m" ? "M15" : "M1";
+    syncRealMarketFeed(mapped, true);
+  });
   renderManualPaymentContact();
   if (usingSupabase) {
     const ctx = await getAuthContext();
@@ -1250,6 +1312,8 @@ async function bootstrap() {
     }
     authUser = ctx.user;
     if (authUser) {
+      const remoteLogs = await fetchSignalLogsDb();
+      mergeRemoteSignalLogs(remoteLogs);
       unsubscribeRealtime = await subscribeClientRealtime(authUser.id, () => {
         refreshNotifications();
         refreshDataAndRender(true);

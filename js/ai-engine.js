@@ -1,10 +1,26 @@
-import { getMarketSnapshot, stepAllSeries } from "./market.js";
+/**
+ * ASTRATRADE AI — Multi-Factor Real OHLC Prediction & Intelligent Filter Engine
+ * Phases 2, 3, 4, 5 & 7:
+ *  - EMA 9 & EMA 21, Wilder RSI(14), MACD(12,26,9), Bollinger Bands(20,2), True-Range ATR(14)
+ *  - Supports/Resistances, Multi-Timeframe alignment, Consolidation, Fake Breakout, Volatility & Late Entry filters
+ *  - Strict NO TRADE emission whenever data is insufficient, stale, OTC-unsynchronized, or conflicting
+ *  - Out-of-sample calibrated confidence (never invents winrates)
+ */
+
+import { getMarketSnapshot, getMarketFeedStatus } from "./market.js";
+import {
+  calibrateConfidence,
+  loadPerformanceLogs,
+  recordNoTradeEvent,
+  recordSignalEmission,
+  settleSignalOutcome
+} from "./performance-engine.js";
 
 export const TIMEFRAMES = {
-  S5: { code: "S5", seconds: 5, label: "S5 · 5 sec" },
-  S10: { code: "S10", seconds: 10, label: "S10 · 10 sec" },
-  S15: { code: "S15", seconds: 15, label: "S15 · 15 sec" },
-  S30: { code: "S30", seconds: 30, label: "S30 · 30 sec" },
+  S5: { code: "S5", seconds: 5, label: "S5 · 5 sec", subMinute: true },
+  S10: { code: "S10", seconds: 10, label: "S10 · 10 sec", subMinute: true },
+  S15: { code: "S15", seconds: 15, label: "S15 · 15 sec", subMinute: true },
+  S30: { code: "S30", seconds: 30, label: "S30 · 30 sec", subMinute: true },
   M1: { code: "M1", seconds: 60, label: "M1 · 1 min" },
   M2: { code: "M2", seconds: 120, label: "M2 · 2 min" },
   M3: { code: "M3", seconds: 180, label: "M3 · 3 min" },
@@ -17,110 +33,472 @@ export const TIMEFRAMES = {
   D1: { code: "D1", seconds: 86400, label: "D1 · 1 jour" }
 };
 
+export const MIN_OHLC_BARS = 50;
+
 const candleCache = new Map();
-const historyByTf = {};
 const lastVerificationByTf = {};
 
-function computeEMA(values, period) {
-  if (!values.length) return 0;
+export function computeEmaSeries(values, period) {
+  if (!Array.isArray(values) || values.length === 0) return [];
   const k = 2 / (period + 1);
+  const out = new Array(values.length);
   let ema = values[0];
+  out[0] = ema;
   for (let i = 1; i < values.length; i++) {
     ema = values[i] * k + ema * (1 - k);
+    out[i] = ema;
   }
-  return ema;
+  return out;
 }
 
-function computeRSI(values, period = 14) {
-  if (values.length < period + 1) return 50;
-  let gains = 0;
-  let losses = 0;
-  const start = values.length - period;
-  for (let i = start; i < values.length; i++) {
-    const diff = values[i] - values[i - 1];
-    if (diff >= 0) gains += diff;
-    else losses -= diff;
+export function computeWilderRsiSeries(closes, period = 14) {
+  if (!Array.isArray(closes) || closes.length < period + 1) return [];
+  const out = new Array(closes.length).fill(50);
+  let gainSum = 0;
+  let lossSum = 0;
+
+  for (let i = 1; i <= period; i++) {
+    const diff = closes[i] - closes[i - 1];
+    if (diff >= 0) gainSum += diff;
+    else lossSum -= diff;
   }
-  if (losses === 0) return 90;
-  const rs = gains / losses;
-  return 100 - 100 / (1 + rs);
+
+  let avgGain = gainSum / period;
+  let avgLoss = lossSum / period;
+  out[period] = avgLoss === 0 ? (avgGain === 0 ? 50 : 100) : 100 - 100 / (1 + avgGain / avgLoss);
+
+  for (let i = period + 1; i < closes.length; i++) {
+    const diff = closes[i] - closes[i - 1];
+    const gain = diff > 0 ? diff : 0;
+    const loss = diff < 0 ? -diff : 0;
+    avgGain = (avgGain * (period - 1) + gain) / period;
+    avgLoss = (avgLoss * (period - 1) + loss) / period;
+    out[i] = avgLoss === 0 ? (avgGain === 0 ? 50 : 100) : 100 - 100 / (1 + avgGain / avgLoss);
+  }
+  return out;
 }
 
-function computeATR(values, fallbackStep, period = 10) {
-  if (values.length < 3) return fallbackStep * 2;
-  let sum = 0;
-  const start = Math.max(1, values.length - period);
-  let count = 0;
-  for (let i = start; i < values.length; i++) {
-    sum += Math.abs(values[i] - values[i - 1]);
-    count++;
+export function computeMacd(closes, fast = 12, slow = 26, signalPeriod = 9) {
+  if (!Array.isArray(closes) || closes.length < slow + signalPeriod) {
+    return null;
   }
-  return Math.max(fallbackStep, count ? sum / count : fallbackStep * 2);
+  const emaFast = computeEmaSeries(closes, fast);
+  const emaSlow = computeEmaSeries(closes, slow);
+  const macdSeries = closes.map((_, i) => emaFast[i] - emaSlow[i]);
+  const signalSeries = computeEmaSeries(macdSeries, signalPeriod);
+  const idx = closes.length - 1;
+  const macdLine = macdSeries[idx];
+  const signalLine = signalSeries[idx];
+  const histogram = macdLine - signalLine;
+  const prevHistogram = macdSeries[idx - 1] - signalSeries[idx - 1];
+  return { macdLine, signalLine, histogram, prevHistogram };
 }
 
-function computeBollingerPosition(values, period = 20) {
-  const slice = values.slice(-period);
-  if (slice.length < 5) return 0.5;
-  const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
-  const variance = slice.reduce((sum, v) => sum + (v - mean) ** 2, 0) / slice.length;
-  const std = Math.sqrt(variance) || 1e-6;
-  const upper = mean + 2 * std;
-  const lower = mean - 2 * std;
+export function computeBollinger(closes, period = 20, mult = 2) {
+  if (!Array.isArray(closes) || closes.length < period) return null;
+  const slice = closes.slice(-period);
+  const middle = slice.reduce((a, b) => a + b, 0) / period;
+  const variance = slice.reduce((sum, v) => sum + (v - middle) ** 2, 0) / period;
+  const std = Math.sqrt(variance);
+  const upper = middle + mult * std;
+  const lower = middle - mult * std;
+  const width = upper - lower;
   const last = slice[slice.length - 1];
-  return Math.min(1, Math.max(0, (last - lower) / (upper - lower)));
+  const bbPos = width > 0 ? (last - lower) / width : 0.5;
+  const bandwidth = middle > 0 ? width / middle : 0;
+  return { upper, middle, lower, std, bbPos, bandwidth };
 }
 
-function analyzeAsset(asset, tfCode) {
-  const { symbol, decimals, step, values, lastPrice } = asset;
-  const emaFast = computeEMA(values.slice(-14), 5);
-  const emaSlow = computeEMA(values.slice(-24), 12);
-  const emaPrevFast = computeEMA(values.slice(-16, -2), 5);
-  const emaSlope = emaFast - emaPrevFast;
-  const rsi = computeRSI(values, 14);
-  const atr = computeATR(values, step, 10);
-  const bbPos = computeBollingerPosition(values, 20);
-  const prev3 = values[Math.max(0, values.length - 4)];
-  const momentum = lastPrice - prev3;
+export function computeTrueRangeAtrSeries(bars, period = 14) {
+  if (!Array.isArray(bars) || bars.length < period + 1) return [];
+  const tr = new Array(bars.length).fill(0);
+  tr[0] = Math.max(0, bars[0].high - bars[0].low);
+  for (let i = 1; i < bars.length; i++) {
+    const prevClose = bars[i - 1].close;
+    tr[i] = Math.max(
+      bars[i].high - bars[i].low,
+      Math.abs(bars[i].high - prevClose),
+      Math.abs(bars[i].low - prevClose)
+    );
+  }
+  const atr = new Array(bars.length).fill(0);
+  let sum = 0;
+  for (let i = 1; i <= period; i++) sum += tr[i];
+  atr[period] = sum / period;
+  for (let i = period + 1; i < bars.length; i++) {
+    atr[i] = (atr[i - 1] * (period - 1) + tr[i]) / period;
+  }
+  return atr;
+}
 
-  let score = 0;
-  if (emaFast > emaSlow) score += 1.25;
-  else if (emaFast < emaSlow) score -= 1.25;
+export function findSupportResistance(bars, lookback = 35) {
+  const slice = bars.slice(-lookback);
+  if (slice.length < 7) return { support: null, resistance: null };
+  const lastClose = slice[slice.length - 1].close;
+  const swingHighs = [];
+  const swingLows = [];
 
-  if (emaSlope > 0) score += 0.65;
-  else if (emaSlope < 0) score -= 0.65;
+  for (let i = 2; i < slice.length - 2; i++) {
+    const b = slice[i];
+    if (b.high >= slice[i - 1].high && b.high >= slice[i - 2].high && b.high >= slice[i + 1].high && b.high >= slice[i + 2].high) {
+      swingHighs.push(b.high);
+    }
+    if (b.low <= slice[i - 1].low && b.low <= slice[i - 2].low && b.low <= slice[i + 1].low && b.low <= slice[i + 2].low) {
+      swingLows.push(b.low);
+    }
+  }
 
-  if (momentum > 0) score += 0.75;
-  else if (momentum < 0) score -= 0.75;
+  const above = swingHighs.filter((h) => h >= lastClose).sort((a, b) => a - b);
+  const below = swingLows.filter((l) => l <= lastClose).sort((a, b) => b - a);
+  return {
+    resistance: above[0] ?? Math.max(...slice.slice(0, -1).map((b) => b.high)),
+    support: below[0] ?? Math.min(...slice.slice(0, -1).map((b) => b.low))
+  };
+}
 
-  if (rsi >= 53 && rsi <= 70) score += 0.85;
-  else if (rsi <= 47 && rsi >= 30) score -= 0.85;
-  else if (rsi > 75 || bbPos > 0.92) score -= 1.1;
-  else if (rsi < 25 || bbPos < 0.08) score += 1.1;
+function detectFakeBreakout(bars, sr, bb) {
+  if (bars.length < 3) return { bullTrap: false, bearTrap: false };
+  const last = bars[bars.length - 1];
+  const prev = bars[bars.length - 2];
+  const body = Math.abs(last.close - last.open);
+  const upperWick = last.high - Math.max(last.open, last.close);
+  const lowerWick = Math.min(last.open, last.close) - last.low;
 
-  const isBullish = score >= 0;
-  const strength = Math.min(1, Math.abs(score) / 3.5);
-  const confidence = Math.round(70 + strength * 24);
-  const quality =
-    confidence >= 84 ? "Signal Fort" : confidence >= 76 ? "Signal Modéré" : "Prudence";
+  const upperLevel = sr.resistance || (bb ? bb.upper : null);
+  const lowerLevel = sr.support || (bb ? bb.lower : null);
 
-  const emaTag = emaFast >= emaSlow ? "EMA5 > EMA12" : "EMA5 < EMA12";
-  const reason = `${emaTag} · RSI ${Math.round(rsi)} · ${quality}`;
+  const bullTrap =
+    Boolean(upperLevel) &&
+    ((last.high > upperLevel && last.close < upperLevel && upperWick > Math.max(body * 1.35, 1e-7)) ||
+      (prev.close > upperLevel && last.close < upperLevel));
 
-  const sec = (TIMEFRAMES[tfCode] || TIMEFRAMES.M1).seconds;
-  const tfMult = Math.max(0.45, Math.min(6, Math.sqrt(sec / 60)));
-  const tpDist = Math.max(step * 3 * tfMult, atr * 2.8 * tfMult);
-  const slDist = Math.max(step * 2 * tfMult, atr * 1.7 * tfMult);
-  const entry = lastPrice;
+  const bearTrap =
+    Boolean(lowerLevel) &&
+    ((last.low < lowerLevel && last.close > lowerLevel && lowerWick > Math.max(body * 1.35, 1e-7)) ||
+      (prev.close < lowerLevel && last.close > lowerLevel));
+
+  return { bullTrap, bearTrap };
+}
+
+function analyzeHigherTimeframeTrend(htfBars) {
+  if (!Array.isArray(htfBars) || htfBars.length < 26) {
+    return { available: false, bias: "neutral" };
+  }
+  const closes = htfBars.map((b) => b.close);
+  const ema9 = computeEmaSeries(closes, 9);
+  const ema21 = computeEmaSeries(closes, 21);
+  const macd = computeMacd(closes);
+  const last = closes.length - 1;
+  const emaDiff = ema9[last] - ema21[last];
+  const slope21 = ema21[last] - ema21[Math.max(0, last - 3)];
+
+  let bias = "neutral";
+  if (emaDiff > 0 && slope21 >= 0 && (!macd || macd.histogram >= 0)) {
+    bias = "bullish";
+  } else if (emaDiff < 0 && slope21 <= 0 && (!macd || macd.histogram <= 0)) {
+    bias = "bearish";
+  }
+  return { available: true, bias };
+}
+
+function makeNoTradeResult(symbol, decimals, marketKey, tfCode, rejectCode, reasonText) {
+  return {
+    symbol,
+    decimals,
+    marketKey,
+    timeframe: tfCode,
+    action: "NO TRADE",
+    isTrade: false,
+    rejectCode,
+    confidence: 0,
+    technicalScore: 0,
+    calibrated: false,
+    calibrationLabel: "Filtré (NO TRADE)",
+    configTag: rejectCode,
+    reason: reasonText,
+    entryNum: null,
+    entry: "—",
+    tp: "—",
+    sl: "—"
+  };
+}
+
+/**
+ * Pure multi-factor OHLC technical analysis + intelligent NO TRADE filter.
+ * Used identically in live UI and historical out-of-sample backtesting.
+ */
+export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
+  const {
+    symbol = "EUR/USD",
+    decimals = 4,
+    marketKey = "forex",
+    tfCode = "M1",
+    nowMs = Date.now(),
+    checkFreshness = true,
+    isOtc = false,
+    otcSynchronized = false,
+    historicalLogs = null
+  } = opts;
+
+  const tfDef = TIMEFRAMES[tfCode] || TIMEFRAMES.M1;
+
+  if (isOtc && !otcSynchronized) {
+    return makeNoTradeResult(
+      symbol,
+      decimals,
+      marketKey,
+      tfCode,
+      "OTC_UNSYNCHRONIZED",
+      "NO TRADE · Actif OTC Pocket Option bloqué : données OTC propriétaires non synchronisées."
+    );
+  }
+
+  if (tfDef.subMinute && (!Array.isArray(primaryBars) || primaryBars.length < MIN_OHLC_BARS)) {
+    return makeNoTradeResult(
+      symbol,
+      decimals,
+      marketKey,
+      tfCode,
+      "SUBMINUTE_UNSUPPORTED",
+      `NO TRADE · Données tick-par-tick ${tfCode} indisponibles sur la source connectée.`
+    );
+  }
+
+  if (!Array.isArray(primaryBars) || primaryBars.length < MIN_OHLC_BARS) {
+    return makeNoTradeResult(
+      symbol,
+      decimals,
+      marketKey,
+      tfCode,
+      "INSUFFICIENT_DATA",
+      `NO TRADE · Historique OHLC insuffisant (${primaryBars ? primaryBars.length : 0}/${MIN_OHLC_BARS} bougies requises).`
+    );
+  }
+
+  const lastBar = primaryBars[primaryBars.length - 1];
+  const prevBar = primaryBars[primaryBars.length - 2];
+
+  if (checkFreshness) {
+    const maxStaleMs = Math.max(tfDef.seconds * 3, 240) * 1000;
+    const ageMs = nowMs - lastBar.time;
+    if (!Number.isFinite(lastBar.time) || ageMs > maxStaleMs) {
+      return makeNoTradeResult(
+        symbol,
+        decimals,
+        marketKey,
+        tfCode,
+        "STALE_DATA",
+        "NO TRADE · Données marché obsolètes ou marché fermé (sécurité anti-signal périmé)."
+      );
+    }
+  }
+
+  const closes = primaryBars.map((b) => b.close);
+  const ema9Series = computeEmaSeries(closes, 9);
+  const ema21Series = computeEmaSeries(closes, 21);
+  const rsiSeries = computeWilderRsiSeries(closes, 14);
+  const atrSeries = computeTrueRangeAtrSeries(primaryBars, 14);
+  const macd = computeMacd(closes, 12, 26, 9);
+  const bb = computeBollinger(closes, 20, 2);
+  const sr = findSupportResistance(primaryBars, 35);
+  const traps = detectFakeBreakout(primaryBars, sr, bb);
+  const htf = analyzeHigherTimeframeTrend(htfBars);
+
+  const idx = primaryBars.length - 1;
+  const ema9 = ema9Series[idx];
+  const ema21 = ema21Series[idx];
+  const prevEma9 = ema9Series[idx - 1];
+  const prevEma21 = ema21Series[idx - 1];
+  const rsi = rsiSeries[idx] ?? 50;
+  const prevRsi = rsiSeries[idx - 1] ?? 50;
+  const atr = atrSeries[idx] || 0;
+  const avgAtr =
+    atrSeries.slice(-20).reduce((s, v) => s + v, 0) / Math.max(1, Math.min(20, atrSeries.length));
+  const atrRatio = avgAtr > 0 ? atr / avgAtr : 1;
+
+  if (!bb || !macd || atr <= 0) {
+    return makeNoTradeResult(
+      symbol,
+      decimals,
+      marketKey,
+      tfCode,
+      "ZERO_VOLATILITY",
+      "NO TRADE · Volatilité nulle ou calcul indicateurs incomplet."
+    );
+  }
+
+  // Filter 1: Excessive volatility spike or anomalous candle
+  const lastRange = lastBar.high - lastBar.low;
+  if (atrRatio > 2.2 || lastRange > atr * 2.6) {
+    return makeNoTradeResult(
+      symbol,
+      decimals,
+      marketKey,
+      tfCode,
+      "EXCESSIVE_VOLATILITY",
+      `NO TRADE · Volatilité excessive (ATR×${atrRatio.toFixed(2)}) — risque de mèche/slippage élevé.`
+    );
+  }
+
+  // Filter 2: Consolidation / tight range (flat EMAs + compressed Bollinger bandwidth)
+  const emaSpreadAtr = Math.abs(ema9 - ema21) / atr;
+  const flatThreshold = Math.max(0.00018, (atr / lastBar.close) * 0.9);
+  if (bb.bandwidth < flatThreshold && emaSpreadAtr < 0.2) {
+    return makeNoTradeResult(
+      symbol,
+      decimals,
+      marketKey,
+      tfCode,
+      "CONSOLIDATION",
+      "NO TRADE · Marché en consolidation / range serré (tendance absente)."
+    );
+  }
+
+  // Multi-factor scoring for bullish & bearish alignment
+  const emaBull = ema9 > ema21 && ema9 >= prevEma9 && ema21 >= prevEma21 * 0.99999;
+  const emaBear = ema9 < ema21 && ema9 <= prevEma9 && ema21 <= prevEma21 * 1.00001;
+  const emaCrossUp = prevEma9 <= prevEma21 && ema9 > ema21;
+  const emaCrossDown = prevEma9 >= prevEma21 && ema9 < ema21;
+
+  const macdBull = macd.macdLine > macd.signalLine && macd.histogram > 0 && macd.histogram >= macd.prevHistogram * 0.9;
+  const macdBear = macd.macdLine < macd.signalLine && macd.histogram < 0 && macd.histogram <= macd.prevHistogram * 0.9;
+
+  const rsiBullZone = rsi >= 50 && rsi <= 68 && rsi >= prevRsi - 2;
+  const rsiBearZone = rsi <= 50 && rsi >= 32 && rsi <= prevRsi + 2;
+
+  const priceAboveEma21 = lastBar.close > ema21 && lastBar.close >= prevBar.close;
+  const priceBelowEma21 = lastBar.close < ema21 && lastBar.close <= prevBar.close;
+
+  const bullScoreParts = [
+    emaBull ? 26 : emaCrossUp ? 28 : 0,
+    macdBull ? 22 : macd.histogram > 0 ? 10 : 0,
+    rsiBullZone ? 18 : 0,
+    priceAboveEma21 ? 14 : 0,
+    htf.bias === "bullish" ? 20 : htf.bias === "neutral" ? 8 : 0
+  ];
+  const bearScoreParts = [
+    emaBear ? 26 : emaCrossDown ? 28 : 0,
+    macdBear ? 22 : macd.histogram < 0 ? 10 : 0,
+    rsiBearZone ? 18 : 0,
+    priceBelowEma21 ? 14 : 0,
+    htf.bias === "bearish" ? 20 : htf.bias === "neutral" ? 8 : 0
+  ];
+
+  const bullScore = bullScoreParts.reduce((a, b) => a + b, 0);
+  const bearScore = bearScoreParts.reduce((a, b) => a + b, 0);
+
+  if (Math.abs(bullScore - bearScore) < 25 || Math.max(bullScore, bearScore) < 66) {
+    return makeNoTradeResult(
+      symbol,
+      decimals,
+      marketKey,
+      tfCode,
+      "LOW_CONFLUENCE",
+      `NO TRADE · Confluence insuffisante (Haussier ${bullScore}/100 · Baissier ${bearScore}/100).`
+    );
+  }
+
+  const isBullish = bullScore > bearScore;
+  const technicalScore = Math.min(100, isBullish ? bullScore : bearScore);
+
+  // Filter 3: Multi-timeframe consistency
+  if (htf.available && ((isBullish && htf.bias === "bearish") || (!isBullish && htf.bias === "bullish"))) {
+    return makeNoTradeResult(
+      symbol,
+      decimals,
+      marketKey,
+      tfCode,
+      "MTF_CONTRADICTION",
+      `NO TRADE · Contradiction multi-timeframe (${tfCode} vs tendance supérieure ${htf.bias}).`
+    );
+  }
+
+  // Filter 4: Fake breakout rejection
+  if ((isBullish && traps.bullTrap) || (!isBullish && traps.bearTrap)) {
+    return makeNoTradeResult(
+      symbol,
+      decimals,
+      marketKey,
+      tfCode,
+      "FAKE_BREAKOUT",
+      "NO TRADE · Faux breakout / rejet détecté sur résistance/support."
+    );
+  }
+
+  // Filter 5: Late entry & Support/Resistance proximity check
+  const distFromEma9Atr = Math.abs(lastBar.close - ema9) / atr;
+  if (
+    distFromEma9Atr > 2.0 ||
+    (isBullish && (rsi > 72 || (bb.bbPos > 0.97 && distFromEma9Atr > 1.4))) ||
+    (!isBullish && (rsi < 28 || (bb.bbPos < 0.03 && distFromEma9Atr > 1.4)))
+  ) {
+    return makeNoTradeResult(
+      symbol,
+      decimals,
+      marketKey,
+      tfCode,
+      "LATE_ENTRY",
+      `NO TRADE · Entrée tardive / sur-extension (RSI ${Math.round(rsi)} · écart EMA9 ${distFromEma9Atr.toFixed(1)}×ATR).`
+    );
+  }
+
+  if (isBullish && sr.resistance && sr.resistance - lastBar.close < atr * 0.45 && lastBar.close < sr.resistance) {
+    return makeNoTradeResult(
+      symbol,
+      decimals,
+      marketKey,
+      tfCode,
+      "RESISTANCE_PROXIMITY",
+      "NO TRADE · Prix bloqué juste sous une résistance majeure (< 0.45×ATR)."
+    );
+  }
+  if (!isBullish && sr.support && lastBar.close - sr.support < atr * 0.45 && lastBar.close > sr.support) {
+    return makeNoTradeResult(
+      symbol,
+      decimals,
+      marketKey,
+      tfCode,
+      "SUPPORT_PROXIMITY",
+      "NO TRADE · Prix bloqué juste au-dessus d’un support majeur (< 0.45×ATR)."
+    );
+  }
+
+  const action =
+    marketKey === "pocket_option"
+      ? isBullish
+        ? "CALL"
+        : "PUT"
+      : isBullish
+        ? "BUY"
+        : "SELL";
+
+  const configTag = emaCrossUp || emaCrossDown
+    ? "EMA9_21_CROSS_MACD_MTF"
+    : "EMA9_21_TREND_MACD_RSI";
+
+  const calibration = calibrateConfidence(technicalScore, configTag, symbol, tfCode, historicalLogs);
+  const entry = lastBar.close;
+  const slDist = Math.max(atr * 1.4, entry * 0.0005);
+  const tpDist = Math.max(atr * 2.3, slDist * 1.65);
   const tp = isBullish ? entry + tpDist : entry - tpDist;
   const sl = isBullish ? entry - slDist : entry + slDist;
+
+  const mtfTag = htf.available ? `MTF ${htf.bias}` : "MTF n/a";
+  const reason = `EMA9${isBullish ? ">" : "<"}EMA21 · MACD · RSI ${Math.round(rsi)} · ${mtfTag} · ${calibration.label}`;
 
   return {
     symbol,
     decimals,
+    marketKey,
+    timeframe: tfCode,
+    isTrade: true,
     isBullish,
-    action: isBullish ? "BUY" : "SELL",
-    confidence,
-    quality,
+    action,
+    confidence: calibration.score,
+    technicalScore,
+    calibrated: calibration.calibrated,
+    calibrationLabel: calibration.label,
+    configTag,
     reason,
     entryNum: entry,
     entry: entry.toFixed(decimals),
@@ -170,6 +548,7 @@ export function getCandleWindowInfo(timeframe = "M1") {
 }
 
 export function playSignalChime() {
+  if (typeof window === "undefined") return;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -195,37 +574,48 @@ export function playSignalChime() {
 
 export function getSignalHistory(timeframe = "M1", marketFilter = "all", pairFilter = "all") {
   const tf = (TIMEFRAMES[timeframe] || TIMEFRAMES.M1).code;
-  const list = historyByTf[tf] || [];
-  return list.filter((item) => {
-    const matchMarket = marketFilter === "all" || item.marketKey === marketFilter;
-    const matchPair = pairFilter === "all" || item.pairRaw === pairFilter;
-    return matchMarket && matchPair;
-  });
+  const list = loadPerformanceLogs().filter((item) => item.timeframeCode === tf);
+  return list
+    .filter((item) => {
+      const matchMarket = marketFilter === "all" || item.marketKey === marketFilter;
+      const matchPair = pairFilter === "all" || item.pairRaw === pairFilter;
+      return matchMarket && matchPair;
+    })
+    .slice(0, 20);
 }
 
 export function getLastVerification(timeframe = "M1", marketFilter = "all", pairFilter = "all") {
   const list = getSignalHistory(timeframe, marketFilter, pairFilter);
-  const closed = list.filter((item) => item.status === "verified" || item.status === "failed");
+  const closed = list.filter(
+    (item) => item.result === "WIN" || item.result === "LOSS" || item.result === "INCONCLUSIVE"
+  );
   if (closed.length > 0) return closed[0];
   const tf = (TIMEFRAMES[timeframe] || TIMEFRAMES.M1).code;
   return lastVerificationByTf[tf] || null;
 }
 
-function verifyClosedPredictions(tfCode, currentCandleStartMs, snap) {
-  const list = historyByTf[tfCode] || [];
+function verifyClosedPredictions(tfCode, currentCandleStartMs, snap, onSettle = null) {
+  const pending = loadPerformanceLogs().filter(
+    (item) => item.timeframeCode === tfCode && item.result === "PENDING" && item.candleStartMs < currentCandleStartMs
+  );
   let latestClosed = null;
 
-  list.forEach((item) => {
-    if (item.status === "pending" && item.candleStartMs < currentCandleStartMs) {
-      const asset = snap[item.pairRaw];
-      if (!asset) return;
-      const exitPrice = asset.lastPrice;
-      const isGood =
-        item.action === "BUY" ? exitPrice > item.entryNum : exitPrice < item.entryNum;
-      item.exitNum = exitPrice;
-      item.exit = exitPrice.toFixed(item.decimals);
-      item.status = isGood ? "verified" : "failed";
-      if (!latestClosed) latestClosed = item;
+  pending.forEach((item) => {
+    const asset = snap[item.pairRaw];
+    const bars = asset?.bars || [];
+    const exactExitBar = bars.find(
+      (b) => b.time >= item.candleStartMs + item.expirationSec * 1000
+    ) || (asset?.lastTimeMs >= item.candleStartMs + item.expirationSec * 1000 ? { close: asset.lastPrice } : null);
+
+    const isMissing = !exactExitBar || !Number.isFinite(exactExitBar.close);
+    const settled = settleSignalOutcome(
+      item.key,
+      isMissing ? null : exactExitBar.close,
+      isMissing
+    );
+    if (settled) {
+      if (!latestClosed) latestClosed = settled;
+      if (typeof onSettle === "function") onSettle(settled);
     }
   });
 
@@ -235,120 +625,136 @@ function verifyClosedPredictions(tfCode, currentCandleStartMs, snap) {
 }
 
 /**
- * Autonomous AI prediction engine locked per selected timeframe candle (online-only).
- * Automatically verifies closed predictions against actual market exit price.
+ * Generate real OHLC-driven signals per candle.
+ * Enforces NO TRADE / blocked state whenever real-time feed is absent, stale, sub-minute, or OTC.
  */
-export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefresh = false) {
-  if (!navigator.onLine) return null;
+export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefresh = false, hooks = {}) {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return null;
 
   const win = getCandleWindowInfo(timeframe);
-  const cacheKey = `${win.tf}:${win.candleStartMs}:${Boolean(pwaConfig.pocketOptionEnabled)}:${Boolean(pwaConfig.forexEnabled)}`;
+  const feedStatus = getMarketFeedStatus();
+  const snap = getMarketSnapshot(win.tf);
 
+  if (feedStatus.dataReliable) {
+    verifyClosedPredictions(win.tf, win.candleStartMs, snap, hooks.onSignalSettled);
+  }
+
+  const cacheKey = `${win.tf}:${win.candleStartMs}:${Boolean(pwaConfig.pocketOptionEnabled)}:${Boolean(pwaConfig.forexEnabled)}:${feedStatus.fetchedAt || "none"}`;
   if (!forceRefresh && candleCache.has(cacheKey)) {
     return candleCache.get(cacheKey);
   }
 
-  stepAllSeries();
-  const snap = getMarketSnapshot();
-
-  // Verify any previously emitted predictions whose candle just closed
-  verifyClosedPredictions(win.tf, win.candleStartMs, snap);
-
   const poPairs = ["EUR/USD", "GBP/USD", "USD/JPY"];
   const fxPairs = ["EUR/USD", "GBP/JPY", "XAU/USD"];
+  const nowMs = Date.now();
+
+  const evaluatePair = (symbol, marketKey, isOtc = false) => {
+    if (!feedStatus.dataReliable) {
+      const reason =
+        feedStatus.reason ||
+        "NO TRADE · Flux de marché temps réel non synchronisé.";
+      recordNoTradeEvent("DATA_UNSYNCHRONIZED");
+      return makeNoTradeResult(
+        symbol,
+        symbol.includes("JPY") || symbol.includes("XAU") ? 2 : 4,
+        marketKey,
+        win.tf,
+        "DATA_UNSYNCHRONIZED",
+        reason
+      );
+    }
+
+    const asset = snap[symbol];
+    const analysis = analyzeOhlcCandles(asset?.bars || [], asset?.htfBars || [], {
+      symbol,
+      decimals: asset?.decimals ?? 4,
+      marketKey,
+      tfCode: win.tf,
+      nowMs,
+      checkFreshness: true,
+      isOtc,
+      otcSynchronized: Boolean(feedStatus.otcAvailable)
+    });
+
+    if (!analysis.isTrade) {
+      recordNoTradeEvent(analysis.rejectCode);
+    }
+    return analysis;
+  };
 
   const pocketOption = pwaConfig.pocketOptionEnabled
     ? poPairs.map((symbol) => {
-        const analysis = analyzeAsset(snap[symbol], win.tf);
-        return {
-          marketKey: "pocket_option",
-          pair: symbol,
-          timeframe: win.label,
-          action: analysis.action,
-          entryNum: analysis.entryNum,
-          decimals: analysis.decimals,
-          entry: analysis.entry,
-          confidence: analysis.confidence,
-          quality: analysis.quality,
-          reason: analysis.reason,
-          time: win.candleLabel
-        };
-      })
+      const analysis = evaluatePair(symbol, "pocket_option", false);
+      return {
+        ...analysis,
+        pair: symbol,
+        timeframe: win.label,
+        timeframeCode: win.tf,
+        expirationSec: win.periodSec,
+        candleStartMs: win.candleStartMs,
+        time: win.candleLabel
+      };
+    })
     : [];
 
   const forex = pwaConfig.forexEnabled
     ? fxPairs.map((symbol) => {
-        const analysis = analyzeAsset(snap[symbol], win.tf);
-        return {
-          marketKey: "forex",
-          pair: symbol,
-          timeframe: win.tf,
-          action: analysis.action,
-          entryNum: analysis.entryNum,
-          decimals: analysis.decimals,
-          entry: analysis.entry,
-          tp: analysis.tp,
-          sl: analysis.sl,
-          confidence: analysis.confidence,
-          quality: analysis.quality,
-          reason: analysis.reason,
-          time: win.candleLabel
-        };
-      })
+      const analysis = evaluatePair(symbol, "forex", false);
+      return {
+        ...analysis,
+        pair: symbol,
+        timeframe: win.tf,
+        timeframeCode: win.tf,
+        expirationSec: win.periodSec,
+        candleStartMs: win.candleStartMs,
+        time: win.candleLabel
+      };
+    })
     : [];
+
+  // Persist real trade emissions (never persist NO TRADE as an active trade)
+  [...pocketOption, ...forex].forEach((sig) => {
+    if (sig.isTrade) {
+      const emitted = recordSignalEmission({
+        marketKey: sig.marketKey,
+        market: sig.marketKey === "pocket_option" ? "Pocket Option" : "Forex",
+        pairRaw: sig.symbol,
+        timeframeCode: win.tf,
+        expirationSec: win.periodSec,
+        action: sig.action,
+        entryNum: sig.entryNum,
+        decimals: sig.decimals,
+        entry: sig.entry,
+        technicalScore: sig.technicalScore,
+        confidence: sig.confidence,
+        calibrated: sig.calibrated,
+        configTag: sig.configTag,
+        candleStartMs: win.candleStartMs,
+        time: win.candleLabel
+      });
+      if (emitted && typeof hooks.onSignalEmitted === "function") {
+        hooks.onSignalEmitted(emitted);
+      }
+    }
+  });
 
   const result = {
     timeframe: win.tf,
     candleStartMs: win.candleStartMs,
     candleLabel: win.candleLabel,
+    dataReliable: feedStatus.dataReliable,
+    feedReason: feedStatus.reason,
+    otcBlockReason: feedStatus.otcBlockReason,
     pocketOption,
     forex,
     generatedAt: win.candleLabel,
-    engine: `${win.tf} · EMA(5/12) · RSI(14) · BB`
+    engine: `${win.tf} · OHLC Réel · EMA(9/21) · MACD · RSI · BB · ATR`
   };
 
   candleCache.set(cacheKey, result);
   if (candleCache.size > 28) {
     const oldestKey = candleCache.keys().next().value;
     candleCache.delete(oldestKey);
-  }
-
-  if (!historyByTf[win.tf]) historyByTf[win.tf] = [];
-  const hist = historyByTf[win.tf];
-  if (!hist.some((item) => item.candleStartMs === win.candleStartMs)) {
-    const newEntries = [
-      ...pocketOption.map((s) => ({
-        candleStartMs: win.candleStartMs,
-        time: win.candleLabel,
-        marketKey: "pocket_option",
-        market: "Pocket Option",
-        pairRaw: s.pair,
-        pair: `${s.pair} (${win.tf})`,
-        action: s.action,
-        entryNum: s.entryNum,
-        decimals: s.decimals,
-        entry: s.entry,
-        exit: "—",
-        status: "pending",
-        confidence: s.confidence
-      })),
-      ...forex.map((s) => ({
-        candleStartMs: win.candleStartMs,
-        time: win.candleLabel,
-        marketKey: "forex",
-        market: "Forex",
-        pairRaw: s.pair,
-        pair: `${s.pair} (${win.tf})`,
-        action: s.action,
-        entryNum: s.entryNum,
-        decimals: s.decimals,
-        entry: s.entry,
-        exit: "—",
-        status: "pending",
-        confidence: s.confidence
-      }))
-    ];
-    historyByTf[win.tf] = [...newEntries, ...hist].slice(0, 18);
   }
 
   return result;

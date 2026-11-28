@@ -1,4 +1,4 @@
-const CACHE_NAME = "astratrade-shell-v29";
+const CACHE_NAME = "astratrade-shell-v30";
 
 const APP_SHELL = [
   "./",
@@ -11,6 +11,7 @@ const APP_SHELL = [
   "./js/pwa.js",
   "./js/market.js",
   "./js/ai-engine.js",
+  "./js/performance-engine.js",
   "./js/store.js",
   "./js/config.js",
   "./js/supabase-client.js",

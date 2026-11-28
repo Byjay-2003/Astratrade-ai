@@ -1,103 +1,120 @@
-const ASSETS = {
-  "EUR/USD": { symbol: "EUR/USD", decimals: 4, base: 1.0845, step: 0.0004, tag: "Pocket Option · Forex" },
-  "GBP/USD": { symbol: "GBP/USD", decimals: 4, base: 1.2682, step: 0.0005, tag: "Pocket Option · Forex" },
-  "USD/JPY": { symbol: "USD/JPY", decimals: 2, base: 153.42, step: 0.06, tag: "Pocket Option · Forex" },
-  "GBP/JPY": { symbol: "GBP/JPY", decimals: 2, base: 194.55, step: 0.09, tag: "Forex" },
-  "XAU/USD": { symbol: "XAU/USD", decimals: 2, base: 2642.5, step: 1.4, tag: "Forex · Or" }
-};
+/**
+ * ASTRATRADE AI — Real-Time Market Store & Chart Renderer
+ * STRICT REAL-DATA POLICY:
+ * - Zero Math.random(), zero Math.sin(), zero simulated price ticks.
+ * - Zero Frankfurter daily ECB rates.
+ * - Displays ONLY verified real-time OHLC candles provided by the server feed.
+ */
 
-const TIMEFRAME_MULT = {
-  "1m": 1,
-  "5m": 1.8,
-  "15m": 2.8
+const ASSETS = {
+  "EUR/USD": { symbol: "EUR/USD", decimals: 4, tag: "Forex · EUR/USD" },
+  "GBP/USD": { symbol: "GBP/USD", decimals: 4, tag: "Forex · GBP/USD" },
+  "USD/JPY": { symbol: "USD/JPY", decimals: 2, tag: "Forex · USD/JPY" },
+  "GBP/JPY": { symbol: "GBP/JPY", decimals: 2, tag: "Forex · GBP/JPY" },
+  "XAU/USD": { symbol: "XAU/USD", decimals: 2, tag: "Or · XAU/USD" }
 };
 
 let activeSymbol = "EUR/USD";
-let activeTimeframe = "1m";
-let tickTimerId = null;
-const seriesByPair = {};
+let activeTimeframe = "M1";
 
-function buildInitialSeries(symbol) {
-  const cfg = ASSETS[symbol];
-  const points = [];
-  let price = cfg.base;
-  const now = Date.now();
+const ohlcByTf = {
+  M1: {},
+  M5: {},
+  M15: {}
+};
 
-  for (let i = 29; i >= 0; i--) {
-    const wave = Math.sin(i * 0.45) * cfg.step * 1.4 + (Math.random() - 0.48) * cfg.step * 1.6;
-    price = Math.max(cfg.step * 10, price + wave);
-    points.push({
-      t: now - i * 60000,
-      v: Number(price.toFixed(cfg.decimals))
-    });
+let feedStatus = {
+  dataReliable: false,
+  source: "none",
+  reason: "En attente de synchronisation du flux marché temps réel.",
+  fetchedAt: null,
+  timeframe: "M1",
+  otcAvailable: false,
+  otcBlockReason: "Actifs OTC Pocket Option bloqués (aucune source OTC propriétaire synchronisée)."
+};
+
+/**
+ * Store verified OHLC candles returned by the server edge function.
+ */
+export function setRealMarketFeed(feedPayload) {
+  if (!feedPayload || typeof feedPayload !== "object") return;
+
+  feedStatus = {
+    dataReliable: Boolean(feedPayload.dataReliable),
+    source: feedPayload.source || "none",
+    reason: feedPayload.reason || "",
+    fetchedAt: feedPayload.fetchedAt || new Date().toISOString(),
+    timeframe: feedPayload.timeframe || activeTimeframe,
+    timeframeSeconds: feedPayload.timeframeSeconds || 60,
+    htfInterval: feedPayload.htfInterval || null,
+    subMinuteUnsupported: Boolean(feedPayload.subMinuteUnsupported),
+    otcAvailable: Boolean(feedPayload.otcAvailable),
+    otcBlockReason:
+      feedPayload.otcBlockReason ||
+      "Actifs OTC Pocket Option bloqués (aucune source OTC propriétaire synchronisée)."
+  };
+
+  if (feedPayload.candles && typeof feedPayload.candles === "object") {
+    const tfKey = feedStatus.timeframe;
+    ohlcByTf[tfKey] = { ...feedPayload.candles };
+    if (tfKey === "M1" || tfKey === "M5" || tfKey === "M15") {
+      ohlcByTf[tfKey] = { ...feedPayload.candles };
+    }
   }
-  return points;
-}
-
-function getSeries(symbol) {
-  if (!seriesByPair[symbol]) {
-    seriesByPair[symbol] = buildInitialSeries(symbol);
-  }
-  return seriesByPair[symbol];
-}
-
-function stepSeries(symbol) {
-  const cfg = ASSETS[symbol];
-  const mult = TIMEFRAME_MULT[activeTimeframe] || 1;
-  const pts = getSeries(symbol);
-  const last = pts[pts.length - 1].v;
-  const delta = (Math.random() - 0.485) * cfg.step * mult;
-  const next = Number(Math.max(cfg.step * 10, last + delta).toFixed(cfg.decimals));
-
-  pts.push({ t: Date.now(), v: next });
-  if (pts.length > 36) pts.shift();
-}
-
-async function anchorSpotRates() {
-  if (!navigator.onLine) return;
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 2500);
-  try {
-    const res = await fetch("https://api.frankfurter.app/latest?from=USD&to=EUR,GBP,JPY", {
-      signal: controller.signal
-    });
-    if (!res.ok) return;
-    const data = await res.json();
-    const r = data?.rates;
-    if (!r) return;
-
-    if (r.EUR) ASSETS["EUR/USD"].base = Number((1 / r.EUR).toFixed(4));
-    if (r.GBP) ASSETS["GBP/USD"].base = Number((1 / r.GBP).toFixed(4));
-    if (r.JPY) ASSETS["USD/JPY"].base = Number(r.JPY.toFixed(2));
-    if (r.GBP && r.JPY) ASSETS["GBP/JPY"].base = Number((r.JPY / r.GBP).toFixed(2));
-
-    // Re-seed pairs cleanly around anchored spot
-    ["EUR/USD", "GBP/USD", "USD/JPY", "GBP/JPY"].forEach((sym) => {
-      seriesByPair[sym] = buildInitialSeries(sym);
-    });
-    renderMarketWatch();
-  } catch {
-    // Keep baseline rates silently if external spot API is unreachable
-  } finally {
-    clearTimeout(timeout);
+  if (feedPayload.htfCandles && typeof feedPayload.htfCandles === "object") {
+    ohlcByTf[`HTF:${feedStatus.timeframe}`] = { ...feedPayload.htfCandles };
   }
 }
 
-function buildSvgChart(pts, cfg, isUp) {
+export function getMarketFeedStatus() {
+  return { ...feedStatus };
+}
+
+export function getOhlcSeries(symbol, timeframe = activeTimeframe) {
+  const tfMap = ohlcByTf[timeframe] || ohlcByTf[feedStatus.timeframe] || {};
+  return Array.isArray(tfMap[symbol]) ? tfMap[symbol] : [];
+}
+
+export function getHtfOhlcSeries(symbol, primaryTimeframe = activeTimeframe) {
+  const htfMap = ohlcByTf[`HTF:${primaryTimeframe}`] || {};
+  return Array.isArray(htfMap[symbol]) ? htfMap[symbol] : [];
+}
+
+export function getMarketSnapshot(timeframe = activeTimeframe) {
+  const snapshot = {};
+  Object.keys(ASSETS).forEach((sym) => {
+    const cfg = ASSETS[sym];
+    const bars = getOhlcSeries(sym, timeframe);
+    const htfBars = getHtfOhlcSeries(sym, timeframe);
+    const lastBar = bars.length ? bars[bars.length - 1] : null;
+    snapshot[sym] = {
+      symbol: cfg.symbol,
+      decimals: cfg.decimals,
+      bars,
+      htfBars,
+      lastPrice: lastBar ? lastBar.close : null,
+      lastTimeMs: lastBar ? lastBar.time : null
+    };
+  });
+  return snapshot;
+}
+
+function buildSvgChart(bars, cfg, isUp) {
   const w = 620;
   const h = 190;
   const padX = 10;
   const padY = 18;
 
-  const values = pts.map((p) => p.v);
+  const slice = bars.slice(-45);
+  const values = slice.map((b) => b.close);
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const span = max - min || cfg.step;
+  const span = max - min || 1e-5;
 
-  const coords = pts.map((p, idx) => {
-    const x = padX + (idx / Math.max(1, pts.length - 1)) * (w - padX * 2);
-    const y = h - padY - ((p.v - min) / span) * (h - padY * 2);
-    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), v: p.v, t: p.t };
+  const coords = slice.map((b, idx) => {
+    const x = padX + (idx / Math.max(1, slice.length - 1)) * (w - padX * 2);
+    const y = h - padY - ((b.close - min) / span) * (h - padY * 2);
+    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), v: b.close, t: b.time };
   });
 
   const linePath = coords
@@ -133,26 +150,27 @@ function buildSvgChart(pts, cfg, isUp) {
   `;
 }
 
-function attachChartHover(chartBox, pts, cfg) {
+function attachChartHover(chartBox, bars, cfg) {
   const svg = chartBox.querySelector(".market-svg");
   const tooltip = chartBox.querySelector("#marketTooltip");
   const crosshair = chartBox.querySelector("#marketCrosshair");
   if (!svg || !tooltip || !crosshair) return;
 
+  const slice = bars.slice(-45);
   const updatePoint = (clientX) => {
     const rect = svg.getBoundingClientRect();
     if (!rect.width) return;
     const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-    const idx = Math.round(ratio * (pts.length - 1));
-    const pt = pts[idx];
+    const idx = Math.round(ratio * (slice.length - 1));
+    const pt = slice[idx];
     if (!pt) return;
 
-    const svgX = 10 + (idx / Math.max(1, pts.length - 1)) * 600;
+    const svgX = 10 + (idx / Math.max(1, slice.length - 1)) * 600;
     crosshair.setAttribute("x1", String(svgX));
     crosshair.setAttribute("x2", String(svgX));
 
-    const timeStr = new Date(pt.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    tooltip.textContent = `${cfg.symbol} · ${pt.v.toFixed(cfg.decimals)} (${timeStr})`;
+    const timeStr = new Date(pt.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    tooltip.textContent = `${cfg.symbol} · ${pt.close.toFixed(cfg.decimals)} (${timeStr})`;
     tooltip.classList.remove("hidden");
   };
 
@@ -168,6 +186,7 @@ function attachChartHover(chartBox, pts, cfg) {
 }
 
 export function renderMarketWatch() {
+  if (typeof document === "undefined") return;
   const chartBox = document.getElementById("clientMarketChart");
   const priceEl = document.getElementById("marketLivePrice");
   const deltaEl = document.getElementById("marketLiveDelta");
@@ -179,9 +198,13 @@ export function renderMarketWatch() {
   if (!chartBox) return;
 
   const cfg = ASSETS[activeSymbol];
-  if (tagEl) tagEl.textContent = cfg.tag;
+  if (tagEl) {
+    tagEl.textContent = feedStatus.dataReliable
+      ? `${cfg.tag} · OHLC réel (${feedStatus.source})`
+      : `${cfg.tag} · Flux non synchronisé`;
+  }
 
-  if (!navigator.onLine) {
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
     if (priceEl) priceEl.textContent = "OFFLINE";
     if (deltaEl) {
       deltaEl.textContent = "Hors ligne";
@@ -193,16 +216,37 @@ export function renderMarketWatch() {
       trendEl.textContent = "Connexion requise";
       trendEl.className = "metric";
     }
-    chartBox.innerHTML = `<div class="market-offline">HORS LIGNE<br>Connexion internet requise pour afficher les cotations et le graphique en direct.</div>`;
+    chartBox.innerHTML = `<div class="market-offline">HORS LIGNE<br>Connexion internet requise pour afficher les bougies OHLC réelles.</div>`;
     return;
   }
 
-  const pts = getSeries(activeSymbol);
-  const first = pts[0].v;
-  const last = pts[pts.length - 1].v;
-  const values = pts.map((p) => p.v);
-  const high = Math.max(...values);
-  const low = Math.min(...values);
+  const tfKey = activeTimeframe === "1m" ? "M1" : activeTimeframe === "5m" ? "M5" : activeTimeframe === "15m" ? "M15" : activeTimeframe;
+  const bars = getOhlcSeries(activeSymbol, tfKey);
+
+  if (!feedStatus.dataReliable || bars.length < 2) {
+    if (priceEl) priceEl.textContent = "—";
+    if (deltaEl) {
+      deltaEl.textContent = "Non synchronisé";
+      deltaEl.className = "status pending";
+    }
+    if (highEl) highEl.textContent = "—";
+    if (lowEl) lowEl.textContent = "—";
+    if (trendEl) {
+      trendEl.textContent = "Données requises";
+      trendEl.className = "metric";
+    }
+    const reasonText =
+      feedStatus.reason ||
+      "Aucune donnée marché temps réel synchronisée pour le moment.";
+    chartBox.innerHTML = `<div class="market-offline">FLUX TEMPS RÉEL BLOQUÉ<br>${reasonText}</div>`;
+    return;
+  }
+
+  const slice = bars.slice(-45);
+  const first = slice[0].close;
+  const last = slice[slice.length - 1].close;
+  const high = Math.max(...slice.map((b) => b.high));
+  const low = Math.min(...slice.map((b) => b.low));
   const pct = ((last - first) / first) * 100;
   const isUp = pct >= 0;
 
@@ -220,33 +264,12 @@ export function renderMarketWatch() {
     else trendEl.style.color = "";
   }
 
-  chartBox.innerHTML = buildSvgChart(pts, cfg, isUp);
-  attachChartHover(chartBox, pts, cfg);
+  chartBox.innerHTML = buildSvgChart(slice, cfg, isUp);
+  attachChartHover(chartBox, slice, cfg);
 }
 
-export function stepAllSeries() {
-  Object.keys(ASSETS).forEach((sym) => {
-    stepSeries(sym);
-  });
-}
-
-export function getMarketSnapshot() {
-  const snapshot = {};
-  Object.keys(ASSETS).forEach((sym) => {
-    const cfg = ASSETS[sym];
-    const pts = getSeries(sym);
-    snapshot[sym] = {
-      symbol: cfg.symbol,
-      decimals: cfg.decimals,
-      step: cfg.step,
-      values: pts.map((p) => p.v),
-      lastPrice: pts[pts.length - 1].v
-    };
-  });
-  return snapshot;
-}
-
-export function initMarketWatch() {
+export function initMarketWatch(onTimeframeOrPairChange = null) {
+  if (typeof document === "undefined") return;
   const tabsWrap = document.getElementById("marketTabs");
   const tfWrap = document.getElementById("marketTimeframes");
 
@@ -270,25 +293,12 @@ export function initMarketWatch() {
       tfWrap.querySelectorAll("[data-market-tf]").forEach((b) => {
         b.classList.toggle("active", b.dataset.marketTf === activeTimeframe);
       });
-      stepSeries(activeSymbol);
+      if (typeof onTimeframeOrPairChange === "function") {
+        onTimeframeOrPairChange(activeTimeframe);
+      }
       renderMarketWatch();
     });
   }
 
-  if (tickTimerId) clearInterval(tickTimerId);
-  tickTimerId = window.setInterval(() => {
-    if (!navigator.onLine) return;
-    stepSeries(activeSymbol);
-    renderMarketWatch();
-  }, 3000);
-
-  // Periodically refresh real spot FX rates every 60s when online
-  window.setInterval(() => {
-    if (navigator.onLine) {
-      anchorSpotRates();
-    }
-  }, 60000);
-
   renderMarketWatch();
-  anchorSpotRates();
 }

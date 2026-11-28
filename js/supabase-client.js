@@ -873,3 +873,138 @@ export async function adminDeleteUserAccountDb(userId) {
     throw error;
   }
 }
+
+/**
+ * Fetch real-time multi-timeframe OHLC market candles from the Supabase Edge Function.
+ * Never returns simulated/random fallback prices.
+ */
+export async function fetchRealtimeMarketBundle(timeframe = "M1") {
+  if (!navigator.onLine) {
+    return {
+      dataReliable: false,
+      source: "offline",
+      reason: "Connexion internet requise pour recevoir les données marché temps réel.",
+      candles: {},
+      htfCandles: {},
+      otcAvailable: false
+    };
+  }
+
+  const sb = await getSupabaseClient();
+  if (!sb) {
+    return {
+      dataReliable: false,
+      source: "none",
+      reason: "Supabase non configuré : aucune source de données marché temps réel connectée.",
+      candles: {},
+      htfCandles: {},
+      otcAvailable: false
+    };
+  }
+
+  const { data: sessionData } = await sb.auth.getSession();
+  const accessToken = sessionData?.session?.access_token;
+  if (!accessToken) {
+    return {
+      dataReliable: false,
+      source: "unauthenticated",
+      reason: "Connectez-vous pour synchroniser le flux marché temps réel.",
+      candles: {},
+      htfCandles: {},
+      otcAvailable: false
+    };
+  }
+
+  const baseUrl = normalizeSupabaseUrl(APP_CONFIG.SUPABASE_URL);
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 7000);
+  try {
+    const res = await fetch(
+      `${baseUrl}/functions/v1/realtime-signals?tf=${encodeURIComponent(timeframe)}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          apikey: APP_CONFIG.SUPABASE_ANON_KEY
+        },
+        signal: controller.signal
+      }
+    );
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      return {
+        dataReliable: false,
+        source: "error",
+        reason: body?.error || `Flux temps réel indisponible (HTTP ${res.status}). Vérifiez le déploiement de la fonction realtime-signals.`,
+        candles: {},
+        htfCandles: {},
+        otcAvailable: false
+      };
+    }
+    return body;
+  } catch (err) {
+    return {
+      dataReliable: false,
+      source: "network_error",
+      reason: `Impossible de joindre le flux marché temps réel (${err?.name === "AbortError" ? "délai dépassé" : "Edge Function non joignable"}).`,
+      candles: {},
+      htfCandles: {},
+      otcAvailable: false
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function upsertSignalLogDb(entry) {
+  const sb = await getSupabaseClient();
+  if (!sb || !entry) return;
+  const payload = {
+    market: entry.marketKey,
+    pair: entry.pairRaw,
+    timeframe: entry.timeframeCode,
+    expiration_sec: entry.expirationSec,
+    direction: entry.action,
+    entry_price: entry.entryNum,
+    exit_price: typeof entry.exitNum === "number" ? entry.exitNum : null,
+    result: entry.result || "PENDING",
+    technical_score: Math.round(entry.technicalScore || 0),
+    config_tag: entry.configTag || "CONFLUENCE_V2",
+    candle_start_ms: entry.candleStartMs,
+    emitted_at: entry.emittedAt || new Date().toISOString(),
+    closed_at: entry.closedAt || null
+  };
+  await sb
+    .from("signal_logs")
+    .upsert(payload, { onConflict: "market,pair,timeframe,candle_start_ms" })
+    .then(() => null)
+    .catch(() => null);
+}
+
+export async function fetchSignalLogsDb(limit = 200) {
+  const sb = await getSupabaseClient();
+  if (!sb) return [];
+  const { data, error } = await sb
+    .from("signal_logs")
+    .select("*")
+    .order("emitted_at", { ascending: false })
+    .limit(limit);
+  if (error || !Array.isArray(data)) return [];
+  return data.map((r) => ({
+    id: r.id,
+    marketKey: r.market,
+    market: r.market === "pocket_option" ? "Pocket Option" : "Forex",
+    pairRaw: r.pair,
+    timeframeCode: r.timeframe,
+    expirationSec: r.expiration_sec,
+    action: r.direction,
+    entryNum: r.entry_price,
+    exitNum: r.exit_price,
+    result: r.result,
+    technicalScore: r.technical_score,
+    configTag: r.config_tag,
+    candleStartMs: r.candle_start_ms,
+    emittedAt: r.emitted_at,
+    closedAt: r.closed_at
+  }));
+}

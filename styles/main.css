@@ -419,6 +419,11 @@ th {
   color: #ff9aa5;
 }
 
+.tag.notrade {
+  background: #3d3019;
+  color: #f1ca78;
+}
+
 .chart {
   height: 175px;
   border-radius: 12px;

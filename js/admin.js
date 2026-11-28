@@ -15,8 +15,9 @@ import {
   buildPromoterStats,
   calculatePromoterPayouts
 } from "./store.js";
-import { initMarketWatch } from "./market.js";
+import { initMarketWatch, renderMarketWatch, setRealMarketFeed, getMarketFeedStatus } from "./market.js";
 import { generateAutonomousSignals, getCandleWindowInfo, getLastVerification } from "./ai-engine.js";
+import { getPerformanceReport, mergeRemoteSignalLogs } from "./performance-engine.js";
 import {
   getAuthContext,
   signOutUser,
@@ -26,6 +27,9 @@ import {
   adminUpdatePwaConfigDb,
   adminResetRevenueDb,
   adminPublishSignalDb,
+  fetchRealtimeMarketBundle,
+  upsertSignalLogDb,
+  fetchSignalLogsDb,
   fetchAdminNotesDb,
   adminCreateNoteDb,
   adminDeleteNoteDb,
@@ -271,6 +275,36 @@ function renderUsersTable() {
     .join("");
 }
 
+let adminFeedFetchedAt = 0;
+let adminFeedTf = "";
+
+async function syncAdminMarketFeed(tfCode, forceFetch = false) {
+  const now = Date.now();
+  if (!forceFetch && adminFeedTf === tfCode && now - adminFeedFetchedAt < 18000 && getMarketFeedStatus().dataReliable) {
+    return;
+  }
+  adminFeedTf = tfCode;
+  adminFeedFetchedAt = now;
+
+  if (!usingSupabase) {
+    setRealMarketFeed({
+      dataReliable: false,
+      source: "none",
+      timeframe: tfCode,
+      reason: "Mode démo local : aucune source de bougies OHLC réelles connectée (signaux bloqués).",
+      candles: {},
+      htfCandles: {},
+      otcAvailable: false
+    });
+    renderMarketWatch();
+    return;
+  }
+
+  const feed = await fetchRealtimeMarketBundle(tfCode);
+  setRealMarketFeed(feed);
+  renderMarketWatch();
+}
+
 async function renderSignals(forceRefresh = false) {
   const offlineNotice = document.getElementById("adminSignalsOffline");
   const poCard = document.getElementById("adminPocketCard");
@@ -288,7 +322,15 @@ async function renderSignals(forceRefresh = false) {
   }
 
   const win = getCandleWindowInfo(selectedAdminTf);
-  const data = generateAutonomousSignals(cfg, selectedAdminTf, forceRefresh);
+  const isNewCandle = lastAdminCandleMs !== null && lastAdminCandleMs !== win.candleStartMs;
+  if (forceRefresh || isNewCandle || adminFeedTf !== selectedAdminTf) {
+    await syncAdminMarketFeed(selectedAdminTf, forceRefresh || isNewCandle);
+  }
+
+  const data = generateAutonomousSignals(cfg, selectedAdminTf, forceRefresh, {
+    onSignalEmitted: usingSupabase ? (entry) => upsertSignalLogDb(entry) : null,
+    onSignalSettled: usingSupabase ? (entry) => upsertSignalLogDb(entry) : null
+  });
 
   if (!data) {
     if (offlineNotice) offlineNotice.classList.remove("hidden");
@@ -301,7 +343,14 @@ async function renderSignals(forceRefresh = false) {
   }
 
   lastAdminCandleMs = data.candleStartMs;
-  if (offlineNotice) offlineNotice.classList.add("hidden");
+  if (offlineNotice) {
+    if (!data.dataReliable && data.feedReason) {
+      offlineNotice.textContent = `⚠ Flux marché réel non synchronisé : ${data.feedReason}`;
+      offlineNotice.classList.remove("hidden");
+    } else {
+      offlineNotice.classList.add("hidden");
+    }
+  }
   if (timerEl) timerEl.textContent = `Prochain ${win.tf} : ${win.remainingText}`;
   if (updatedEl) updatedEl.textContent = `Bougie ${data.candleLabel} · ${data.engine}`;
 
@@ -313,7 +362,10 @@ async function renderSignals(forceRefresh = false) {
   const filterPair = (items) =>
     selectedAdminPair === "all"
       ? items
-      : items.filter((s) => s.pair === selectedAdminPair);
+      : items.filter((s) => (s.pair || s.symbol) === selectedAdminPair);
+
+  const tagClassFor = (action) =>
+    action === "NO TRADE" ? "notrade" : action === "SELL" || action === "PUT" ? "sell" : "";
 
   if (poWrap && showPo) {
     const poItems = filterPair(data.pocketOption);
@@ -328,9 +380,9 @@ async function renderSignals(forceRefresh = false) {
           <div class="signal">
             <div>
               <strong>${s.pair} · ${s.timeframe}</strong>
-              <div class="signal-meta">Entrée ${s.entry} · ${s.reason} · Confiance ${s.confidence}% · ${s.time}</div>
+              <div class="signal-meta">${s.isTrade ? `Entrée ${s.entry} · ` : ""}${s.reason}${s.isTrade ? ` · Score ${s.confidence}%` : ""} · ${s.time}</div>
             </div>
-            <span class="tag ${s.action === "SELL" ? "sell" : ""}">${s.action}</span>
+            <span class="tag ${tagClassFor(s.action)}">${s.action}</span>
           </div>`
         )
         .join("");
@@ -350,9 +402,9 @@ async function renderSignals(forceRefresh = false) {
           <div class="signal">
             <div>
               <strong>${s.pair} · ${s.timeframe}</strong>
-              <div class="signal-meta">Entrée ${s.entry} · TP ${s.tp} · SL ${s.sl} · ${s.reason} · ${s.confidence}%</div>
+              <div class="signal-meta">${s.isTrade ? `Entrée ${s.entry} · TP ${s.tp} · SL ${s.sl} · ` : ""}${s.reason}${s.isTrade ? ` · Score ${s.confidence}%` : ""}</div>
             </div>
-            <span class="tag ${s.action === "SELL" ? "sell" : ""}">${s.action}</span>
+            <span class="tag ${tagClassFor(s.action)}">${s.action}</span>
           </div>`
         )
         .join("");
@@ -360,16 +412,22 @@ async function renderSignals(forceRefresh = false) {
   }
 
   if (verifEl) {
+    const perf = getPerformanceReport();
+    const o = perf.overall;
+    const perfSuffix = o.decided > 0 ? ` | Réel : ${o.wins}W / ${o.losses}L (${o.winratePct}%)` : "";
     const last = getLastVerification(selectedAdminTf, selectedAdminMarket, selectedAdminPair);
     if (!last) {
       verifEl.className = "notice";
-      verifEl.textContent = `⏳ En attente de clôture de la bougie ${selectedAdminTf} pour vérifier si la prédiction était bonne ou non.`;
-    } else if (last.status === "verified") {
+      verifEl.textContent = `⏳ En attente de clôture de la bougie ${selectedAdminTf} pour vérifier WIN / LOSS / INCONCLUSIVE${perfSuffix}.`;
+    } else if (last.result === "WIN") {
       verifEl.className = "notice verif-ok";
-      verifEl.textContent = `✔ Vérifié — Prédiction précédente BONNE (${last.market} · ${last.pair} · ${last.action} à ${last.time}) : Entrée ${last.entry} → Clôture ${last.exit}`;
+      verifEl.textContent = `✔ WIN — ${last.market} · ${last.pair} · ${last.action} à ${last.time} : Entrée ${last.entry} → Clôture ${last.exit}${perfSuffix}`;
+    } else if (last.result === "INCONCLUSIVE") {
+      verifEl.className = "notice";
+      verifEl.textContent = `⚪ INCONCLUSIVE — ${last.market} · ${last.pair} · ${last.action} à ${last.time}${perfSuffix}`;
     } else {
       verifEl.className = "notice verif-fail";
-      verifEl.textContent = `✖ Non vérifié — Prédiction précédente PAS BONNE (${last.market} · ${last.pair} · ${last.action} à ${last.time}) : Entrée ${last.entry} → Clôture ${last.exit}`;
+      verifEl.textContent = `✖ LOSS — ${last.market} · ${last.pair} · ${last.action} à ${last.time} : Entrée ${last.entry} → Clôture ${last.exit}${perfSuffix}`;
     }
   }
 }
@@ -999,7 +1057,7 @@ if (syncAiBtn) {
     }
     try {
       const inserts = [
-        ...snapshot.pocketOption.map((s) =>
+        ...snapshot.pocketOption.filter((s) => s.isTrade).map((s) =>
           adminPublishSignalDb({
             market: "pocket_option",
             pair: s.pair,
@@ -1008,7 +1066,7 @@ if (syncAiBtn) {
             confidence: s.confidence
           })
         ),
-        ...snapshot.forex.map((s) =>
+        ...snapshot.forex.filter((s) => s.isTrade).map((s) =>
           adminPublishSignalDb({
             market: "forex",
             pair: s.pair,
@@ -1020,6 +1078,10 @@ if (syncAiBtn) {
           })
         )
       ];
+      if (!inserts.length) {
+        showAdminNotice("Aucun signal actif à publier (conditions filtrées en NO TRADE ou flux non synchronisé).");
+        return;
+      }
       await Promise.all(inserts);
       showAdminNotice("Analyse IA du marché enregistrée dans Supabase.");
     } catch (err) {
@@ -1566,6 +1628,8 @@ async function bootstrapAdmin() {
     if (gate) gate.classList.add("hidden");
     if (shell) shell.classList.remove("hidden");
     if (logoutBtn) logoutBtn.textContent = "Déconnexion";
+    const remoteLogs = await fetchSignalLogsDb();
+    mergeRemoteSignalLogs(remoteLogs);
     await renderAll();
     unsubscribeAdminRealtime = await subscribeAdminRealtime(() => renderAll());
     startRealtimeSignalLoop();
