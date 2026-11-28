@@ -17,6 +17,14 @@ export const PAYMENT_CONTACT = {
   whatsappLinkNumber: "50948325556"
 };
 
+/**
+ * Coordonnées WhatsApp officielles pour devenir promoteur ASTRATRADE AI.
+ */
+export const PROMOTER_CONTACT = {
+  whatsappDisplay: "+50936882966",
+  whatsappLinkNumber: "50936882966"
+};
+
 export function isSupabaseConfigured() {
   return Boolean(APP_CONFIG.SUPABASE_URL && APP_CONFIG.SUPABASE_ANON_KEY);
 }

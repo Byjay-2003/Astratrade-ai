@@ -166,7 +166,11 @@ export const translations = {
     payoutRenewalLabel: "Renouvellements (150 HTG)",
     payoutAllTimeLabel: "Total cumulé (tous mois)",
     payoutAllTimeCol: "Cumul total",
-    payoutDetailsTitle: "Détail des commissions calculées"
+    payoutDetailsTitle: "Détail des commissions calculées",
+    pinnedBadge: "📌 Épinglé · Permanent",
+    pinnedPromoterTitle: "Devenir Promoteur ASTRATRADE AI",
+    pinnedPromoterMsg: "Si vous voulez devenir notre promoteur, contactez-nous sur WhatsApp.",
+    pinnedPromoterBtn: "WhatsApp (+50936882966)"
   },
   ht: {
     navDashboard: "◫ Tablo bò",
@@ -335,7 +339,11 @@ export const translations = {
     payoutRenewalLabel: "Renouvèlman (150 HTG)",
     payoutAllTimeLabel: "Total kimile (tout mwa)",
     payoutAllTimeCol: "Total kimile",
-    payoutDetailsTitle: "Detay komisyon ki kalkile yo"
+    payoutDetailsTitle: "Detay komisyon ki kalkile yo",
+    pinnedBadge: "📌 Epengle · Pèmanan",
+    pinnedPromoterTitle: "Vin Pwomotè ASTRATRADE AI",
+    pinnedPromoterMsg: "Si ou vle vin pwomotè nou, kontakte nou sou WhatsApp.",
+    pinnedPromoterBtn: "WhatsApp (+50936882966)"
   },
   en: {
     navDashboard: "◫ Dashboard",
@@ -504,7 +512,11 @@ export const translations = {
     payoutRenewalLabel: "Renewals (150 HTG)",
     payoutAllTimeLabel: "All-time total",
     payoutAllTimeCol: "All-time total",
-    payoutDetailsTitle: "Calculated commission breakdown"
+    payoutDetailsTitle: "Calculated commission breakdown",
+    pinnedBadge: "📌 Pinned · Permanent",
+    pinnedPromoterTitle: "Become an ASTRATRADE AI Promoter",
+    pinnedPromoterMsg: "If you want to become our promoter, contact us on WhatsApp.",
+    pinnedPromoterBtn: "WhatsApp (+50936882966)"
   },
   es: {
     navDashboard: "◫ Panel",
@@ -673,7 +685,11 @@ export const translations = {
     payoutRenewalLabel: "Renovaciones (150 HTG)",
     payoutAllTimeLabel: "Total acumulado",
     payoutAllTimeCol: "Acumulado total",
-    payoutDetailsTitle: "Detalle de comisiones calculadas"
+    payoutDetailsTitle: "Detalle de comisiones calculadas",
+    pinnedBadge: "📌 Fijado · Permanente",
+    pinnedPromoterTitle: "Conviértete en Promotor ASTRATRADE AI",
+    pinnedPromoterMsg: "Si deseas convertirte en nuestro promotor, contáctanos por WhatsApp.",
+    pinnedPromoterBtn: "WhatsApp (+50936882966)"
   }
 };
 

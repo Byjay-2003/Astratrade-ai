@@ -1015,6 +1015,11 @@ th {
   background: #142136;
 }
 
+.note-item.pinned {
+  border-color: #25d36688;
+  background: linear-gradient(145deg, #0f241f, #0d1828);
+}
+
 .note-item-head {
   display: flex;
   justify-content: space-between;
