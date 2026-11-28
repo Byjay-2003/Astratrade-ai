@@ -15,7 +15,7 @@ import {
   buildPromoterStats,
   calculatePromoterPayouts
 } from "./store.js";
-import { initMarketWatch, renderMarketWatch, setRealMarketFeed, getMarketFeedStatus } from "./market.js";
+import { initMarketWatch, renderMarketWatch, setRealMarketFeed, getMarketFeedStatus, renderFocusedMarketView } from "./market.js";
 import { generateAutonomousSignals, getCandleWindowInfo, getLastVerification } from "./ai-engine.js";
 import { getPerformanceReport, mergeRemoteSignalLogs } from "./performance-engine.js";
 import {
@@ -64,6 +64,8 @@ let searchQuery = "";
 let selectedAdminTf = "M1";
 let selectedAdminMarket = "all";
 let selectedAdminPair = "all";
+let focusedAdminPair = "EUR/USD";
+let adminStrictMode = true;
 let lastAdminCandleMs = null;
 let signalIntervalId = null;
 let unsubscribeAdminRealtime = null;
@@ -328,12 +330,15 @@ async function renderSignals(forceRefresh = false) {
   }
 
   const data = generateAutonomousSignals(cfg, selectedAdminTf, forceRefresh, {
+    strictMode: adminStrictMode,
     onSignalEmitted: usingSupabase ? (entry) => upsertSignalLogDb(entry) : null,
     onSignalSettled: usingSupabase ? (entry) => upsertSignalLogDb(entry) : null
   });
 
   if (!data) {
     if (offlineNotice) offlineNotice.classList.remove("hidden");
+    const focusedPanel = document.getElementById("adminFocusedMarketPanel");
+    if (focusedPanel) focusedPanel.classList.add("hidden");
     if (poWrap) poWrap.innerHTML = `<div class="metric">Connexion internet requise pour les prédictions IA en temps réel.</div>`;
     if (fxWrap) fxWrap.innerHTML = `<div class="metric">Connexion internet requise pour les prédictions IA en temps réel.</div>`;
     if (updatedEl) updatedEl.textContent = "Hors ligne";
@@ -353,6 +358,25 @@ async function renderSignals(forceRefresh = false) {
   }
   if (timerEl) timerEl.textContent = `Prochain ${win.tf} : ${win.remainingText}`;
   if (updatedEl) updatedEl.textContent = `Bougie ${data.candleLabel} · ${data.engine}`;
+
+  focusedAdminPair = renderFocusedMarketView({
+    panelEl: document.getElementById("adminFocusedMarketPanel"),
+    gridEl: document.getElementById("adminSignalsGrid"),
+    switchBarEl: document.getElementById("adminMarketSwitchBar"),
+    marketSelectEl: document.getElementById("adminMarketFilter"),
+    titleEl: document.getElementById("adminFocusedTitle"),
+    pairsEl: document.getElementById("adminFocusedPairs"),
+    chartEl: document.getElementById("adminFocusedChart"),
+    priceEl: document.getElementById("adminFocusedPrice"),
+    deltaEl: document.getElementById("adminFocusedDelta"),
+    tagEl: document.getElementById("adminFocusedTag"),
+    telemetryEl: document.getElementById("adminFocusedTelemetry"),
+    marketFilter: selectedAdminMarket,
+    activePair: focusedAdminPair,
+    tfCode: win.tf,
+    signalsData: data,
+    attrName: "data-admin-market"
+  });
 
   const showPo = selectedAdminMarket === "all" || selectedAdminMarket === "pocket_option";
   const showFx = selectedAdminMarket === "all" || selectedAdminMarket === "forex";
@@ -1034,6 +1058,44 @@ if (adminMarketFilterEl) {
   adminMarketFilterEl.addEventListener("change", (event) => {
     selectedAdminMarket = event.target.value;
     renderSignals(false);
+  });
+}
+
+const adminSwitchBarEl = document.getElementById("adminMarketSwitchBar");
+if (adminSwitchBarEl) {
+  adminSwitchBarEl.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-admin-market]");
+    if (!btn) return;
+    selectedAdminMarket = btn.dataset.adminMarket;
+    renderSignals(false);
+  });
+}
+
+const adminFocusedBackBtn = document.getElementById("adminFocusedBackBtn");
+if (adminFocusedBackBtn) {
+  adminFocusedBackBtn.addEventListener("click", () => {
+    selectedAdminMarket = "all";
+    renderSignals(false);
+  });
+}
+
+const adminFocusedPairsEl = document.getElementById("adminFocusedPairs");
+if (adminFocusedPairsEl) {
+  adminFocusedPairsEl.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-focused-pair]");
+    if (!btn) return;
+    focusedAdminPair = btn.dataset.focusedPair;
+    renderSignals(false);
+  });
+}
+
+const adminPrecisionBtn = document.getElementById("adminPrecisionToggle");
+if (adminPrecisionBtn) {
+  adminPrecisionBtn.addEventListener("click", () => {
+    adminStrictMode = !adminStrictMode;
+    adminPrecisionBtn.textContent = adminStrictMode ? "🎯 Strict : ON" : "⚡ Standard";
+    adminPrecisionBtn.classList.toggle("active", adminStrictMode);
+    renderSignals(true);
   });
 }
 

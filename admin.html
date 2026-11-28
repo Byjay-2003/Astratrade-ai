@@ -215,14 +215,36 @@
           <div class="inline-actions">
             <span class="pill mono" id="adminNextSignalTimer">Prochain M1 : —</span>
             <span class="pill" id="adminSignalsUpdated">Analyse IA autonome en attente…</span>
+            <button class="pill chip-btn active" id="adminPrecisionToggle" type="button" title="Mode Haute Sélectivité">🎯 Strict : ON</button>
             <button class="btn btn-sm" id="refreshSignalsBtn" type="button" data-i18n="refreshSignals">Actualiser l’analyse IA</button>
             <button class="btn secondary btn-sm hidden" id="syncAiToDbBtn" type="button">Sauvegarder snapshot IA</button>
           </div>
         </div>
-        <div class="notice" style="margin-bottom:16px">
-          <strong>Moteur IA Autonome actif (S5 à D1) :</strong> choisissez le marché et le minuteur dans la liste ; chaque bougie émet un signal `BUY` ou `SELL` vérifié automatiquement à la clôture.
+        <div class="filter-tabs" id="adminMarketSwitchBar" style="margin-bottom:12px">
+          <button class="pill chip-btn active" type="button" data-admin-market="all">Tous les marchés</button>
+          <button class="pill chip-btn" type="button" data-admin-market="pocket_option">Pocket Option (CALL / PUT)</button>
+          <button class="pill chip-btn" type="button" data-admin-market="forex">Forex (BUY / SELL)</button>
         </div>
-        <div class="layout2">
+        <div class="card hidden" id="adminFocusedMarketPanel" style="margin-bottom:14px">
+          <div class="admin-toolbar" style="margin-bottom:10px">
+            <div class="inline-actions">
+              <button class="btn secondary btn-sm" id="adminFocusedBackBtn" type="button">← Tous les marchés</button>
+              <strong id="adminFocusedTitle" style="font-size:15px">Marché Réel</strong>
+            </div>
+            <div class="market-price-row">
+              <strong class="mono" id="adminFocusedPrice">—</strong>
+              <span class="tag" id="adminFocusedDelta">—</span>
+            </div>
+          </div>
+          <div class="filter-tabs" id="adminFocusedPairs" style="margin-bottom:10px"></div>
+          <div class="chart market-chart" id="adminFocusedChart"></div>
+          <div class="telemetry-strip" id="adminFocusedTelemetry"></div>
+          <div class="metric" id="adminFocusedTag" style="margin-top:8px">—</div>
+        </div>
+        <div class="notice" style="margin-bottom:14px">
+          <strong>Moteur Réel Haute Sélectivité (OHLC M1–D1) :</strong> choisissez Pocket Option ou Forex pour ouvrir le graphique OHLC réel et les indicateurs ; les configurations faibles ou marchés fermés affichent <code>NO TRADE</code> (aucune garantie de gain).
+        </div>
+        <div class="layout2" id="adminSignalsGrid">
           <div class="card" id="adminPocketCard">
             <h3 class="section-title">Pocket Option</h3>
             <div id="adminPocketSignals"></div>

@@ -1,6 +1,6 @@
 import { setLang, initSavedLang, translations } from "./i18n.js";
 import { initPWA, updateNetworkStatus } from "./pwa.js";
-import { initMarketWatch, renderMarketWatch, setRealMarketFeed, getMarketFeedStatus } from "./market.js";
+import { initMarketWatch, renderMarketWatch, setRealMarketFeed, getMarketFeedStatus, renderFocusedMarketView } from "./market.js";
 import {
   generateAutonomousSignals,
   getCandleWindowInfo,
@@ -48,6 +48,8 @@ let returnToPlansAfterAuth = false;
 let selectedSignalTf = "M1";
 let selectedMarketFilter = "all";
 let selectedPairFilter = "all";
+let focusedClientPair = "EUR/USD";
+let clientStrictMode = true;
 let lastClientCandleMs = null;
 let signalAlertEnabled = false;
 let countdownTimerId = null;
@@ -586,10 +588,15 @@ async function renderSignals(user, cfg, forceRefresh = false) {
   if (poTfBadge) poTfBadge.textContent = selectedSignalTf;
   if (fxTfBadge) fxTfBadge.textContent = selectedSignalTf;
 
+  const switchBar = document.getElementById("clientMarketSwitchBar");
+  const focusedPanel = document.getElementById("clientFocusedMarketPanel");
+
   if (!navigator.onLine) {
     if (offlineNotice) offlineNotice.classList.remove("hidden");
     if (lockedNotice) lockedNotice.classList.add("hidden");
     if (liveBar) liveBar.classList.add("hidden");
+    if (switchBar) switchBar.classList.add("hidden");
+    if (focusedPanel) focusedPanel.classList.add("hidden");
     if (verifEl) verifEl.classList.add("hidden");
     if (histCard) histCard.classList.add("hidden");
     renderLockedSignals("OFFLINE");
@@ -604,6 +611,8 @@ async function renderSignals(user, cfg, forceRefresh = false) {
       lockedNotice.textContent = "Maintenance en cours décidée par l’administrateur.";
     }
     if (liveBar) liveBar.classList.add("hidden");
+    if (switchBar) switchBar.classList.add("hidden");
+    if (focusedPanel) focusedPanel.classList.add("hidden");
     if (verifEl) verifEl.classList.add("hidden");
     if (histCard) histCard.classList.add("hidden");
     renderLockedSignals("MAINTENANCE");
@@ -620,6 +629,8 @@ async function renderSignals(user, cfg, forceRefresh = false) {
           : dict.lockedNotice;
     }
     if (liveBar) liveBar.classList.add("hidden");
+    if (switchBar) switchBar.classList.add("hidden");
+    if (focusedPanel) focusedPanel.classList.add("hidden");
     if (verifEl) verifEl.classList.add("hidden");
     if (histCard) histCard.classList.add("hidden");
     renderLockedSignals("LOCKED");
@@ -632,11 +643,15 @@ async function renderSignals(user, cfg, forceRefresh = false) {
     await syncRealMarketFeed(selectedSignalTf, forceRefresh || isNewCandle);
   }
 
-  const data = generateAutonomousSignals(cfg, selectedSignalTf, forceRefresh);
+  const data = generateAutonomousSignals(cfg, selectedSignalTf, forceRefresh, {
+    strictMode: clientStrictMode
+  });
 
   if (!data) {
     if (offlineNotice) offlineNotice.classList.remove("hidden");
     if (liveBar) liveBar.classList.add("hidden");
+    if (switchBar) switchBar.classList.add("hidden");
+    if (focusedPanel) focusedPanel.classList.add("hidden");
     if (verifEl) verifEl.classList.add("hidden");
     if (histCard) histCard.classList.add("hidden");
     renderLockedSignals("OFFLINE");
@@ -657,8 +672,28 @@ async function renderSignals(user, cfg, forceRefresh = false) {
     }
   }
   if (liveBar) liveBar.classList.remove("hidden");
+  if (switchBar) switchBar.classList.remove("hidden");
   if (timerEl) timerEl.textContent = `Prochain ${win.tf} : ${win.remainingText}`;
   if (updatedEl) updatedEl.textContent = `Bougie ${data.candleLabel} · ${data.engine}`;
+
+  focusedClientPair = renderFocusedMarketView({
+    panelEl: focusedPanel,
+    gridEl: document.getElementById("clientSignalsGrid"),
+    switchBarEl: switchBar,
+    marketSelectEl: document.getElementById("clientMarketFilter"),
+    titleEl: document.getElementById("clientFocusedTitle"),
+    pairsEl: document.getElementById("clientFocusedPairs"),
+    chartEl: document.getElementById("clientFocusedChart"),
+    priceEl: document.getElementById("clientFocusedPrice"),
+    deltaEl: document.getElementById("clientFocusedDelta"),
+    tagEl: document.getElementById("clientFocusedTag"),
+    telemetryEl: document.getElementById("clientFocusedTelemetry"),
+    marketFilter: selectedMarketFilter,
+    activePair: focusedClientPair,
+    tfCode: win.tf,
+    signalsData: data,
+    attrName: "data-client-market"
+  });
 
   const showPo = selectedMarketFilter === "all" || selectedMarketFilter === "pocket_option";
   const showFx = selectedMarketFilter === "all" || selectedMarketFilter === "forex";
@@ -921,6 +956,44 @@ if (clientMarketFilterEl) {
   clientMarketFilterEl.addEventListener("change", (event) => {
     selectedMarketFilter = event.target.value;
     renderSignals(getCurrentUser(), getActiveConfig(), false);
+  });
+}
+
+const clientSwitchBarEl = document.getElementById("clientMarketSwitchBar");
+if (clientSwitchBarEl) {
+  clientSwitchBarEl.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-client-market]");
+    if (!btn) return;
+    selectedMarketFilter = btn.dataset.clientMarket;
+    renderSignals(getCurrentUser(), getActiveConfig(), false);
+  });
+}
+
+const clientFocusedBackBtn = document.getElementById("clientFocusedBackBtn");
+if (clientFocusedBackBtn) {
+  clientFocusedBackBtn.addEventListener("click", () => {
+    selectedMarketFilter = "all";
+    renderSignals(getCurrentUser(), getActiveConfig(), false);
+  });
+}
+
+const clientFocusedPairsEl = document.getElementById("clientFocusedPairs");
+if (clientFocusedPairsEl) {
+  clientFocusedPairsEl.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-focused-pair]");
+    if (!btn) return;
+    focusedClientPair = btn.dataset.focusedPair;
+    renderSignals(getCurrentUser(), getActiveConfig(), false);
+  });
+}
+
+const clientPrecisionBtn = document.getElementById("clientPrecisionToggle");
+if (clientPrecisionBtn) {
+  clientPrecisionBtn.addEventListener("click", () => {
+    clientStrictMode = !clientStrictMode;
+    clientPrecisionBtn.textContent = clientStrictMode ? "🎯 Strict : ON" : "⚡ Standard";
+    clientPrecisionBtn.classList.toggle("active", clientStrictMode);
+    renderSignals(getCurrentUser(), getActiveConfig(), true);
   });
 }
 

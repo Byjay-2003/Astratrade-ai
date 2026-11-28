@@ -1194,6 +1194,37 @@ th {
   text-transform: uppercase;
 }
 
+.telemetry-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.telemetry-cell {
+  background: #0a1321;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+
+.telemetry-cell span {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.telemetry-cell strong {
+  font-size: 13px;
+}
+
+.layout2.single-market {
+  grid-template-columns: 1fr;
+}
+
 @media (max-width: 600px) {
   .promoters-kpis {
     grid-template-columns: 1fr;

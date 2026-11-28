@@ -201,7 +201,7 @@ function analyzeHigherTimeframeTrend(htfBars) {
   return { available: true, bias };
 }
 
-function makeNoTradeResult(symbol, decimals, marketKey, tfCode, rejectCode, reasonText) {
+function makeNoTradeResult(symbol, decimals, marketKey, tfCode, rejectCode, reasonText, telemetry = null) {
   return {
     symbol,
     decimals,
@@ -219,7 +219,8 @@ function makeNoTradeResult(symbol, decimals, marketKey, tfCode, rejectCode, reas
     entryNum: null,
     entry: "—",
     tp: "—",
-    sl: "—"
+    sl: "—",
+    telemetry
   };
 }
 
@@ -237,6 +238,7 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
     checkFreshness = true,
     isOtc = false,
     otcSynchronized = false,
+    strictMode = true,
     historicalLogs = null
   } = opts;
 
@@ -278,21 +280,6 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
   const lastBar = primaryBars[primaryBars.length - 1];
   const prevBar = primaryBars[primaryBars.length - 2];
 
-  if (checkFreshness) {
-    const maxStaleMs = Math.max(tfDef.seconds * 3, 240) * 1000;
-    const ageMs = nowMs - lastBar.time;
-    if (!Number.isFinite(lastBar.time) || ageMs > maxStaleMs) {
-      return makeNoTradeResult(
-        symbol,
-        decimals,
-        marketKey,
-        tfCode,
-        "STALE_DATA",
-        "NO TRADE · Données marché obsolètes ou marché fermé (sécurité anti-signal périmé)."
-      );
-    }
-  }
-
   const closes = primaryBars.map((b) => b.close);
   const ema9Series = computeEmaSeries(closes, 9);
   const ema21Series = computeEmaSeries(closes, 21);
@@ -316,6 +303,36 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
     atrSeries.slice(-20).reduce((s, v) => s + v, 0) / Math.max(1, Math.min(20, atrSeries.length));
   const atrRatio = avgAtr > 0 ? atr / avgAtr : 1;
 
+  const telemetry = {
+    lastClose: lastBar.close,
+    decimals,
+    ema9,
+    ema21,
+    rsi,
+    macdHist: macd ? macd.histogram : 0,
+    atr,
+    atrRatio,
+    support: sr.support,
+    resistance: sr.resistance,
+    htfBias: htf.available ? htf.bias : "neutral"
+  };
+
+  if (checkFreshness) {
+    const maxStaleMs = Math.max(tfDef.seconds * 3, 240) * 1000;
+    const ageMs = nowMs - lastBar.time;
+    if (!Number.isFinite(lastBar.time) || ageMs > maxStaleMs) {
+      return makeNoTradeResult(
+        symbol,
+        decimals,
+        marketKey,
+        tfCode,
+        "STALE_DATA",
+        "NO TRADE · Données marché obsolètes ou marché fermé (sécurité anti-signal périmé).",
+        telemetry
+      );
+    }
+  }
+
   if (!bb || !macd || atr <= 0) {
     return makeNoTradeResult(
       symbol,
@@ -323,20 +340,23 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
       marketKey,
       tfCode,
       "ZERO_VOLATILITY",
-      "NO TRADE · Volatilité nulle ou calcul indicateurs incomplet."
+      "NO TRADE · Volatilité nulle ou calcul indicateurs incomplet.",
+      telemetry
     );
   }
 
   // Filter 1: Excessive volatility spike or anomalous candle
   const lastRange = lastBar.high - lastBar.low;
-  if (atrRatio > 2.2 || lastRange > atr * 2.6) {
+  const maxAtrSpike = strictMode ? 1.85 : 2.2;
+  if (atrRatio > maxAtrSpike || lastRange > atr * 2.5) {
     return makeNoTradeResult(
       symbol,
       decimals,
       marketKey,
       tfCode,
       "EXCESSIVE_VOLATILITY",
-      `NO TRADE · Volatilité excessive (ATR×${atrRatio.toFixed(2)}) — risque de mèche/slippage élevé.`
+      `NO TRADE · Volatilité excessive (ATR×${atrRatio.toFixed(2)}) — risque de mèche/slippage élevé.`,
+      telemetry
     );
   }
 
@@ -350,7 +370,8 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
       marketKey,
       tfCode,
       "CONSOLIDATION",
-      "NO TRADE · Marché en consolidation / range serré (tendance absente)."
+      "NO TRADE · Marché en consolidation / range serré (tendance absente).",
+      telemetry
     );
   }
 
@@ -363,8 +384,8 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
   const macdBull = macd.macdLine > macd.signalLine && macd.histogram > 0 && macd.histogram >= macd.prevHistogram * 0.9;
   const macdBear = macd.macdLine < macd.signalLine && macd.histogram < 0 && macd.histogram <= macd.prevHistogram * 0.9;
 
-  const rsiBullZone = rsi >= 50 && rsi <= 68 && rsi >= prevRsi - 2;
-  const rsiBearZone = rsi <= 50 && rsi >= 32 && rsi <= prevRsi + 2;
+  const rsiBullZone = rsi >= 51 && rsi <= 67 && rsi >= prevRsi - 1.5;
+  const rsiBearZone = rsi <= 49 && rsi >= 33 && rsi <= prevRsi + 1.5;
 
   const priceAboveEma21 = lastBar.close > ema21 && lastBar.close >= prevBar.close;
   const priceBelowEma21 = lastBar.close < ema21 && lastBar.close <= prevBar.close;
@@ -386,30 +407,38 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
 
   const bullScore = bullScoreParts.reduce((a, b) => a + b, 0);
   const bearScore = bearScoreParts.reduce((a, b) => a + b, 0);
+  const minRequiredScore = strictMode ? 78 : 66;
 
-  if (Math.abs(bullScore - bearScore) < 25 || Math.max(bullScore, bearScore) < 66) {
+  if (Math.abs(bullScore - bearScore) < 28 || Math.max(bullScore, bearScore) < minRequiredScore) {
     return makeNoTradeResult(
       symbol,
       decimals,
       marketKey,
       tfCode,
       "LOW_CONFLUENCE",
-      `NO TRADE · Confluence insuffisante (Haussier ${bullScore}/100 · Baissier ${bearScore}/100).`
+      `NO TRADE · Confluence insuffisante (${Math.max(bullScore, bearScore)}/${minRequiredScore} requis · Haussier ${bullScore} / Baissier ${bearScore}).`,
+      telemetry
     );
   }
 
   const isBullish = bullScore > bearScore;
   const technicalScore = Math.min(100, isBullish ? bullScore : bearScore);
 
-  // Filter 3: Multi-timeframe consistency
-  if (htf.available && ((isBullish && htf.bias === "bearish") || (!isBullish && htf.bias === "bullish"))) {
+  // Filter 3: Multi-timeframe consistency (strict mode requires active HTF agreement)
+  if (
+    htf.available &&
+    (strictMode
+      ? htf.bias !== (isBullish ? "bullish" : "bearish")
+      : (isBullish && htf.bias === "bearish") || (!isBullish && htf.bias === "bullish"))
+  ) {
     return makeNoTradeResult(
       symbol,
       decimals,
       marketKey,
       tfCode,
       "MTF_CONTRADICTION",
-      `NO TRADE · Contradiction multi-timeframe (${tfCode} vs tendance supérieure ${htf.bias}).`
+      `NO TRADE · Multi-timeframe non aligné (${tfCode} vs tendance supérieure ${htf.bias}).`,
+      telemetry
     );
   }
 
@@ -421,16 +450,17 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
       marketKey,
       tfCode,
       "FAKE_BREAKOUT",
-      "NO TRADE · Faux breakout / rejet détecté sur résistance/support."
+      "NO TRADE · Faux breakout / rejet détecté sur résistance/support.",
+      telemetry
     );
   }
 
   // Filter 5: Late entry & Support/Resistance proximity check
   const distFromEma9Atr = Math.abs(lastBar.close - ema9) / atr;
   if (
-    distFromEma9Atr > 2.0 ||
-    (isBullish && (rsi > 72 || (bb.bbPos > 0.97 && distFromEma9Atr > 1.4))) ||
-    (!isBullish && (rsi < 28 || (bb.bbPos < 0.03 && distFromEma9Atr > 1.4)))
+    distFromEma9Atr > 1.9 ||
+    (isBullish && (rsi > 71 || (bb.bbPos > 0.97 && distFromEma9Atr > 1.4))) ||
+    (!isBullish && (rsi < 29 || (bb.bbPos < 0.03 && distFromEma9Atr > 1.4)))
   ) {
     return makeNoTradeResult(
       symbol,
@@ -438,28 +468,32 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
       marketKey,
       tfCode,
       "LATE_ENTRY",
-      `NO TRADE · Entrée tardive / sur-extension (RSI ${Math.round(rsi)} · écart EMA9 ${distFromEma9Atr.toFixed(1)}×ATR).`
+      `NO TRADE · Entrée tardive / sur-extension (RSI ${Math.round(rsi)} · écart EMA9 ${distFromEma9Atr.toFixed(1)}×ATR).`,
+      telemetry
     );
   }
 
-  if (isBullish && sr.resistance && sr.resistance - lastBar.close < atr * 0.45 && lastBar.close < sr.resistance) {
+  const minSrDist = strictMode ? atr * 0.65 : atr * 0.45;
+  if (isBullish && sr.resistance && sr.resistance - lastBar.close < minSrDist && lastBar.close < sr.resistance) {
     return makeNoTradeResult(
       symbol,
       decimals,
       marketKey,
       tfCode,
       "RESISTANCE_PROXIMITY",
-      "NO TRADE · Prix bloqué juste sous une résistance majeure (< 0.45×ATR)."
+      `NO TRADE · Prix bloqué juste sous une résistance majeure (< ${strictMode ? "0.65" : "0.45"}×ATR).`,
+      telemetry
     );
   }
-  if (!isBullish && sr.support && lastBar.close - sr.support < atr * 0.45 && lastBar.close > sr.support) {
+  if (!isBullish && sr.support && lastBar.close - sr.support < minSrDist && lastBar.close > sr.support) {
     return makeNoTradeResult(
       symbol,
       decimals,
       marketKey,
       tfCode,
       "SUPPORT_PROXIMITY",
-      "NO TRADE · Prix bloqué juste au-dessus d’un support majeur (< 0.45×ATR)."
+      `NO TRADE · Prix bloqué juste au-dessus d’un support majeur (< ${strictMode ? "0.65" : "0.45"}×ATR).`,
+      telemetry
     );
   }
 
@@ -503,7 +537,8 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
     entryNum: entry,
     entry: entry.toFixed(decimals),
     tp: tp.toFixed(decimals),
-    sl: sl.toFixed(decimals)
+    sl: sl.toFixed(decimals),
+    telemetry
   };
 }
 
@@ -639,7 +674,7 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
     verifyClosedPredictions(win.tf, win.candleStartMs, snap, hooks.onSignalSettled);
   }
 
-  const cacheKey = `${win.tf}:${win.candleStartMs}:${Boolean(pwaConfig.pocketOptionEnabled)}:${Boolean(pwaConfig.forexEnabled)}:${feedStatus.fetchedAt || "none"}`;
+  const cacheKey = `${win.tf}:${win.candleStartMs}:${Boolean(pwaConfig.pocketOptionEnabled)}:${Boolean(pwaConfig.forexEnabled)}:${Boolean(hooks.strictMode !== false)}:${feedStatus.fetchedAt || "none"}`;
   if (!forceRefresh && candleCache.has(cacheKey)) {
     return candleCache.get(cacheKey);
   }
@@ -647,6 +682,7 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
   const poPairs = ["EUR/USD", "GBP/USD", "USD/JPY"];
   const fxPairs = ["EUR/USD", "GBP/JPY", "XAU/USD"];
   const nowMs = Date.now();
+  const strictMode = hooks.strictMode !== false;
 
   const evaluatePair = (symbol, marketKey, isOtc = false) => {
     if (!feedStatus.dataReliable) {
@@ -673,6 +709,7 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
       nowMs,
       checkFreshness: true,
       isOtc,
+      strictMode,
       otcSynchronized: Boolean(feedStatus.otcAvailable)
     });
 

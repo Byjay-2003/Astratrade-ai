@@ -181,11 +181,33 @@
           <div class="inline-actions">
             <span class="pill mono" id="clientNextSignalTimer">Prochain M1 : —</span>
             <span class="pill" id="clientSignalsUpdated">—</span>
+            <button class="pill chip-btn active" id="clientPrecisionToggle" type="button" title="Mode Haute Sélectivité">🎯 Strict : ON</button>
             <button class="pill" id="clientAlertToggleBtn" type="button">🔕 Alerte : OFF</button>
             <button class="btn btn-sm" id="clientRefreshSignalsBtn" type="button" data-i18n="refreshSignals">Actualiser les prédictions IA</button>
           </div>
         </div>
-        <div class="layout2">
+        <div class="filter-tabs hidden" id="clientMarketSwitchBar" style="margin-top:10px">
+          <button class="pill chip-btn active" type="button" data-client-market="all">Tous les marchés</button>
+          <button class="pill chip-btn" type="button" data-client-market="pocket_option">Pocket Option (CALL / PUT)</button>
+          <button class="pill chip-btn" type="button" data-client-market="forex">Forex (BUY / SELL)</button>
+        </div>
+        <div class="card hidden" id="clientFocusedMarketPanel" style="margin-top:14px">
+          <div class="admin-toolbar" style="margin-bottom:10px">
+            <div class="inline-actions">
+              <button class="btn secondary btn-sm" id="clientFocusedBackBtn" type="button">← Tous les marchés</button>
+              <strong id="clientFocusedTitle" style="font-size:15px">Marché Réel</strong>
+            </div>
+            <div class="market-price-row">
+              <strong class="mono" id="clientFocusedPrice">—</strong>
+              <span class="tag" id="clientFocusedDelta">—</span>
+            </div>
+          </div>
+          <div class="filter-tabs" id="clientFocusedPairs" style="margin-bottom:10px"></div>
+          <div class="chart market-chart" id="clientFocusedChart"></div>
+          <div class="telemetry-strip" id="clientFocusedTelemetry"></div>
+          <div class="metric" id="clientFocusedTag" style="margin-top:8px">—</div>
+        </div>
+        <div class="layout2" id="clientSignalsGrid">
           <div class="card" id="clientPocketCard">
             <h3 class="section-title">Pocket Option · <span id="clientPoTfBadge">M1</span></h3>
             <div id="clientPocketSignals">

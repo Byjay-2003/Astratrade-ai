@@ -101,11 +101,15 @@ export function getMarketSnapshot(timeframe = activeTimeframe) {
   return snapshot;
 }
 
+let chartUidCounter = 0;
+
 function buildSvgChart(bars, cfg, isUp) {
   const w = 620;
   const h = 190;
   const padX = 10;
   const padY = 18;
+  chartUidCounter += 1;
+  const gradId = `astraAreaGrad_${chartUidCounter}`;
 
   const slice = bars.slice(-45);
   const values = slice.map((b) => b.close);
@@ -137,25 +141,25 @@ function buildSvgChart(bars, cfg, isUp) {
   return `
     <svg class="market-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${cfg.symbol} chart">
       <defs>
-        <linearGradient id="astraAreaGrad" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="${stroke}" stop-opacity="0.32"/>
           <stop offset="100%" stop-color="${stroke}" stop-opacity="0.01"/>
         </linearGradient>
       </defs>
       ${gridLines}
-      <path d="${areaPath}" fill="url(#astraAreaGrad)"/>
+      <path d="${areaPath}" fill="url(#${gradId})"/>
       <path d="${linePath}" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
       <circle cx="${lastPt.x}" cy="${lastPt.y}" r="4.5" fill="${stroke}" stroke="#080d18" stroke-width="2"/>
-      <line id="marketCrosshair" x1="-10" y1="0" x2="-10" y2="${h}" stroke="#d9b568" stroke-opacity="0.6" stroke-dasharray="3 3"/>
+      <line class="market-crosshair" x1="-10" y1="0" x2="-10" y2="${h}" stroke="#d9b568" stroke-opacity="0.6" stroke-dasharray="3 3"/>
     </svg>
-    <div class="market-tooltip hidden" id="marketTooltip"></div>
+    <div class="market-tooltip hidden"></div>
   `;
 }
 
 function attachChartHover(chartBox, bars, cfg) {
   const svg = chartBox.querySelector(".market-svg");
-  const tooltip = chartBox.querySelector("#marketTooltip");
-  const crosshair = chartBox.querySelector("#marketCrosshair");
+  const tooltip = chartBox.querySelector(".market-tooltip");
+  const crosshair = chartBox.querySelector(".market-crosshair");
   if (!svg || !tooltip || !crosshair) return;
 
   const slice = bars.slice(-45);
@@ -187,19 +191,14 @@ function attachChartHover(chartBox, bars, cfg) {
   });
 }
 
-export function renderMarketWatch() {
-  if (typeof document === "undefined") return;
-  const chartBox = document.getElementById("clientMarketChart");
-  const priceEl = document.getElementById("marketLivePrice");
-  const deltaEl = document.getElementById("marketLiveDelta");
-  const tagEl = document.getElementById("marketAssetTag");
-  const highEl = document.getElementById("marketHighVal");
-  const lowEl = document.getElementById("marketLowVal");
-  const trendEl = document.getElementById("marketTrendVal");
-
+/**
+ * Reusable real-OHLC chart renderer for Dashboard Market Watch and Dedicated Market Pages.
+ */
+export function renderRealChartInto(chartBox, symbol, tfKey, els = {}) {
   if (!chartBox) return;
+  const cfg = ASSETS[symbol] || ASSETS["EUR/USD"];
+  const { priceEl, deltaEl, tagEl, highEl, lowEl, trendEl } = els;
 
-  const cfg = ASSETS[activeSymbol];
   if (tagEl) {
     tagEl.textContent = feedStatus.dataReliable
       ? feedStatus.marketOpen
@@ -224,8 +223,7 @@ export function renderMarketWatch() {
     return;
   }
 
-  const tfKey = activeTimeframe === "1m" ? "M1" : activeTimeframe === "5m" ? "M5" : activeTimeframe === "15m" ? "M15" : activeTimeframe;
-  const bars = getOhlcSeries(activeSymbol, tfKey);
+  const bars = getOhlcSeries(cfg.symbol, tfKey);
 
   if (!feedStatus.dataReliable || bars.length < 2) {
     if (priceEl) priceEl.textContent = "—";
@@ -270,6 +268,118 @@ export function renderMarketWatch() {
 
   chartBox.innerHTML = buildSvgChart(slice, cfg, isUp);
   attachChartHover(chartBox, slice, cfg);
+}
+
+/**
+ * Render the dedicated Pocket Option or Forex real-market analysis panel & telemetry.
+ */
+export function renderFocusedMarketView({
+  panelEl,
+  gridEl,
+  switchBarEl,
+  marketSelectEl,
+  titleEl,
+  pairsEl,
+  chartEl,
+  priceEl,
+  deltaEl,
+  tagEl,
+  telemetryEl,
+  marketFilter,
+  activePair,
+  tfCode,
+  signalsData,
+  attrName
+}) {
+  if (switchBarEl) {
+    switchBarEl.querySelectorAll(`[${attrName}]`).forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute(attrName) === marketFilter);
+    });
+  }
+  if (marketSelectEl && marketSelectEl.value !== marketFilter) {
+    marketSelectEl.value = marketFilter;
+  }
+
+  const isFocused = marketFilter === "pocket_option" || marketFilter === "forex";
+  if (gridEl) {
+    gridEl.classList.toggle("single-market", isFocused);
+  }
+  if (!panelEl) return activePair;
+
+  panelEl.classList.toggle("hidden", !isFocused);
+  if (!isFocused) return activePair;
+
+  const marketPairs =
+    marketFilter === "pocket_option"
+      ? ["EUR/USD", "GBP/USD", "USD/JPY"]
+      : ["EUR/USD", "GBP/JPY", "XAU/USD", "GBP/USD", "USD/JPY"];
+
+  const chosenPair = marketPairs.includes(activePair) ? activePair : marketPairs[0];
+  if (titleEl) {
+    titleEl.textContent =
+      marketFilter === "pocket_option"
+        ? `Pocket Option — Marché Réel (${tfCode})`
+        : `Forex — Marché Réel (${tfCode})`;
+  }
+
+  if (pairsEl) {
+    pairsEl.innerHTML = marketPairs
+      .map(
+        (sym) =>
+          `<button class="pill chip-btn ${sym === chosenPair ? "active" : ""}" type="button" data-focused-pair="${sym}">${sym}</button>`
+      )
+      .join("");
+  }
+
+  renderRealChartInto(chartEl, chosenPair, tfCode, {
+    priceEl,
+    deltaEl,
+    tagEl
+  });
+
+  if (telemetryEl) {
+    const items =
+      marketFilter === "pocket_option"
+        ? signalsData?.pocketOption || []
+        : signalsData?.forex || [];
+    const match = items.find((s) => (s.pair || s.symbol) === chosenPair);
+    const t = match?.telemetry;
+    const dec = t?.decimals ?? 4;
+    if (!t) {
+      telemetryEl.innerHTML = `<div class="telemetry-cell"><span>Statut</span><strong>${match ? match.action : "En attente"}</strong></div>`;
+    } else {
+      const actionCls =
+        match.action === "NO TRADE"
+          ? "gold"
+          : match.action === "SELL" || match.action === "PUT"
+            ? ""
+            : "positive";
+      telemetryEl.innerHTML = `
+        <div class="telemetry-cell"><span>EMA 9 / EMA 21</span><strong class="mono">${t.ema9.toFixed(dec)} / ${t.ema21.toFixed(dec)}</strong></div>
+        <div class="telemetry-cell"><span>RSI (14)</span><strong class="mono">${t.rsi.toFixed(1)}</strong></div>
+        <div class="telemetry-cell"><span>MACD Hist.</span><strong class="mono">${t.macdHist >= 0 ? "+" : ""}${t.macdHist.toFixed(Math.min(6, dec + 2))}</strong></div>
+        <div class="telemetry-cell"><span>ATR (14)</span><strong class="mono">${t.atr.toFixed(dec)} (×${t.atrRatio.toFixed(2)})</strong></div>
+        <div class="telemetry-cell"><span>Support / Résist.</span><strong class="mono">${t.support ? t.support.toFixed(dec) : "—"} / ${t.resistance ? t.resistance.toFixed(dec) : "—"}</strong></div>
+        <div class="telemetry-cell"><span>Multi-Timeframe</span><strong>${t.htfBias}</strong></div>
+        <div class="telemetry-cell"><span>Décision IA</span><strong class="${actionCls}" style="${match.action === "SELL" || match.action === "PUT" ? "color:var(--red)" : ""}">${match.action}</strong></div>
+      `;
+    }
+  }
+
+  return chosenPair;
+}
+
+export function renderMarketWatch() {
+  if (typeof document === "undefined") return;
+  const tfKey = activeTimeframe === "1m" ? "M1" : activeTimeframe === "5m" ? "M5" : activeTimeframe === "15m" ? "M15" : activeTimeframe;
+  renderRealChartInto(document.getElementById("clientMarketChart"), activeSymbol, tfKey, {
+    priceEl: document.getElementById("marketLivePrice"),
+    deltaEl: document.getElementById("marketLiveDelta"),
+    tagEl: document.getElementById("marketAssetTag"),
+    highEl: document.getElementById("marketHighVal"),
+    lowEl: document.getElementById("marketLowVal"),
+    trendEl: document.getElementById("marketTrendVal")
+  });
 }
 
 export function initMarketWatch(onTimeframeOrPairChange = null) {
