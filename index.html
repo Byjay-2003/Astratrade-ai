@@ -14,7 +14,12 @@
 <style>
 :root{--bg:#0d1118;--panel:#161d28;--panel2:#1f2836;--brand:#0e67be;--gold:#f0c52e;--white:#f7f7f7;--muted:#b8bec9;--red:#e45858;--green:#55c78a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px system-ui,Arial,sans-serif}
-header{padding:14px 16px;border-bottom:1px solid #2b3545;background:#121822}.brand-bar{display:flex;align-items:center;gap:12px;max-width:1250px;margin:auto}.brand-logo{width:46px;height:46px;border-radius:11px;background:#fff;padding:3px;object-fit:contain;box-shadow:0 4px 14px rgba(0,0,0,.35);flex-shrink:0}.brand-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}h1{margin:0;color:var(--gold);font-size:clamp(20px,4vw,28px);letter-spacing:.3px}.brand-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--brand);color:#fff;font-size:11px;font-weight:700;letter-spacing:.5px}header small{display:block;color:var(--muted);margin-top:2px}.dash-brand{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px 14px;border-radius:12px;background:linear-gradient(135deg,#162235,#161d28);border:1px solid #2c3b52}.dash-brand img{width:34px;height:34px;border-radius:8px;background:#fff;padding:2px;object-fit:contain}
+header{padding:14px 16px;border-bottom:1px solid #2b3545;background:#121822}.brand-bar{display:flex;align-items:center;gap:12px;max-width:1250px;margin:auto;flex-wrap:wrap}.brand-logo{width:46px;height:46px;border-radius:11px;background:#fff;padding:3px;object-fit:contain;box-shadow:0 4px 14px rgba(0,0,0,.35);flex-shrink:0}.brand-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}h1{margin:0;color:var(--gold);font-size:clamp(20px,4vw,28px);letter-spacing:.3px}.brand-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--brand);color:#fff;font-size:11px;font-weight:700;letter-spacing:.5px}header small{display:block;color:var(--muted);margin-top:2px}.dash-brand{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px 14px;border-radius:12px;background:linear-gradient(135deg,#162235,#161d28);border:1px solid #2c3b52}.dash-brand img{width:34px;height:34px;border-radius:8px;background:#fff;padding:2px;object-fit:contain}
+.net-pill{margin-left:auto;min-height:38px;padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;background:#1d2b24;color:var(--green);border:1px solid #2f6b4b;white-space:nowrap}
+.net-pill.offline{background:#342b16;color:var(--gold);border-color:#7c6323}
+.net-pill.syncing{background:#182b44;color:#8cc4ff;border-color:#2c5e9e}
+.net-pill.error{background:#381c1c;color:#ff9494;border-color:#8a3535}
+.sync-card{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px;border-radius:10px;background:#121822;border:1px solid #2e394a;margin-bottom:14px}
 nav{display:flex;gap:8px;padding:12px;overflow-x:auto;background:#121822;border-bottom:1px solid #263040;position:sticky;top:0;z-index:5}
 button,.btn{border:0;border-radius:10px;padding:12px 15px;min-height:46px;background:var(--gold);color:#171717;font-weight:750;font-size:15px;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 nav button{background:#2b3444;color:white;white-space:nowrap;min-height:44px;scroll-snap-align:start}nav button.active{background:var(--gold);color:#111}
@@ -72,7 +77,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 }
 </style></head>
 <body>
-<header><div class="brand-bar"><img class="brand-logo" src="./icons/logo.png" alt="Logo SYSTEM PRO"><div><div class="brand-title"><h1>SYSTEM PRO</h1><span class="brand-badge">V40</span></div><small>Gestion commerciale professionnelle • Monnaie : HTG</small></div></div></header>
+<header><div class="brand-bar"><img class="brand-logo" src="./icons/logo.png" alt="Logo SYSTEM PRO"><div><div class="brand-title"><h1>SYSTEM PRO</h1><span class="brand-badge">V40</span></div><small>Gestion commerciale professionnelle • Monnaie : HTG</small></div><button type="button" class="net-pill" id="netStatusPill" title="État en ligne / hors ligne et synchronisation">En ligne • IndexedDB</button></div></header>
 <nav>
 <button class="active" data-page="dashboard">Tableau de bord</button>
 <button data-page="products">Produits</button>
@@ -94,7 +99,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 </div>
 <div class="panel"><h2>Aperçu des 7 derniers jours</h2><div id="weekBars" class="week-bars"></div></div>
 <div class="actions"><button id="exportCsv">Exporter CSV</button><button id="reportPdf">Rapport PDF</button></div>
-<p class="hint">Les données sont enregistrées dans le navigateur de cet appareil. Utilisez Sauvegarde pour transférer vos données manuellement.</p>
+<p class="hint">Mode Offline-First (IndexedDB + sauvegarde locale) : vos ventes, produits et reçus fonctionnent hors ligne sans perte de données et se synchronisent automatiquement dès le retour de la connexion.</p>
 </section>
 
 <section id="products">
@@ -134,23 +139,37 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 </section>
 
 <section id="backup">
-<h2>Sauvegarde et paramètres</h2><div class="panel"><label>Nom de l'entreprise sur le reçu</label><input id="businessName" value="SYSTEM PRO"><div class="formgrid"><div><label>Téléphone du commerce (reçu 58 mm)</label><input id="shopPhone" placeholder="Ex. +509 …"></div><div><label>Adresse du commerce (reçu 58 mm)</label><input id="shopAddress" placeholder="Ex. Port-au-Prince, Haïti"></div></div><label>Message de remerciement</label><input id="thanks" value="Merci pour votre confiance !"><div class="actions"><button id="saveSettings">Enregistrer les paramètres</button><button id="exportData">Exporter les données</button><label class="btn secondary" style="display:inline-flex;align-items:center">Importer une sauvegarde<input id="importData" type="file" accept="application/json" hidden></label></div><p class="muted">Important : faites une sauvegarde régulière. Les données ne se synchronisent pas automatiquement entre appareils.</p></div>
+<h2>Sauvegarde et paramètres</h2>
+<div class="panel">
+<div class="sync-card">
+<div><strong id="syncDetailTitle">Stockage hors ligne & synchronisation</strong><div class="muted" id="syncDetailMeta" style="font-size:13px;margin-top:3px">Initialisation IndexedDB…</div></div>
+<button type="button" class="secondary" id="syncNowBtn">Synchroniser maintenant</button>
+</div>
+<label>Nom de l'entreprise sur le reçu</label><input id="businessName" value="SYSTEM PRO"><div class="formgrid"><div><label>Téléphone du commerce (reçu 58 mm)</label><input id="shopPhone" placeholder="Ex. +509 …"></div><div><label>Adresse du commerce (reçu 58 mm)</label><input id="shopAddress" placeholder="Ex. Port-au-Prince, Haïti"></div></div><label>Message de remerciement</label><input id="thanks" value="Merci pour votre confiance !"><div class="actions"><button id="saveSettings">Enregistrer les paramètres</button><button id="exportData">Exporter les données</button><label class="btn secondary" style="display:inline-flex;align-items:center">Importer une sauvegarde<input id="importData" type="file" accept="application/json" hidden></label></div><p class="muted">Vos opérations sont enregistrées en local (IndexedDB + cache) et rejouées sans doublon dès que la connexion revient. Faites aussi un export JSON périodique.</p></div>
 </section>
 </main>
+<script src="./js/offline-db.js"></script>
 <script>
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id), KEY='byjay_systeme_pro_v3';
+const DB=window.SystemProDB;
+const dbCtrl=DB?DB.createController():null;
 let state;
 try{state=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){state=null}
-if(!state||!Array.isArray(state.products)||!Array.isArray(state.sales)) state={products:[],sales:[],settings:{business:'SYSTEM PRO',shopPhone:'',shopAddress:'',thanks:'Merci pour votre confiance !',lastType:'detail'}};
+if(!state||!Array.isArray(state.products)||!Array.isArray(state.sales)) state={products:[],sales:[],deletedProducts:[],settings:{business:'SYSTEM PRO',shopPhone:'',shopAddress:'',thanks:'Merci pour votre confiance !',lastType:'detail'}};
+state.deletedProducts=Array.isArray(state.deletedProducts)?state.deletedProducts:[];
 state.settings=Object.assign({business:'SYSTEM PRO',shopPhone:'',shopAddress:'',thanks:'Merci pour votre confiance !',lastType:'detail'},state.settings||{});
 if(state.settings.business==='BYJAY SYSTÈME PRO') state.settings.business='SYSTEM PRO';
 let cart=[];
 const money=n=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(n)||0)+' HTG';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function save(){localStorage.setItem(KEY,JSON.stringify(state));renderAll()}
+function save(ops){
+ try{localStorage.setItem(KEY,JSON.stringify({products:state.products,sales:state.sales,settings:state.settings}))}catch(_){}
+ if(dbCtrl)dbCtrl.persistState(state,ops||[]).catch(()=>{});
+ renderAll();
+}
 function page(name){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('active',s.id===name));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));if(name==='sales')renderSaleProducts()}
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));
 function genCode(){return 'SP-'+Date.now().toString().slice(-7)}
@@ -162,18 +181,20 @@ function saveProduct(){
  let name=$('pName').value.trim(),per=+$('pPerCase').value,cost=+$('pCaseCost').value,casePrice=+$('pCasePrice').value,unitPrice=+$('pUnitPrice').value,cases=+$('pCases').value;
  if(!name||!$('pCategory').value||per<1||cost<0||casePrice<0||unitPrice<0||!$('pPerCase').value||!$('pCaseCost').value||!$('pCasePrice').value||!$('pUnitPrice').value){alert('Remplissez le nom, la catégorie, les prix et le nombre d’unités par caisse.');return}
  let old=state.products.find(p=>p.id===$('pId').value);
- let p={id:old?.id||uid(),name,code:old?.code||genCode(),category:$('pCategory').value,caseCost:cost,perCase:per,casePrice,unitPrice,stock:old?old.stock+cases*per:cases*per,min:+$('pMin').value||0};
+ let now=new Date().toISOString();
+ let p={id:old?.id||uid(),name,code:old?.code||genCode(),category:$('pCategory').value,caseCost:cost,perCase:per,casePrice,unitPrice,stock:old?old.stock+cases*per:cases*per,min:+$('pMin').value||0,version:(old?.version||0)+1,updatedAt:now};
+ state.deletedProducts=(state.deletedProducts||[]).filter(d=>d.id!==p.id);
  if(old)state.products=state.products.map(x=>x.id===p.id?p:x);else state.products.push(p);
- clearProduct();save();alert('Produit enregistré. Code : '+p.code);
+ clearProduct();save([{opId:'upsert_prod:'+p.id,type:'UPSERT_PRODUCT',entityType:'product',entityId:p.id,payload:p,updatedAt:now}]);alert('Produit enregistré. Code : '+p.code);
 }
 function editProduct(id){let p=state.products.find(x=>x.id===id);if(!p)return;$('pId').value=p.id;$('pName').value=p.name;$('pCode').value=p.code;$('pCategory').value=p.category;$('pCaseCost').value=p.caseCost;$('pPerCase').value=p.perCase;$('pCasePrice').value=p.casePrice;$('pUnitPrice').value=p.unitPrice;$('pCases').value=0;$('pMin').value=p.min;previewCost();page('products');window.scrollTo(0,0)}
-function deleteProduct(id){if(!confirm('Supprimer ce produit ?'))return;state.products=state.products.filter(p=>p.id!==id);save()}
+function deleteProduct(id){if(!confirm('Supprimer ce produit ?'))return;let now=new Date().toISOString();state.products=state.products.filter(p=>p.id!==id);state.deletedProducts=(state.deletedProducts||[]).filter(d=>d.id!==id);state.deletedProducts.push({id,deletedAt:now});save([{opId:'del_prod:'+id+':'+Date.now(),type:'DELETE_PRODUCT',entityType:'product',entityId:id,payload:{id,deletedAt:now},updatedAt:now}])}
 function renderProducts(){let q=$('searchProduct').value.toLowerCase();$('productTable').innerHTML=state.products.filter(p=>(p.name+' '+p.code+' '+p.category).toLowerCase().includes(q)).map(p=>`<tr><td>${esc(p.name)}<br><small>${esc(p.category)}</small></td><td>${esc(p.code)}</td><td>${money(p.caseCost)}</td><td>${money(p.casePrice)}</td><td>${money(p.unitPrice)}</td><td>${p.stock}${p.stock<=p.min?' ⚠️':''}</td><td><button data-edit="${p.id}">Modifier</button> <button class="danger" data-delete="${p.id}">Supprimer</button></td></tr>`).join('')||'<tr><td colspan="7">Aucun produit enregistré.</td></tr>'}
 $('productTable').addEventListener('click',e=>{let ed=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');if(ed)editProduct(ed.dataset.edit);if(del)deleteProduct(del.dataset.delete)});
 $('saveProduct').addEventListener('click',saveProduct);$('clearProduct').addEventListener('click',clearProduct);$('searchProduct').addEventListener('input',renderProducts);
 function renderSaleProducts(){let type=$('saleType').value;$('saleProducts').innerHTML=state.products.map(p=>`<button class="product-card" data-add="${p.id}" ${p.stock<=0?'disabled':''}><span class="pill">${esc(p.category)}</span><strong>${esc(p.name)}</strong><small>${type==='gros'?'Caisse : '+money(p.casePrice)+' ('+p.perCase+' unités)':'Unité : '+money(p.unitPrice)}</small><br><small>Stock : ${p.stock} unités</small></button>`).join('')||'<p class="muted">Ajoutez d’abord des produits dans l’inventaire.</p>'}
 $('saleProducts').addEventListener('click',e=>{let b=e.target.closest('[data-add]');if(b)addToCart(b.dataset.add)});
-$('saleType').value=state.settings.lastType;$('saleType').addEventListener('change',()=>{state.settings.lastType=$('saleType').value;localStorage.setItem(KEY,JSON.stringify(state));renderSaleProducts();renderCart()});
+$('saleType').value=state.settings.lastType;$('saleType').addEventListener('change',()=>{state.settings.lastType=$('saleType').value;state.settings.updatedAt=new Date().toISOString();save([{opId:'settings:app_settings',type:'UPDATE_SETTINGS',entityType:'settings',entityId:'app_settings',payload:state.settings}]);renderSaleProducts();renderCart()});
 function addToCart(id){let p=state.products.find(x=>x.id===id);if(!p)return;let line=cart.find(x=>x.productId===id);if(!line){line={productId:id,qty:1,mode:$('saleType').value};cart.push(line)}else line.qty++;renderCart()}
 function lineUnitCount(l){let p=state.products.find(x=>x.id===l.productId);return l.mode==='gros'?p.perCase:1}
 function linePrice(l){let p=state.products.find(x=>x.id===l.productId);return l.mode==='gros'?p.casePrice:p.unitPrice}
@@ -188,10 +209,15 @@ $('exactPaidBtn').addEventListener('click',()=>{$('amountPaid').value=total();up
 function finishSale(){
  if(!cart.length){alert('Sélectionnez au moins un produit.');return}
  for(let l of cart){let p=state.products.find(x=>x.id===l.productId),needed=l.qty*lineUnitCount(l);if(!p||needed>p.stock){alert('Stock insuffisant pour '+(p?.name||'un produit'));return}}
- let totalAmount=total(),paid=+$('amountPaid').value||0;
- let items=cart.map(l=>{let p=state.products.find(x=>x.id===l.productId),units=l.qty*lineUnitCount(l);p.stock-=units;return {name:p.name,qty:l.qty,unitLabel:l.mode==='gros'?'caisse(s)':'unité(s)',units,price:linePrice(l),cost:l.mode==='gros'?p.caseCost:unitCost(p),mode:l.mode}});
- let sale={id:uid(),number:'SP-'+Date.now().toString().slice(-8),createdAt:new Date().toISOString(),date:new Date().toLocaleString('fr-FR'),client:$('client').value.trim(),type:$('saleType').value,total:totalAmount,paid,balance:Math.max(0,totalAmount-paid),change:Math.max(0,paid-totalAmount),items};
- state.sales.unshift(sale);state.settings.lastType=$('saleType').value;localStorage.setItem(KEY,JSON.stringify(state));cart=[];$('client').value='';$('amountPaid').value=0;renderAll();$('receiptArea').innerHTML=receiptHTML(sale);page('sales');
+ let totalAmount=total(),paid=+$('amountPaid').value||0,now=new Date().toISOString();
+ let touchedProducts=[];
+ let items=cart.map(l=>{let p=state.products.find(x=>x.id===l.productId),units=l.qty*lineUnitCount(l);p.stock=Math.max(0,p.stock-units);p.updatedAt=now;p.version=(p.version||1)+1;touchedProducts.push(p);return {productId:p.id,name:p.name,qty:l.qty,unitLabel:l.mode==='gros'?'caisse(s)':'unité(s)',units,price:linePrice(l),cost:l.mode==='gros'?p.caseCost:unitCost(p),mode:l.mode}});
+ let sid=uid(),snum='SP-'+Date.now().toString().slice(-8);
+ let sale={id:sid,number:snum,opId:'sale:'+sid+':'+snum,synced:false,createdAt:now,date:new Date().toLocaleString('fr-FR'),client:$('client').value.trim(),type:$('saleType').value,total:totalAmount,paid,balance:Math.max(0,totalAmount-paid),change:Math.max(0,paid-totalAmount),items};
+ state.sales.unshift(sale);state.settings.lastType=$('saleType').value;state.settings.updatedAt=now;
+ const ops=[{opId:sale.opId,type:'CREATE_SALE',entityType:'sale',entityId:sale.id,payload:sale,updatedAt:now}];
+ touchedProducts.forEach(p=>ops.push({opId:'upsert_prod:'+p.id,type:'UPSERT_PRODUCT',entityType:'product',entityId:p.id,payload:p,updatedAt:now}));
+ save(ops);cart=[];$('client').value='';$('amountPaid').value=0;renderAll();$('receiptArea').innerHTML=receiptHTML(sale);page('sales');
 }
 function print58mmReceipt(){
  document.body.classList.add('printing-receipt');
@@ -272,10 +298,47 @@ function printPDFReport(){
 $('exportCsv').addEventListener('click',exportCSV);
 $('reportPdf').addEventListener('click',printPDFReport);
 function renderAll(){renderProducts();renderSaleProducts();renderCart();renderHistory();renderDashboard();$('businessName').value=state.settings.business;$('shopPhone').value=state.settings.shopPhone||'';$('shopAddress').value=state.settings.shopAddress||'';$('thanks').value=state.settings.thanks}
-$('saveSettings').addEventListener('click',()=>{state.settings.business=$('businessName').value||'SYSTEM PRO';state.settings.shopPhone=$('shopPhone').value.trim();state.settings.shopAddress=$('shopAddress').value.trim();state.settings.thanks=$('thanks').value;save();alert('Paramètres enregistrés.')});
-$('exportData').addEventListener('click',()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='SYSTEM_PRO_SAUVEGARDE.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
-$('importData').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.products)||!Array.isArray(x.sales))throw Error();state=x;save();alert('Sauvegarde importée.')}catch(_){alert('Fichier invalide.')}};r.readAsText(f)});
-renderAll();updateTotals();
+$('saveSettings').addEventListener('click',()=>{let now=new Date().toISOString();state.settings.business=$('businessName').value||'SYSTEM PRO';state.settings.shopPhone=$('shopPhone').value.trim();state.settings.shopAddress=$('shopAddress').value.trim();state.settings.thanks=$('thanks').value;state.settings.updatedAt=now;save([{opId:'settings:app_settings',type:'UPDATE_SETTINGS',entityType:'settings',entityId:'app_settings',payload:state.settings,updatedAt:now}]);alert('Paramètres enregistrés.')});
+$('exportData').addEventListener('click',()=>{let blob=new Blob([JSON.stringify({products:state.products,sales:state.sales,settings:state.settings,exportedAt:new Date().toISOString(),version:'V40'},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='SYSTEM_PRO_SAUVEGARDE.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+$('importData').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.products)||!Array.isArray(x.sales))throw Error();const normalized=DB?DB.mergeStates({products:[],sales:[],deletedProducts:[],settings:x.settings},x):x;state={products:normalized.products,sales:normalized.sales,deletedProducts:normalized.deletedProducts||[],settings:normalized.settings||state.settings};save([{opId:'import:'+Date.now(),type:'BULK_IMPORT',entityType:'snapshot',entityId:'full',payload:{count:state.sales.length}}]);alert('Sauvegarde importée.')}catch(_){alert('Fichier invalide.')}};r.readAsText(f)});
+
+function renderSyncStatus(info){
+ const pill=$('netStatusPill'),title=$('syncDetailTitle'),meta=$('syncDetailMeta');
+ if(!pill)return;
+ const s=info||{online:navigator.onLine,engine:dbCtrl?'IndexedDB':'localStorage',pendingCount:0,localSyncedCount:0,productCount:state.products.length,saleCount:state.sales.length};
+ pill.className='net-pill'+(s.syncing?' syncing':!s.online?' offline':'');
+ if(s.syncing){pill.textContent='Synchronisation…'}
+ else if(!s.online){pill.textContent='Hors ligne • Local OK'+(s.pendingCount?` (${s.pendingCount})`:'')}
+ else if(s.pendingCount>0){pill.textContent=`En ligne • ${s.pendingCount} en attente`}
+ else{pill.textContent=`En ligne • ${s.engine||'IndexedDB'}`}
+ if(title)title.textContent=s.online?'Connexion active — Synchronisation automatique':'Mode hors ligne — Sauvegarde locale protégée';
+ if(meta){
+  const last=s.lastSyncedAt?new Date(s.lastSyncedAt).toLocaleString('fr-FR'):'Jamais';
+  meta.textContent=`Moteur : ${s.engine} • ${state.products.length} produits • ${state.sales.length} ventes • En attente : ${s.pendingCount||0} • Dernière vérif : ${last}`;
+ }
+}
+const triggerManualSync=()=>{if(dbCtrl)dbCtrl.flushSync().then(renderSyncStatus).catch(()=>{})};
+if($('netStatusPill'))$('netStatusPill').addEventListener('click',triggerManualSync);
+if($('syncNowBtn'))$('syncNowBtn').addEventListener('click',triggerManualSync);
+window.addEventListener('pagehide',()=>{try{localStorage.setItem(KEY,JSON.stringify({products:state.products,sales:state.sales,settings:state.settings}))}catch(_){}});
+renderAll();updateTotals();renderSyncStatus();
+if(dbCtrl){
+ dbCtrl.onStatus(renderSyncStatus);
+ dbCtrl.onExternalStateChange(fresh=>{
+  if(fresh&&Array.isArray(fresh.products)&&Array.isArray(fresh.sales)){
+   state=Object.assign({},fresh,{deletedProducts:fresh.deletedProducts||[]});
+   renderAll();
+  }
+ });
+ dbCtrl.init().then(hydrated=>{
+  if(hydrated&&DB){
+   state=DB.mergeStates(hydrated,state);
+   $('saleType').value=state.settings.lastType||'detail';
+   renderAll();
+  }
+  return dbCtrl.getStatus().then(renderSyncStatus);
+ }).catch(()=>renderSyncStatus());
+}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
 })();
 </script></body></html>

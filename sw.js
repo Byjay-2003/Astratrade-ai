@@ -1,10 +1,11 @@
-const CACHE_NAME = "system-pro-shell-v40-2";
+const CACHE_NAME = "system-pro-shell-v40-3";
 
 const APP_SHELL = [
   "./",
   "./index.html",
   "./offline.html",
   "./manifest.json",
+  "./js/offline-db.js",
   "./icons/logo.png",
   "./icons/icon.svg",
   "./icons/icon-192.png",
@@ -35,6 +36,16 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting();
+  }
+});
+
+self.addEventListener("sync", (event) => {
+  if (event.tag === "system-pro-sync") {
+    event.waitUntil(
+      self.clients.matchAll({ includeUncontrolled: true, type: "window" }).then((clients) => {
+        clients.forEach((client) => client.postMessage({ type: "SYNC_TRIGGER" }));
+      })
+    );
   }
 });
 
