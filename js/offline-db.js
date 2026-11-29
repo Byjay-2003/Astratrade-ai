@@ -7,9 +7,10 @@
   const SYNC_CHANNEL = 'system_pro_v40_sync';
   const DEFAULT_SETTINGS = Object.freeze({
     id: 'app_settings',
-    business: 'SYSTEM PRO',
+    business: '',
     shopPhone: '',
     shopAddress: '',
+    shopExtra: '',
     thanks: 'Merci pour votre confiance !',
     lastType: 'detail',
     updatedAt: ''
@@ -38,13 +39,15 @@
   function normalizeSettings(raw) {
     const s = Object.assign({}, DEFAULT_SETTINGS, raw || {});
     s.id = 'app_settings';
-    if (!s.business || String(s.business).trim().toUpperCase() === 'BYJAY SYSTÈME PRO') {
-      s.business = 'SYSTEM PRO';
+    const bUp = String(s.business || '').trim().toUpperCase();
+    if (!bUp || bUp === 'BYJAY SYSTÈME PRO' || bUp === 'SYSTEM PRO') {
+      s.business = '';
     } else {
       s.business = String(s.business).trim();
     }
     s.shopPhone = String(s.shopPhone || '').trim();
     s.shopAddress = String(s.shopAddress || '').trim();
+    s.shopExtra = String(s.shopExtra || '').trim();
     s.thanks = String(s.thanks || DEFAULT_SETTINGS.thanks);
     s.lastType = s.lastType === 'gros' ? 'gros' : 'detail';
     s.updatedAt = s.updatedAt || '';
