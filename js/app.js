@@ -1,6 +1,6 @@
 import { setLang, initSavedLang, translations } from "./i18n.js";
 import { initPWA, updateNetworkStatus } from "./pwa.js";
-import { initMarketWatch, renderMarketWatch, setRealMarketFeed, getMarketFeedStatus, renderFocusedMarketView, resolveActivePair } from "./market.js";
+import { initMarketWatch, renderMarketWatch, renderRealChartInto, setRealMarketFeed, getMarketFeedStatus, renderFocusedMarketView, resolveActivePair } from "./market.js";
 import {
   generateAutonomousSignals,
   getCandleWindowInfo,
@@ -888,6 +888,26 @@ function startLoops() {
         renderSignals(user, getActiveConfig(), true).finally(() => {
           isClientSignalsRefreshing = false;
         });
+      } else if (
+        timing.elapsedSec > 4 &&
+        timing.elapsedSec % 5 === 0 &&
+        !isClientSignalsRefreshing &&
+        lastClientMinuteBucket !== null
+      ) {
+        isClientSignalsRefreshing = true;
+        syncRealMarketFeed(selectedSignalTf, true)
+          .then(() => {
+            if (focusedClientPair) {
+              renderRealChartInto(document.getElementById("clientFocusedChart"), focusedClientPair, selectedSignalTf, {
+                priceEl: document.getElementById("clientFocusedPrice"),
+                deltaEl: document.getElementById("clientFocusedDelta"),
+                tagEl: document.getElementById("clientFocusedTag")
+              });
+            }
+          })
+          .finally(() => {
+            isClientSignalsRefreshing = false;
+          });
       }
     }
   }, 1000);

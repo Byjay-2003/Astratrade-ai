@@ -20,7 +20,13 @@ const ASSETS = {
   "BTC/USD": { symbol: "BTC/USD", decimals: 2, tag: "Crypto 24/7 · BTC/USD" },
   "ETH/USD": { symbol: "ETH/USD", decimals: 2, tag: "Crypto 24/7 · ETH/USD" },
   "SOL/USD": { symbol: "SOL/USD", decimals: 2, tag: "Crypto 24/7 · SOL/USD" },
-  "LTC/USD": { symbol: "LTC/USD", decimals: 2, tag: "Crypto 24/7 · LTC/USD" }
+  "LTC/USD": { symbol: "LTC/USD", decimals: 2, tag: "Crypto 24/7 · LTC/USD" },
+  "XRP/USD": { symbol: "XRP/USD", decimals: 4, tag: "Crypto 24/7 · XRP/USD" },
+  "ADA/USD": { symbol: "ADA/USD", decimals: 4, tag: "Crypto 24/7 · ADA/USD" },
+  "AVAX/USD": { symbol: "AVAX/USD", decimals: 3, tag: "Crypto 24/7 · AVAX/USD" },
+  "LINK/USD": { symbol: "LINK/USD", decimals: 3, tag: "Crypto 24/7 · LINK/USD" },
+  "DOT/USD": { symbol: "DOT/USD", decimals: 4, tag: "Crypto 24/7 · DOT/USD" },
+  "DOGE/USD": { symbol: "DOGE/USD", decimals: 5, tag: "Crypto 24/7 · DOGE/USD" }
 };
 
 let activeSymbol = "EUR/USD";
@@ -359,7 +365,13 @@ const ALL_REAL_PAIRS = [
   "BTC/USD",
   "ETH/USD",
   "SOL/USD",
-  "LTC/USD"
+  "LTC/USD",
+  "XRP/USD",
+  "ADA/USD",
+  "AVAX/USD",
+  "LINK/USD",
+  "DOT/USD",
+  "DOGE/USD"
 ];
 
 /**
@@ -515,7 +527,7 @@ export function renderFocusedMarketView({
 
   if (telemetryEl) {
     const t = match?.telemetry;
-    const dec = t?.decimals ?? (chosenPair === "EUR/USD" || chosenPair === "GBP/USD" ? 4 : 2);
+    const dec = t?.decimals ?? ASSETS[chosenPair]?.decimals ?? 4;
     if (!t) {
       telemetryEl.innerHTML = `<div class="telemetry-cell"><span>Statut</span><strong>${match ? match.action : "En attente"}</strong></div>`;
     } else {

@@ -22,7 +22,13 @@ const SYMBOLS = [
   { pair: "BTC/USD", yahoo: "BTC-USD", kraken: "XXBTZUSD" },
   { pair: "ETH/USD", yahoo: "ETH-USD", kraken: "XETHZUSD" },
   { pair: "SOL/USD", yahoo: "SOL-USD", kraken: "SOLUSD" },
-  { pair: "LTC/USD", yahoo: "LTC-USD", kraken: "XLTCZUSD" }
+  { pair: "LTC/USD", yahoo: "LTC-USD", kraken: "XLTCZUSD" },
+  { pair: "XRP/USD", yahoo: "XRP-USD", kraken: "XXRPZUSD" },
+  { pair: "ADA/USD", yahoo: "ADA-USD", kraken: "ADAUSD" },
+  { pair: "AVAX/USD", yahoo: "AVAX-USD", kraken: "AVAXUSD" },
+  { pair: "LINK/USD", yahoo: "LINK-USD", kraken: "LINKUSD" },
+  { pair: "DOT/USD", yahoo: "DOT-USD", kraken: "DOTUSD" },
+  { pair: "DOGE/USD", yahoo: "DOGE-USD", kraken: "XDGUSD" }
 ];
 
 const TF_CONFIG = {

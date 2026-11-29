@@ -824,21 +824,25 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
     "BTC/USD",
     "ETH/USD",
     "SOL/USD",
-    "LTC/USD"
+    "LTC/USD",
+    "XRP/USD",
+    "ADA/USD",
+    "AVAX/USD",
+    "LINK/USD",
+    "DOT/USD",
+    "DOGE/USD"
   ];
+  const ASSET_DECIMALS = {
+    "EUR/USD": 4, "GBP/USD": 4, "USD/JPY": 2, "EUR/JPY": 2, "GBP/JPY": 2,
+    "AUD/USD": 4, "USD/CAD": 4, "USD/CHF": 4, "EUR/GBP": 4, "XAU/USD": 2,
+    "BTC/USD": 2, "ETH/USD": 2, "SOL/USD": 2, "LTC/USD": 2,
+    "XRP/USD": 4, "ADA/USD": 4, "AVAX/USD": 3, "LINK/USD": 3, "DOT/USD": 4, "DOGE/USD": 5
+  };
   const poPairs = onlyMarket === "forex" ? [] : onlyPair ? [onlyPair] : allRealPairs;
   const fxPairs = onlyMarket === "pocket_option" ? [] : onlyPair ? [onlyPair] : allRealPairs;
 
   const evaluatePair = (symbol, marketKey, isOtc = false) => {
-    const fallbackDec =
-      symbol.includes("JPY") ||
-      symbol.includes("XAU") ||
-      symbol.includes("BTC") ||
-      symbol.includes("ETH") ||
-      symbol.includes("SOL") ||
-      symbol.includes("LTC")
-        ? 2
-        : 4;
+    const fallbackDec = ASSET_DECIMALS[symbol] ?? 4;
     if (!feedStatus.dataReliable) {
       const reason =
         feedStatus.reason ||

@@ -15,7 +15,7 @@ import {
   buildPromoterStats,
   calculatePromoterPayouts
 } from "./store.js";
-import { initMarketWatch, renderMarketWatch, setRealMarketFeed, getMarketFeedStatus, renderFocusedMarketView, resolveActivePair } from "./market.js";
+import { initMarketWatch, renderMarketWatch, renderRealChartInto, setRealMarketFeed, getMarketFeedStatus, renderFocusedMarketView, resolveActivePair } from "./market.js";
 import { generateAutonomousSignals, getCandleWindowInfo, getPredictionTimingInfo, getLastVerification } from "./ai-engine.js";
 import { getPerformanceReport, mergeRemoteSignalLogs } from "./performance-engine.js";
 import {
@@ -878,6 +878,26 @@ function startRealtimeSignalLoop() {
         renderSignals(true).finally(() => {
           isAdminSignalsRefreshing = false;
         });
+      } else if (
+        timing.elapsedSec > 4 &&
+        timing.elapsedSec % 5 === 0 &&
+        !isAdminSignalsRefreshing &&
+        lastAdminMinuteBucket !== null
+      ) {
+        isAdminSignalsRefreshing = true;
+        syncAdminMarketFeed(selectedAdminTf, true)
+          .then(() => {
+            if (focusedAdminPair) {
+              renderRealChartInto(document.getElementById("adminFocusedChart"), focusedAdminPair, selectedAdminTf, {
+                priceEl: document.getElementById("adminFocusedPrice"),
+                deltaEl: document.getElementById("adminFocusedDelta"),
+                tagEl: document.getElementById("adminFocusedTag")
+              });
+            }
+          })
+          .finally(() => {
+            isAdminSignalsRefreshing = false;
+          });
       }
     }
   }, 1000);
