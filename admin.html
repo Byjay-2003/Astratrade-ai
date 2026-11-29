@@ -209,6 +209,9 @@ th{color:var(--gold)}
           </select>
         </div>
       </div>
+      <div class="actions" style="margin:0 0 12px">
+        <button type="button" class="danger sm" id="clearPaymentsHistoryBtn">Effacer tout l’historique des paiements</button>
+      </div>
       <div class="tablewrap">
         <table>
           <thead>
@@ -248,6 +251,10 @@ th{color:var(--gold)}
           </select>
         </div>
       </div>
+      <div class="actions" style="margin:0 0 12px">
+        <button type="button" class="secondary sm" id="clearInactiveSubsBtn">Effacer expirés / refusés / coupés</button>
+        <button type="button" class="danger sm" id="clearAllSubsBtn">Effacer tout l’historique abonnements</button>
+      </div>
       <div class="tablewrap">
         <table>
           <thead>
@@ -259,10 +266,11 @@ th{color:var(--gold)}
               <th>Méthode</th>
               <th>Statut</th>
               <th>Début / Expiration</th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody id="adminSubsBody">
-            <tr><td colspan="7" class="muted">Aucun abonnement enregistré.</td></tr>
+            <tr><td colspan="8" class="muted">Aucun abonnement enregistré.</td></tr>
           </tbody>
         </table>
       </div>
@@ -327,6 +335,12 @@ import {
   fetchAdminBundle,
   adminUserActionDb,
   adminPaymentActionDb,
+  adminDeletePaymentDb,
+  adminClearPaymentsHistoryDb,
+  adminDeleteSubscriptionDb,
+  adminClearInactiveSubscriptionsHistoryDb,
+  adminClearSubscriptionsHistoryDb,
+  adminDeleteUserAccountDb,
   adminUpdatePwaConfigDb,
   adminUpdatePlanPricesDb
 } from "./js/supabase-client.js";
@@ -335,7 +349,8 @@ const ADMIN_CFG_KEY = "system_pro_admin_config_v1";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
 
-let bundleCache = { users: [], payments: [], pwaConfig: {} };
+let bundleCache = { users: [], subscriptions: [], payments: [], pwaConfig: {} };
+let currentAdminUserId = null;
 
 function statusMeta(rawStatus, expiresAt) {
   const s = String(rawStatus || "inactive").toLowerCase();
@@ -424,6 +439,9 @@ function renderUsersTable() {
               ${st.key === "cut"
                 ? `<button type="button" class="sm" data-uact="reactivate" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Réactiver</button>`
                 : `<button type="button" class="sm danger" data-uact="cut" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Suspendre</button>`}
+              ${u.id !== currentAdminUserId
+                ? `<button type="button" class="sm danger" data-uact="delete_account" data-uid="${esc(u.id)}" data-email="${esc(u.email)}">Supprimer compte</button>`
+                : `<span class="pill" style="font-size:11px;padding:4px 8px">Admin actuel</span>`}
             </div>
           </td>
         </tr>`;
@@ -458,6 +476,7 @@ function renderPaymentsTable() {
               <button type="button" class="sm secondary" data-pact="verify_only" data-pid="${esc(p.id)}">Paiement vérifié</button>
               <button type="button" class="sm" data-pact="verify" data-pid="${esc(p.id)}">Vérifier & Activer</button>
               <button type="button" class="sm danger" data-pact="reject" data-pid="${esc(p.id)}">Refuser</button>
+              <button type="button" class="sm danger" data-pact="delete" data-pid="${esc(p.id)}">Supprimer</button>
             </div>
           </td>
         </tr>`;
@@ -488,9 +507,10 @@ function renderSubscriptionsTable() {
           <td>${esc(s.method || "—")}</td>
           <td><span class="status-badge ${st.cls}">${esc(st.label)}</span></td>
           <td><small>Début : ${esc(start)}<br>Fin : ${esc(exp)}</small></td>
+          <td><button type="button" class="sm danger" data-sact="delete" data-sid="${esc(s.id)}">Supprimer</button></td>
         </tr>`;
       }).join("")
-    : '<tr><td colspan="7" class="muted">Aucun abonnement trouvé.</td></tr>';
+    : '<tr><td colspan="8" class="muted">Aucun abonnement trouvé.</td></tr>';
 }
 
 function renderAdminBundle(bundle, user) {
@@ -505,6 +525,7 @@ function renderAdminBundle(bundle, user) {
   const pendingCount = payments.filter((p) => p.status === "pending").length;
 
   $("adminWho").textContent = `Connecté : ${user.email} (Administrateur vérifié)`;
+  currentAdminUserId = user.id;
   $("mUsers").textContent = String(users.length);
   $("mPaidPlans").textContent = String(verifiedPayments.length);
   $("mPaidRevenue").textContent = `${new Intl.NumberFormat("fr-FR").format(paidRevenue)} GDS`;
@@ -587,10 +608,20 @@ $("subStatusFilter").addEventListener("change", renderSubscriptionsTable);
 $("adminUsersBody").addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-uact]");
   if (!btn) return;
+  const act = btn.dataset.uact;
+  if (act === "delete_account") {
+    const label = btn.dataset.email || btn.dataset.uid;
+    if (!confirm(`Supprimer définitivement le compte "${label}" et tout son historique (paiements et abonnements) ?`)) return;
+  }
   btn.disabled = true;
   try {
-    await adminUserActionDb(btn.dataset.uid, btn.dataset.sub || null, btn.dataset.uact);
-    showActionMsg("Compte utilisateur mis à jour.");
+    if (act === "delete_account") {
+      await adminDeleteUserAccountDb(btn.dataset.uid);
+      showActionMsg("Compte utilisateur supprimé définitivement.");
+    } else {
+      await adminUserActionDb(btn.dataset.uid, btn.dataset.sub || null, act);
+      showActionMsg("Compte utilisateur mis à jour.");
+    }
     await bootAdmin();
   } catch (err) {
     showActionMsg(err?.message || "Action impossible.", "err");
@@ -604,18 +635,86 @@ $("adminPaymentsBody").addEventListener("click", async (e) => {
   if (!btn) return;
   const payment = (bundleCache.payments || []).find((p) => p.id === btn.dataset.pid);
   if (!payment) return;
+  const act = btn.dataset.pact;
+  if (act === "delete" && !confirm(`Supprimer cette ligne d’historique de paiement (${payment.userEmail}) ?`)) return;
   btn.disabled = true;
   try {
-    await adminPaymentActionDb(payment, btn.dataset.pact);
-    const msgs = {
-      verify: "Paiement vérifié et abonnement activé.",
-      verify_only: "Statut passé à Paiement vérifié (en attente d'activation).",
-      reject: "Demande refusée."
-    };
-    showActionMsg(msgs[btn.dataset.pact] || "Statut mis à jour.");
+    if (act === "delete") {
+      await adminDeletePaymentDb(payment.id);
+      showActionMsg("Paiement supprimé de l’historique.");
+    } else {
+      await adminPaymentActionDb(payment, act);
+      const msgs = {
+        verify: "Paiement vérifié et abonnement activé.",
+        verify_only: "Statut passé à Paiement vérifié (en attente d'activation).",
+        reject: "Demande refusée."
+      };
+      showActionMsg(msgs[act] || "Statut mis à jour.");
+    }
     await bootAdmin();
   } catch (err) {
     showActionMsg(err?.message || "Impossible de traiter le paiement.", "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("adminSubsBody").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-sact='delete']");
+  if (!btn) return;
+  if (!confirm("Supprimer cet abonnement de l’historique ?")) return;
+  btn.disabled = true;
+  try {
+    await adminDeleteSubscriptionDb(btn.dataset.sid);
+    showActionMsg("Abonnement supprimé de l’historique.");
+    await bootAdmin();
+  } catch (err) {
+    showActionMsg(err?.message || "Impossible de supprimer l’abonnement.", "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("clearPaymentsHistoryBtn").addEventListener("click", async () => {
+  if (!confirm("Effacer TOUT l’historique des paiements ? Cette action est irréversible.")) return;
+  const btn = $("clearPaymentsHistoryBtn");
+  btn.disabled = true;
+  try {
+    await adminClearPaymentsHistoryDb();
+    showActionMsg("Historique complet des paiements effacé.");
+    await bootAdmin();
+  } catch (err) {
+    showActionMsg(err?.message || "Impossible d’effacer l’historique des paiements.", "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("clearInactiveSubsBtn").addEventListener("click", async () => {
+  if (!confirm("Effacer uniquement les abonnements expirés, refusés et suspendus ?")) return;
+  const btn = $("clearInactiveSubsBtn");
+  btn.disabled = true;
+  try {
+    await adminClearInactiveSubscriptionsHistoryDb();
+    showActionMsg("Abonnements expirés / refusés / suspendus effacés.");
+    await bootAdmin();
+  } catch (err) {
+    showActionMsg(err?.message || "Impossible de nettoyer l’historique.", "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("clearAllSubsBtn").addEventListener("click", async () => {
+  if (!confirm("ATTENTION : Effacer TOUT l’historique des abonnements (y compris actifs) ? Les clients devront être réactivés.")) return;
+  const btn = $("clearAllSubsBtn");
+  btn.disabled = true;
+  try {
+    await adminClearSubscriptionsHistoryDb();
+    showActionMsg("Tout l’historique des abonnements a été effacé.");
+    await bootAdmin();
+  } catch (err) {
+    showActionMsg(err?.message || "Impossible d’effacer l’historique des abonnements.", "err");
   } finally {
     btn.disabled = false;
   }

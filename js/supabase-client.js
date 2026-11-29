@@ -1007,6 +1007,36 @@ export async function adminClearPaymentsHistoryDb() {
   if (error) throw error;
 }
 
+export async function adminDeleteSubscriptionDb(subscriptionId) {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const { error } = await sb.from("subscriptions").delete().eq("id", subscriptionId);
+  if (error) throw error;
+}
+
+export async function adminClearInactiveSubscriptionsHistoryDb() {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const nowIso = new Date().toISOString();
+  const { error: errStatus } = await sb
+    .from("subscriptions")
+    .delete()
+    .in("status", ["expired", "cut", "rejected"]);
+  if (errStatus) throw errStatus;
+  const { error: errPast } = await sb
+    .from("subscriptions")
+    .delete()
+    .lt("expires_at", nowIso);
+  if (errPast) throw errPast;
+}
+
+export async function adminClearSubscriptionsHistoryDb() {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const { error } = await sb.from("subscriptions").delete().not("id", "is", null);
+  if (error) throw error;
+}
+
 export async function adminDeletePromoRedemptionDb(redemptionId) {
   const sb = await getSupabaseClient();
   if (!sb) return;
