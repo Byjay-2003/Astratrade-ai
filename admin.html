@@ -161,8 +161,10 @@ th{color:var(--gold)}
           <select id="userStatusFilter">
             <option value="all">Tous les statuts</option>
             <option value="pending">En attente</option>
+            <option value="verified">Paiement vérifié</option>
             <option value="active">Actif</option>
             <option value="expired">Expiré</option>
+            <option value="rejected">Refusé</option>
             <option value="cut">Suspendu</option>
             <option value="inactive">Inactif</option>
           </select>
@@ -270,7 +272,8 @@ import {
   fetchAdminBundle,
   adminUserActionDb,
   adminPaymentActionDb,
-  adminUpdatePwaConfigDb
+  adminUpdatePwaConfigDb,
+  adminUpdatePlanPricesDb
 } from "./js/supabase-client.js";
 
 const ADMIN_CFG_KEY = "system_pro_admin_config_v1";
@@ -318,15 +321,16 @@ function updateNetworkUI() {
   $("adminOfflineWarn").classList.toggle("hidden", online);
 }
 
-function loadLocalAdminSettings() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(ADMIN_CFG_KEY) || "null") || {};
-    $("cfgWhatsappNumber").value = saved.whatsappNumber || "";
-    $("cfgSupportPhone").value = saved.supportPhone || "";
-    $("cfgPriceFirst").value = saved.priceFirst ?? 1250;
-    $("cfgPriceRenewal").value = saved.priceRenewal ?? 750;
-    $("cfgPriceAnnual").value = saved.priceAnnual ?? 10000;
-  } catch (_) {}
+function loadAdminSettings(bundle) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(ADMIN_CFG_KEY) || "null") || {}; } catch (_) {}
+  const cfg = bundle?.pwaConfig || {};
+  const plans = bundle?.plans || {};
+  $("cfgWhatsappNumber").value = cfg.whatsappNumber || saved.whatsappNumber || "";
+  $("cfgSupportPhone").value = cfg.supportPhone || saved.supportPhone || "";
+  $("cfgPriceFirst").value = plans.first?.htg ?? saved.priceFirst ?? 1250;
+  $("cfgPriceRenewal").value = plans.renewal?.htg ?? saved.priceRenewal ?? 750;
+  $("cfgPriceAnnual").value = plans.annual?.htg ?? saved.priceAnnual ?? 10000;
 }
 
 function renderUsersTable() {
@@ -371,19 +375,23 @@ function renderUsersTable() {
 
 function renderPaymentsTable() {
   const rows = bundleCache.payments || [];
+  const plans = bundleCache.plans || {};
   $("adminPaymentsBody").innerHTML = rows.length
     ? rows.map((p) => {
         const st = statusMeta(p.status);
         const dt = p.createdAt ? new Date(p.createdAt).toLocaleString("fr-FR") : "—";
+        const planTitle = plans[p.planKey]?.label || p.planKey || "—";
+        const refInfo = p.providerTxId ? `<br><small class="muted">Réf : ${esc(p.providerTxId)}</small>` : "";
         return `<tr>
           <td>${esc(dt)}</td>
-          <td>${esc(p.userEmail)}</td>
-          <td>${esc(p.planKey || "—")}</td>
+          <td>${esc(p.userName ? `${p.userName} (${p.userEmail})` : p.userEmail)}</td>
+          <td>${esc(planTitle)}</td>
           <td>${esc(p.amountLabel || "—")}</td>
-          <td>${esc(p.method || "—")}</td>
+          <td>${esc(p.method || "—")}${refInfo}</td>
           <td><span class="status-badge ${st.cls}">${esc(st.label)}</span></td>
           <td>
             <div class="row-actions">
+              <button type="button" class="sm secondary" data-pact="verify_only" data-pid="${esc(p.id)}">Paiement vérifié</button>
               <button type="button" class="sm" data-pact="verify" data-pid="${esc(p.id)}">Vérifier & Activer</button>
               <button type="button" class="sm danger" data-pact="reject" data-pid="${esc(p.id)}">Refuser</button>
             </div>
@@ -414,7 +422,7 @@ function renderAdminBundle(bundle, user) {
 
   $("cfgGlobalNotice").value = bundleCache.pwaConfig?.globalNotice || "";
   $("cfgMaintenance").value = bundleCache.pwaConfig?.maintenanceMode ? "true" : "false";
-  loadLocalAdminSettings();
+  loadAdminSettings(bundleCache);
   renderUsersTable();
   renderPaymentsTable();
 }
@@ -502,7 +510,12 @@ $("adminPaymentsBody").addEventListener("click", async (e) => {
   btn.disabled = true;
   try {
     await adminPaymentActionDb(payment, btn.dataset.pact);
-    showActionMsg(btn.dataset.pact === "verify" ? "Paiement vérifié et abonnement activé." : "Demande refusée.");
+    const msgs = {
+      verify: "Paiement vérifié et abonnement activé.",
+      verify_only: "Statut passé à Paiement vérifié (en attente d'activation).",
+      reject: "Demande refusée."
+    };
+    showActionMsg(msgs[btn.dataset.pact] || "Statut mis à jour.");
     await bootAdmin();
   } catch (err) {
     showActionMsg(err?.message || "Impossible de traiter le paiement.", "err");
@@ -516,17 +529,25 @@ $("saveAdminConfigBtn").addEventListener("click", async () => {
     const localCfg = {
       whatsappNumber: $("cfgWhatsappNumber").value.trim(),
       supportPhone: $("cfgSupportPhone").value.trim(),
-      priceFirst: Math.max(0, Number($("cfgPriceFirst").value) || 0),
-      priceRenewal: Math.max(0, Number($("cfgPriceRenewal").value) || 0),
-      priceAnnual: Math.max(0, Number($("cfgPriceAnnual").value) || 0),
+      priceFirst: Math.max(1, Number($("cfgPriceFirst").value) || 1250),
+      priceRenewal: Math.max(1, Number($("cfgPriceRenewal").value) || 750),
+      priceAnnual: Math.max(1, Number($("cfgPriceAnnual").value) || 10000),
       updatedAt: new Date().toISOString()
     };
     localStorage.setItem(ADMIN_CFG_KEY, JSON.stringify(localCfg));
-    await adminUpdatePwaConfigDb({
+    await adminUpdatePlanPricesDb(localCfg);
+    const cfgRes = await adminUpdatePwaConfigDb({
       globalNotice: $("cfgGlobalNotice").value.trim(),
-      maintenanceMode: $("cfgMaintenance").value === "true"
+      maintenanceMode: $("cfgMaintenance").value === "true",
+      whatsappNumber: localCfg.whatsappNumber,
+      supportPhone: localCfg.supportPhone
     });
-    showActionMsg("Paramètres administrateur enregistrés.");
+    if (cfgRes && cfgRes.savedContactColumns === false) {
+      showActionMsg("Tarifs enregistrés dans Supabase. Exécutez supabase/migration_system_pro_v40.sql dans SQL Editor pour synchroniser les numéros WhatsApp/téléphone sur tous les appareils.", "err");
+    } else {
+      showActionMsg("Tarifs, numéros WhatsApp et paramètres enregistrés.");
+    }
+    await bootAdmin();
   } catch (err) {
     showActionMsg(err?.message || "Paramètres enregistrés localement uniquement.", "err");
   }

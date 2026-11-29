@@ -1,9 +1,9 @@
 import { APP_CONFIG, isSupabaseConfigured } from "./config.js";
 
 const PLAN_META = {
-  first: { key: "first", label: "Premier mois", durationDays: 30, htg: 1250 },
-  annual: { key: "annual", label: "Plan annuel", durationDays: 365, htg: 10250 },
-  renewal: { key: "renewal", label: "Renouvellement mensuel", durationDays: 30, htg: 1000 }
+  first: { key: "first", label: "Première souscription", durationDays: 30, htg: 1250 },
+  renewal: { key: "renewal", label: "Renouvellement mensuel", durationDays: 30, htg: 750 },
+  annual: { key: "annual", label: "Abonnement annuel", durationDays: 365, htg: 10000 }
 };
 
 let clientInstance = null;
@@ -126,10 +126,35 @@ export async function fetchPwaConfigDb() {
     pocketOptionEnabled: Boolean(data.pocket_option_enabled),
     forexEnabled: Boolean(data.forex_enabled),
     globalNotice: data.global_notice || "",
-    swVersion: data.sw_version || "astratrade-shell-v3",
+    whatsappNumber: String(data.whatsapp_number || "").trim(),
+    supportPhone: String(data.support_phone || "").trim(),
+    swVersion: data.sw_version || "system-pro-shell-v40",
     revenueResetAt: data.revenue_reset_at || getLocalRevenueResetFallback(),
     updatedAt: data.updated_at
   };
+}
+
+export async function fetchPlansDb() {
+  const sb = await getSupabaseClient();
+  const defaults = {
+    first: { ...PLAN_META.first },
+    renewal: { ...PLAN_META.renewal },
+    annual: { ...PLAN_META.annual }
+  };
+  if (!sb) return defaults;
+  const { data, error } = await sb.from("plans").select("key, label, duration_days, price_htg, is_active");
+  if (error || !Array.isArray(data)) return defaults;
+  data.forEach((row) => {
+    if (defaults[row.key]) {
+      defaults[row.key] = {
+        key: row.key,
+        label: row.label || defaults[row.key].label,
+        durationDays: Number(row.duration_days) || defaults[row.key].durationDays,
+        htg: Number(row.price_htg) || defaults[row.key].htg
+      };
+    }
+  });
+  return defaults;
 }
 
 /**
@@ -139,25 +164,41 @@ export async function fetchClientBundle(user) {
   const sb = await getSupabaseClient();
   if (!sb || !user) return null;
 
-  const [profileRes, subsRes, paymentsRes, cfg] = await Promise.all([
+  const [profileRes, subsRes, paymentsRes, cfg, plansMap] = await Promise.all([
     sb.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     sb.from("subscriptions").select("*, plans(label)").eq("user_id", user.id).order("created_at", { ascending: false }),
     sb.from("payments").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
-    fetchPwaConfigDb()
+    fetchPwaConfigDb(),
+    fetchPlansDb()
   ]);
 
   const subs = subsRes.data || [];
+  const payments = paymentsRes.data || [];
   const nowMs = Date.now();
   const activeSub = subs.find(
     (s) => s.status === "active" && (!s.expires_at || new Date(s.expires_at).getTime() > nowMs)
   );
   const latestSub = activeSub || subs[0] || null;
+  const latestPay = payments[0] || null;
+  const hasPreviousApproved =
+    subs.some((s) => ["active", "expired", "cut"].includes(String(s.status || "").toLowerCase())) ||
+    payments.some((p) => p.status === "verified");
+
+  let effectiveStatus = latestSub?.status || "inactive";
+  if (effectiveStatus === "active" && latestSub?.expires_at && new Date(latestSub.expires_at).getTime() <= nowMs) {
+    effectiveStatus = "expired";
+  } else if (effectiveStatus === "pending" && latestPay && latestPay.subscription_id === latestSub?.id && latestPay.status === "verified") {
+    effectiveStatus = "verified";
+  } else if (effectiveStatus === "pending" && latestPay && latestPay.subscription_id === latestSub?.id && latestPay.status === "rejected") {
+    effectiveStatus = "rejected";
+  }
+
   const history = subs.map((s) => ({
     id: s.id,
-    planLabel: s.plans?.label || PLAN_META[s.plan_key]?.label || s.plan_key,
+    planLabel: s.plans?.label || plansMap[s.plan_key]?.label || PLAN_META[s.plan_key]?.label || s.plan_key,
     amountLabel: s.amount_label,
     method: s.payment_method,
-    status: s.status,
+    status: s.status === "active" && s.expires_at && new Date(s.expires_at).getTime() <= nowMs ? "expired" : s.status,
     startedAt: s.started_at || s.created_at,
     expiresAt: s.expires_at
   }));
@@ -168,26 +209,32 @@ export async function fetchClientBundle(user) {
     user.email.split("@")[0];
 
   return {
+    plans: plansMap,
+    hasPreviousApproved,
     clientRecord: {
       id: user.id,
       name: profileName,
       email: user.email,
       planKey: latestSub?.plan_key || null,
-      planLabel: latestSub ? (latestSub.plans?.label || PLAN_META[latestSub.plan_key]?.label || latestSub.plan_key) : "Aucun plan",
-      status: latestSub?.status || "inactive",
+      planLabel: latestSub
+        ? (latestSub.plans?.label || plansMap[latestSub.plan_key]?.label || PLAN_META[latestSub.plan_key]?.label || latestSub.plan_key)
+        : "Aucun plan",
+      status: effectiveStatus,
       startedAt: latestSub?.started_at || null,
       expiresAt: latestSub?.expires_at || null,
       amountLabel: latestSub?.amount_label || "—",
       method: latestSub?.payment_method || "—",
       history
     },
-    payments: paymentsRes.data || [],
+    payments,
     pwaConfig: cfg || {
       maintenanceMode: false,
       pocketOptionEnabled: true,
       forexEnabled: true,
       globalNotice: "",
-      swVersion: "astratrade-shell-v3"
+      whatsappNumber: "",
+      supportPhone: "",
+      swVersion: "system-pro-shell-v40"
     }
   };
 }
@@ -195,12 +242,12 @@ export async function fetchClientBundle(user) {
 /**
  * Submit a pending subscription & payment request for server/admin verification.
  */
-export async function submitClientPaymentDb(userId, planKey, providerTxId = "", userEmail = "", fullName = "") {
+export async function submitClientPaymentDb(userId, planKey, providerTxId = "", userEmail = "", fullName = "", livePlans = null) {
   const sb = await getSupabaseClient();
-  const plan = PLAN_META[planKey];
+  const plans = livePlans || (await fetchPlansDb());
+  const plan = plans[planKey] || PLAN_META[planKey];
   if (!sb || !plan) throw new Error("Plan invalide");
 
-  // Ensure a profile row exists if the user signed up before the trigger was added
   if (userEmail) {
     await sb
       .from("profiles")
@@ -217,10 +264,10 @@ export async function submitClientPaymentDb(userId, planKey, providerTxId = "", 
   }
 
   const currency = "HTG";
-  const method = "MonCash";
-  const amountLabel = `${plan.htg.toLocaleString("en-US")} HTG`;
+  const amountLabel = `${Number(plan.htg).toLocaleString("fr-FR")} GDS`;
 
-  const { data: sub, error: subErr } = await sb
+  let method = "WhatsApp";
+  let subRes = await sb
     .from("subscriptions")
     .insert({
       user_id: userId,
@@ -234,7 +281,25 @@ export async function submitClientPaymentDb(userId, planKey, providerTxId = "", 
     .select()
     .single();
 
-  if (subErr) throw subErr;
+  if (subRes.error && String(subRes.error.message || "").toLowerCase().includes("payment_method")) {
+    method = "MonCash";
+    subRes = await sb
+      .from("subscriptions")
+      .insert({
+        user_id: userId,
+        plan_key: plan.key,
+        status: "pending",
+        amount_label: amountLabel,
+        payment_method: method,
+        started_at: null,
+        expires_at: null
+      })
+      .select()
+      .single();
+  }
+
+  if (subRes.error) throw subRes.error;
+  const sub = subRes.data;
 
   const paymentRow = {
     user_id: userId,
@@ -242,7 +307,7 @@ export async function submitClientPaymentDb(userId, planKey, providerTxId = "", 
     plan_key: plan.key,
     provider: method,
     amount_label: amountLabel,
-    amount_htg: plan.htg,
+    amount_htg: Number(plan.htg),
     currency,
     status: "pending"
   };
@@ -250,10 +315,14 @@ export async function submitClientPaymentDb(userId, planKey, providerTxId = "", 
     paymentRow.provider_tx_id = providerTxId;
   }
 
-  const { error: payErr } = await sb.from("payments").insert(paymentRow);
+  let payRes = await sb.from("payments").insert(paymentRow);
+  if (payRes.error && method === "WhatsApp" && String(payRes.error.message || "").toLowerCase().includes("provider")) {
+    paymentRow.provider = "MonCash";
+    payRes = await sb.from("payments").insert(paymentRow);
+  }
 
-  if (payErr) throw payErr;
-  return { plan, amountLabel, method };
+  if (payRes.error) throw payRes.error;
+  return { plan, amountLabel, method: paymentRow.provider, subscriptionId: sub.id };
 }
 
 /**
@@ -322,12 +391,13 @@ export async function fetchAdminBundle() {
   const sb = await getSupabaseClient();
   if (!sb) return null;
 
-  const [profilesRes, subsRes, paymentsRes, cfg, signalsData] = await Promise.all([
+  const [profilesRes, subsRes, paymentsRes, cfg, signalsData, plansMap] = await Promise.all([
     sb.from("profiles").select("*").order("created_at", { ascending: false }),
     sb.from("subscriptions").select("*, plans(label)").order("created_at", { ascending: false }),
     sb.from("payments").select("*").order("created_at", { ascending: false }),
     fetchPwaConfigDb(),
-    sb.from("signals").select("*").eq("is_live", true).order("created_at", { ascending: false }).limit(20)
+    sb.from("signals").select("*").eq("is_live", true).order("created_at", { ascending: false }).limit(20),
+    fetchPlansDb()
   ]);
 
   if (profilesRes.error) throw profilesRes.error;
@@ -348,6 +418,13 @@ export async function fetchAdminBundle() {
       0
     );
     const latest = userSubs[0] || null;
+    const latestPay = payments.find((pay) => pay.user_id === p.id) || null;
+    let status = latest?.status || "inactive";
+    if (status === "pending" && latestPay && latestPay.subscription_id === latest?.id && latestPay.status === "verified") {
+      status = "verified";
+    } else if (status === "pending" && latestPay && latestPay.subscription_id === latest?.id && latestPay.status === "rejected") {
+      status = "rejected";
+    }
     return {
       id: p.id,
       latestSubscriptionId: latest?.id || null,
@@ -357,8 +434,8 @@ export async function fetchAdminBundle() {
       paidCount: userVerifiedPayments.length,
       paidTotalHtg,
       planKey: latest?.plan_key || null,
-      planLabel: latest ? (latest.plans?.label || PLAN_META[latest.plan_key]?.label || latest.plan_key) : "Aucun plan",
-      status: latest?.status || "inactive",
+      planLabel: latest ? (latest.plans?.label || plansMap[latest.plan_key]?.label || PLAN_META[latest.plan_key]?.label || latest.plan_key) : "Aucun plan",
+      status,
       startedAt: latest?.started_at || null,
       expiresAt: latest?.expires_at || null,
       amountLabel: latest?.amount_label || "—",
@@ -372,7 +449,9 @@ export async function fetchAdminBundle() {
     subscriptionId: pay.subscription_id,
     planKey: pay.plan_key,
     userEmail: profileById.get(pay.user_id)?.email || pay.user_id,
+    userName: profileById.get(pay.user_id)?.full_name || "",
     method: pay.provider,
+    providerTxId: pay.provider_tx_id || "",
     amountLabel: pay.amount_label,
     htgValue: Number(pay.amount_htg || String(pay.amount_label || "").replace(/[^\d]/g, "") || 0),
     status: pay.status,
@@ -381,6 +460,7 @@ export async function fetchAdminBundle() {
   }));
 
   return {
+    plans: plansMap,
     users,
     payments: mappedPayments,
     pwaConfig: cfg || {
@@ -388,7 +468,9 @@ export async function fetchAdminBundle() {
       pocketOptionEnabled: true,
       forexEnabled: true,
       globalNotice: "",
-      swVersion: "astratrade-shell-v3"
+      whatsappNumber: "",
+      supportPhone: "",
+      swVersion: "system-pro-shell-v40"
     },
     rawSignals: signalsData.data || []
   };
@@ -442,18 +524,19 @@ export async function adminPaymentActionDb(payment, action) {
   const sb = await getSupabaseClient();
   if (!sb) return;
   const now = new Date();
-  const nextStatus = action === "verify" ? "verified" : "rejected";
+  const isVerifyAction = action === "verify" || action === "verify_only";
+  const nextStatus = isVerifyAction ? "verified" : "rejected";
 
   const { error: payErr } = await sb
     .from("payments")
     .update({
       status: nextStatus,
-      verified_at: nextStatus === "verified" ? now.toISOString() : null
+      verified_at: isVerifyAction ? now.toISOString() : null
     })
     .eq("id", payment.id);
   if (payErr) throw payErr;
 
-  if (nextStatus === "verified" && payment.subscriptionId) {
+  if (action === "verify" && payment.subscriptionId) {
     const days = PLAN_META[payment.planKey]?.durationDays || 30;
     const expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
     const { error: subErr } = await sb
@@ -465,20 +548,61 @@ export async function adminPaymentActionDb(payment, action) {
       })
       .eq("id", payment.subscriptionId);
     if (subErr) throw subErr;
+  } else if (action === "reject" && payment.subscriptionId) {
+    let rejErr = (await sb
+      .from("subscriptions")
+      .update({ status: "rejected" })
+      .eq("id", payment.subscriptionId)).error;
+    if (rejErr && String(rejErr.message || "").toLowerCase().includes("status")) {
+      rejErr = (await sb
+        .from("subscriptions")
+        .update({ status: "cut" })
+        .eq("id", payment.subscriptionId)).error;
+    }
+    if (rejErr) throw rejErr;
   }
+}
+
+export async function adminUpdatePlanPricesDb({ priceFirst, priceRenewal, priceAnnual }) {
+  const sb = await getSupabaseClient();
+  if (!sb) return;
+  const rows = [
+    { key: "first", label: "Première souscription", duration_days: 30, price_htg: Math.max(1, Math.round(Number(priceFirst) || 1250)), is_active: true },
+    { key: "renewal", label: "Renouvellement mensuel", duration_days: 30, price_htg: Math.max(1, Math.round(Number(priceRenewal) || 750)), is_active: true },
+    { key: "annual", label: "Abonnement annuel", duration_days: 365, price_htg: Math.max(1, Math.round(Number(priceAnnual) || 10000)), is_active: true }
+  ];
+  const { error } = await sb.from("plans").upsert(rows, { onConflict: "key" });
+  if (error) throw error;
 }
 
 export async function adminUpdatePwaConfigDb(patch) {
   const sb = await getSupabaseClient();
-  if (!sb) return;
+  if (!sb) return { savedContactColumns: false };
   const payload = {};
   if (typeof patch.maintenanceMode === "boolean") payload.maintenance_mode = patch.maintenanceMode;
   if (typeof patch.pocketOptionEnabled === "boolean") payload.pocket_option_enabled = patch.pocketOptionEnabled;
   if (typeof patch.forexEnabled === "boolean") payload.forex_enabled = patch.forexEnabled;
   if (typeof patch.globalNotice === "string") payload.global_notice = patch.globalNotice;
 
+  const hasContacts = typeof patch.whatsappNumber === "string" || typeof patch.supportPhone === "string";
+  if (typeof patch.whatsappNumber === "string") payload.whatsapp_number = patch.whatsappNumber.trim();
+  if (typeof patch.supportPhone === "string") payload.support_phone = patch.supportPhone.trim();
+
   const { error } = await sb.from("pwa_config").update(payload).eq("id", 1);
-  if (error) throw error;
+  if (error) {
+    const msg = String(error.message || "").toLowerCase();
+    if (hasContacts && (error.code === "42703" || error.code === "PGRST204" || msg.includes("whatsapp_number") || msg.includes("support_phone"))) {
+      delete payload.whatsapp_number;
+      delete payload.support_phone;
+      if (Object.keys(payload).length > 0) {
+        const retry = await sb.from("pwa_config").update(payload).eq("id", 1);
+        if (retry.error) throw retry.error;
+      }
+      return { savedContactColumns: false };
+    }
+    throw error;
+  }
+  return { savedContactColumns: true };
 }
 
 export async function adminResetRevenueDb(resetIso = new Date().toISOString()) {

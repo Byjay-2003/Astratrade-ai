@@ -39,6 +39,17 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 .st-active{background:#1d3b2b;color:#6ef0a6;border:1px solid #2d6f4b}
 .st-pending{background:#3a3114;color:var(--gold);border:1px solid #7c6622}
 .st-expired,.st-cut,.st-rejected,.st-inactive{background:#3a1d20;color:#ff9494;border:1px solid #8a3535}
+.hidden{display:none!important}
+.ok{padding:11px;border-radius:9px;background:#1a3626;color:#9cf0be;margin:10px 0;font-size:13.5px}
+.err{padding:11px;border-radius:9px;background:#3a1d20;color:#ffb0b0;margin:10px 0;font-size:13.5px}
+.plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0}
+.plan-card{background:var(--panel2);border:2px solid #354154;border-radius:14px;padding:16px;text-align:left;color:var(--white);display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;width:100%;min-height:210px}
+.plan-card.selected{border-color:var(--gold);box-shadow:0 0 0 2px rgba(240,197,46,.22);background:linear-gradient(160deg,#242c3b,#18202e)}
+.plan-card:disabled{opacity:.55;cursor:not-allowed}
+.plan-tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:var(--brand);color:#fff}
+.plan-price{font-size:24px;font-weight:800;color:var(--gold);margin:2px 0}
+.plan-perks{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--muted);line-height:1.45}
+.whatsapp-btn{background:#25D366;color:#0b2413!important;text-decoration:none}
 .cartline{display:grid;grid-template-columns:2fr 1.2fr 1fr auto;gap:8px;align-items:end;border-bottom:1px solid #3b414d;padding:10px 0}
 .qty-row{display:flex;gap:4px;align-items:center}.qty-row button{min-height:44px;min-width:40px;padding:8px 10px;background:#2b3444;color:#fff}.qty-row input{text-align:center;padding:8px 4px}
 .paid-row{display:flex;gap:6px;align-items:stretch}.paid-row button{min-height:46px;padding:0 12px;white-space:nowrap}
@@ -82,15 +93,15 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 <body>
 <header><div class="brand-bar"><img class="brand-logo" src="./icons/logo.png" alt="Logo SYSTEM PRO"><div><div class="brand-title"><h1>SYSTEM PRO</h1><span class="brand-badge">CLIENT</span></div><small id="clientHeaderSub">Espace Business • Monnaie : HTG</small></div><div class="header-right"><button type="button" class="net-pill" id="netStatusPill" title="État en ligne / hors ligne et synchronisation">En ligne • IndexedDB</button><button type="button" class="danger" id="logoutClientBtn" style="min-height:38px;padding:7px 12px;font-size:13px">Déconnexion</button></div></div></header>
 <nav>
-<button class="active" data-page="dashboard">Tableau de bord</button>
-<button data-page="products">Produits</button>
-<button data-page="sales">Ventes / Reçus</button>
-<button data-page="history">Historique</button>
-<button data-page="account">Mon compte</button>
-<button data-page="backup">Sauvegarde</button>
+<button class="hidden" data-pos-tab="1" data-page="dashboard">Tableau de bord</button>
+<button class="hidden" data-pos-tab="1" data-page="products">Produits</button>
+<button class="hidden" data-pos-tab="1" data-page="sales">Ventes / Reçus</button>
+<button class="hidden" data-pos-tab="1" data-page="history">Historique</button>
+<button class="active" data-page="account">Souscription & Compte</button>
+<button class="hidden" data-pos-tab="1" data-page="backup">Sauvegarde</button>
 </nav>
 <main>
-<section id="dashboard" class="active">
+<section id="dashboard">
 <div class="dash-brand"><img src="./icons/logo.png" alt="SYSTEM PRO"><div><strong id="dashClientName">SYSTEM PRO</strong><div class="muted" style="font-size:12px">Tableau de bord commercial en temps réel</div></div></div>
 <h2>Tableau de bord</h2><div class="grid">
 <div class="metric"><span>Chiffre d'affaires</span><strong id="dRevenue">0 HTG</strong></div>
@@ -142,23 +153,87 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 <h2>Historique des ventes</h2><div class="tablewrap"><table><thead><tr><th>Reçu</th><th>Date</th><th>Client</th><th>Type</th><th>Total</th><th>Payé</th><th>Solde dû</th><th>Action</th></tr></thead><tbody id="historyTable"></tbody></table></div>
 </section>
 
-<section id="account">
-<h2>Mon compte & Abonnement</h2>
+<section id="account" class="active">
+<h2>Mon compte & Abonnement SYSTEM PRO</h2>
+<div id="accGlobalNotice" class="hint hidden"></div>
 <div class="panel">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
 <div><strong id="accName">—</strong><div class="muted" id="accEmail" style="font-size:13px">—</div><div class="muted" id="accId" style="font-size:12px">ID : —</div></div>
-<span class="status-badge st-inactive" id="accStatusBadge">Inactif</span>
+<span class="status-badge st-inactive" id="accStatusBadge">Vérification…</span>
 </div>
 <div class="grid">
 <div class="metric"><span>Offre actuelle</span><strong id="accPlan" style="font-size:18px">—</strong></div>
 <div class="metric"><span>Montant</span><strong id="accAmount" style="font-size:18px">—</strong></div>
 <div class="metric"><span>Date d'expiration</span><strong id="accExpiry" style="font-size:18px">—</strong></div>
 </div>
-<p class="hint" id="accNote">Les 3 offres d'abonnement (1 250 GDS, 750 GDS / 30 jours, 10 000 GDS / 12 mois) et la demande via WhatsApp seront ajoutées à l'étape suivante.</p>
-<div class="actions"><button type="button" class="secondary" id="refreshAccountBtn">Actualiser mon statut</button></div>
+<div class="hint" id="accGateAlert" style="margin-top:14px">Chargement de votre statut d'abonnement…</div>
+<div class="actions">
+<button type="button" class="hidden" id="openPosAfterUnlockBtn">Ouvrir la Caisse & Gestion</button>
+<button type="button" class="secondary" id="refreshAccountBtn">Actualiser mon statut</button>
 </div>
+</div>
+
+<div class="panel" id="plansPanel">
+<h2 style="margin-top:0">Choisir une formule d’abonnement</h2>
+<p class="muted" style="margin-top:0">Le paiement n’est jamais validé automatiquement : envoyez votre demande puis contactez l’administrateur sur WhatsApp pour activation.</p>
+
+<div class="plan-grid" id="plansGrid">
+<button type="button" class="plan-card selected" data-plan="first">
+<span class="plan-tag">PLAN 1 • OBLIGATOIRE 1ER ACCÈS</span>
+<strong style="font-size:17px">Première souscription</strong>
+<div class="plan-price" id="priceLabelFirst">1 250 GDS</div>
+<small class="muted">Durée : 30 jours</small>
+<ul class="plan-perks">
+<li>Première souscription obligatoire d’un nouveau client</li>
+<li>Accès complet Caisse, Stock & Reçus 58 mm</li>
+<li>Fonctionnement en ligne & hors ligne (IndexedDB)</li>
+</ul>
+</button>
+
+<button type="button" class="plan-card" data-plan="renewal">
+<span class="plan-tag" style="background:#3b4960">PLAN 2 • RENOUVELLEMENT</span>
+<strong style="font-size:17px">Renouvellement mensuel</strong>
+<div class="plan-price" id="priceLabelRenewal">750 GDS</div>
+<small class="muted" id="renewalSubNote">Renouvellement tous les 30 jours</small>
+<ul class="plan-perks">
+<li>Prolonge votre accès complet pendant 30 jours</li>
+<li>Conservation de toutes vos ventes et stocks</li>
+<li>Support WhatsApp continu</li>
+</ul>
+</button>
+
+<button type="button" class="plan-card" data-plan="annual">
+<span class="plan-tag" style="background:#1c6b43">PLAN 3 • 12 MOIS</span>
+<strong style="font-size:17px">Abonnement annuel</strong>
+<div class="plan-price" id="priceLabelAnnual">10 000 GDS</div>
+<small class="muted">Durée : 12 mois (365 jours)</small>
+<ul class="plan-perks">
+<li>Accès complet pendant une année complète</li>
+<li>Tarif annuel avantageux en une fois</li>
+<li>Priorité d’assistance administrateur</li>
+</ul>
+</button>
+</div>
+
+<div class="formgrid">
+<div><label for="subRefInput">Référence ou commentaire paiement (facultatif)</label><input id="subRefInput" placeholder="Ex. MonCash ID ou message pour l'admin"></div>
+</div>
+<div id="subFeedback" class="hidden"></div>
+<div class="actions">
+<button type="button" id="requestSubBtn">Demander un abonnement</button>
+</div>
+
+<div id="whatsappBox" class="panel hidden" style="margin-top:14px;background:#112319;border-color:#266941">
+<strong style="color:#8af5b2;display:block;margin-bottom:6px">Finaliser le paiement avec l’administrateur</strong>
+<div class="muted" id="whatsappSummary" style="font-size:13px;margin-bottom:10px"></div>
+<a id="whatsappPayLink" class="btn whatsapp-btn hidden" target="_blank" rel="noopener noreferrer">Contacter l’administrateur sur WhatsApp</a>
+<div id="whatsappUnconfiguredMsg" class="hint hidden">Votre demande est bien enregistrée côté administrateur. Le numéro WhatsApp administrateur n’a pas encore été configuré dans les paramètres.</div>
+<div id="supportPhoneNote" class="muted hidden" style="font-size:12.5px;margin-top:8px"></div>
+</div>
+</div>
+
 <div class="panel">
-<h2>Historique des paiements</h2>
+<h2>Historique des paiements & demandes</h2>
 <div class="tablewrap"><table><thead><tr><th>Date</th><th>Offre</th><th>Montant</th><th>Méthode</th><th>Statut</th></tr></thead><tbody id="accPaymentsBody"><tr><td colspan="5" class="muted">Aucun paiement enregistré.</td></tr></tbody></table></div>
 </div>
 </section>
@@ -195,7 +270,14 @@ function save(ops){
  if(dbCtrl)dbCtrl.persistState(state,ops||[]).catch(()=>{});
  renderAll();
 }
-function page(name){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('active',s.id===name));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));if(name==='sales')renderSaleProducts()}
+window.__SYSTEM_PRO_UNLOCKED__=false;
+function page(name){
+ if(!window.__SYSTEM_PRO_UNLOCKED__&&name!=='account')name='account';
+ document.querySelectorAll('main section').forEach(s=>s.classList.toggle('active',s.id===name));
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+ if(name==='sales'&&window.__SYSTEM_PRO_UNLOCKED__)renderSaleProducts();
+}
+window.__SYSTEM_PRO_OPEN_PAGE__=page;
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));
 function genCode(){return 'SP-'+Date.now().toString().slice(-7)}
 function unitCost(p){return p.caseCost/Math.max(1,p.perCase)}
@@ -368,39 +450,163 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').cat
 })();
 </script>
 <script type="module">
-import { getAuthContext, fetchClientBundle, signOutUser } from "./js/supabase-client.js";
+import {
+  getAuthContext,
+  fetchClientBundle,
+  submitClientPaymentDb,
+  signOutUser
+} from "./js/supabase-client.js";
 
 const CLIENT_CACHE_KEY = "system_pro_client_cache_v1";
+const ADMIN_CFG_KEY = "system_pro_admin_config_v1";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+
+let currentCtx = null;
+let currentBundle = null;
+let selectedPlanKey = "first";
+let initialBootDone = false;
 
 function statusMeta(rawStatus, expiresAt) {
   const s = String(rawStatus || "inactive").toLowerCase();
   const expiredByDate = s === "active" && expiresAt && new Date(expiresAt).getTime() <= Date.now();
   const effective = expiredByDate ? "expired" : s;
   const map = {
-    active: { label: "Actif", cls: "st-active" },
-    pending: { label: "En attente", cls: "st-pending" },
-    verified: { label: "Paiement vérifié", cls: "st-active" },
-    expired: { label: "Expiré", cls: "st-expired" },
-    cut: { label: "Suspendu", cls: "st-cut" },
-    rejected: { label: "Refusé", cls: "st-rejected" },
-    inactive: { label: "Inactif", cls: "st-inactive" }
+    active: { label: "Actif", cls: "st-active", key: "active" },
+    pending: { label: "En attente", cls: "st-pending", key: "pending" },
+    verified: { label: "Paiement vérifié", cls: "st-pending", key: "verified" },
+    expired: { label: "Expiré", cls: "st-expired", key: "expired" },
+    cut: { label: "Suspendu", cls: "st-cut", key: "cut" },
+    rejected: { label: "Refusé", cls: "st-rejected", key: "rejected" },
+    inactive: { label: "Inactif", cls: "st-inactive", key: "inactive" }
   };
   return map[effective] || map.inactive;
 }
 
+function getLivePlans(bundle) {
+  const src = bundle?.plans || {};
+  return {
+    first: src.first || { key: "first", label: "Première souscription", durationDays: 30, htg: 1250 },
+    renewal: src.renewal || { key: "renewal", label: "Renouvellement mensuel", durationDays: 30, htg: 750 },
+    annual: src.annual || { key: "annual", label: "Abonnement annuel", durationDays: 365, htg: 10000 }
+  };
+}
+
+function getConfiguredContacts(bundle) {
+  let localCfg = {};
+  try { localCfg = JSON.parse(localStorage.getItem(ADMIN_CFG_KEY) || "null") || {}; } catch (_) {}
+  const waRaw = String(bundle?.pwaConfig?.whatsappNumber || localCfg.whatsappNumber || "").trim();
+  const supRaw = String(bundle?.pwaConfig?.supportPhone || localCfg.supportPhone || "").trim();
+  return {
+    waDigits: waRaw.replace(/[^\d]/g, ""),
+    supportPhone: supRaw
+  };
+}
+
+function showSubMsg(text, kind = "err") {
+  const el = $("subFeedback");
+  el.className = kind;
+  el.textContent = text;
+  el.classList.remove("hidden");
+}
+
+function updatePlanCards(bundle) {
+  const plans = getLivePlans(bundle);
+  const canRenew = Boolean(bundle?.hasPreviousApproved);
+  $("priceLabelFirst").textContent = `${Number(plans.first.htg).toLocaleString("fr-FR")} GDS`;
+  $("priceLabelRenewal").textContent = `${Number(plans.renewal.htg).toLocaleString("fr-FR")} GDS`;
+  $("priceLabelAnnual").textContent = `${Number(plans.annual.htg).toLocaleString("fr-FR")} GDS`;
+
+  const renewCard = document.querySelector('[data-plan="renewal"]');
+  if (renewCard) {
+    renewCard.disabled = !canRenew;
+    $("renewalSubNote").textContent = canRenew
+      ? "Renouvellement tous les 30 jours"
+      : "Réservé au renouvellement (après 1ère souscription)";
+  }
+  if (!canRenew && selectedPlanKey === "renewal") {
+    selectedPlanKey = "first";
+  }
+
+  document.querySelectorAll('#plansGrid [data-plan]').forEach((card) => {
+    card.classList.toggle("selected", card.dataset.plan === selectedPlanKey);
+  });
+}
+
+function renderWhatsappCta(bundle, rec, planKey, amountText) {
+  const plans = getLivePlans(bundle);
+  const plan = plans[planKey] || plans.first;
+  const amount = amountText || `${Number(plan.htg).toLocaleString("fr-FR")} GDS`;
+  const { waDigits, supportPhone } = getConfiguredContacts(bundle);
+
+  const msg = [
+    "Bonjour Administrateur SYSTEM PRO,",
+    "Je viens d'effectuer une demande d'abonnement :",
+    `- Client : ${rec.name}`,
+    `- Identifiant : ${rec.id} (${rec.email})`,
+    `- Plan choisi : ${plan.label}`,
+    `- Montant à payer : ${amount}`,
+    "Merci de vérifier et activer mon accès."
+  ].join("\n");
+
+  $("whatsappBox").classList.remove("hidden");
+  $("whatsappSummary").textContent = `Client : ${rec.name} (${rec.id}) • Offre : ${plan.label} • Montant : ${amount}`;
+
+  if (waDigits) {
+    $("whatsappPayLink").href = `https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}`;
+    $("whatsappPayLink").classList.remove("hidden");
+    $("whatsappUnconfiguredMsg").classList.add("hidden");
+  } else {
+    $("whatsappPayLink").classList.add("hidden");
+    $("whatsappUnconfiguredMsg").classList.remove("hidden");
+  }
+
+  if (supportPhone) {
+    $("supportPhoneNote").textContent = `Téléphone support configuré : ${supportPhone}`;
+    $("supportPhoneNote").classList.remove("hidden");
+  } else {
+    $("supportPhoneNote").classList.add("hidden");
+  }
+}
+
+function applySubscriptionLock(isActive) {
+  window.__SYSTEM_PRO_UNLOCKED__ = Boolean(isActive);
+  document.querySelectorAll('nav button[data-pos-tab="1"]').forEach((btn) => {
+    btn.classList.toggle("hidden", !isActive);
+  });
+  $("openPosAfterUnlockBtn").classList.toggle("hidden", !isActive);
+
+  if (isActive) {
+    if (!initialBootDone) {
+      initialBootDone = true;
+      if (typeof window.__SYSTEM_PRO_OPEN_PAGE__ === "function") {
+        window.__SYSTEM_PRO_OPEN_PAGE__("dashboard");
+      }
+    }
+  } else {
+    initialBootDone = true;
+    if (typeof window.__SYSTEM_PRO_OPEN_PAGE__ === "function") {
+      window.__SYSTEM_PRO_OPEN_PAGE__("account");
+    }
+  }
+}
+
 function renderClientAccount(bundle, user) {
+  currentBundle = bundle;
   const rec = bundle?.clientRecord || {
     id: user?.id || "—",
     name: user?.user_metadata?.full_name || user?.email || "Client",
     email: user?.email || "—",
+    planKey: null,
     planLabel: "Aucun plan",
     status: "inactive",
     amountLabel: "—",
     expiresAt: null
   };
   const st = statusMeta(rec.status, rec.expiresAt);
+  const maintenance = Boolean(bundle?.pwaConfig?.maintenanceMode);
+  const isUnlocked = st.key === "active" && !maintenance;
+
   $("clientHeaderSub").textContent = `Client : ${rec.name} • Statut : ${st.label}`;
   $("dashClientName").textContent = `SYSTEM PRO — ${rec.name}`;
   $("accName").textContent = rec.name;
@@ -412,14 +618,47 @@ function renderClientAccount(bundle, user) {
   $("accAmount").textContent = rec.amountLabel || "—";
   $("accExpiry").textContent = rec.expiresAt ? new Date(rec.expiresAt).toLocaleDateString("fr-FR") : "—";
 
+  const noticeEl = $("accGlobalNotice");
+  if (maintenance) {
+    noticeEl.textContent = "Maintenance système en cours : les fonctionnalités sont temporairement en pause.";
+    noticeEl.classList.remove("hidden");
+  } else if (bundle?.pwaConfig?.globalNotice) {
+    noticeEl.textContent = bundle.pwaConfig.globalNotice;
+    noticeEl.classList.remove("hidden");
+  } else {
+    noticeEl.classList.add("hidden");
+  }
+
+  const gateMessages = {
+    active: "Abonnement ACTIF : toutes les fonctionnalités commerciales (Caisse, Stock, Reçus 58 mm, Historique, Sauvegarde) sont débloquées.",
+    pending: "Demande enregistrée (Statut : En attente). Finalisez le paiement sur WhatsApp puis attendez la validation de l'administrateur.",
+    verified: "Paiement vérifié par l'administrateur : activation finale imminente. Cliquez sur Actualiser dans quelques instants.",
+    expired: "Votre abonnement est EXPIRÉ. Choisissez un plan ci-dessous et envoyez une demande de renouvellement pour réactiver votre accès.",
+    rejected: "Votre dernière demande a été REFUSÉE. Sélectionnez une offre ci-dessous pour soumettre une nouvelle demande ou contactez l'administrateur.",
+    cut: "Votre accès a été SUSPENDU par l'administrateur. Contactez-le sur WhatsApp pour plus d'informations.",
+    inactive: "Votre compte est bien créé. Pour accéder à l'application commerciale, choisissez votre première souscription (1 250 GDS) ci-dessous et demandez votre activation."
+  };
+  $("accGateAlert").textContent = gateMessages[st.key] || gateMessages.inactive;
+
+  updatePlanCards(bundle);
+
+  if (st.key === "pending" || st.key === "verified") {
+    renderWhatsappCta(bundle, rec, rec.planKey || "first", rec.amountLabel);
+  } else if (st.key === "active") {
+    $("whatsappBox").classList.add("hidden");
+  }
+
   const payments = Array.isArray(bundle?.payments) ? bundle.payments : [];
   $("accPaymentsBody").innerHTML = payments.length
     ? payments.map((p) => {
         const pst = statusMeta(p.status);
         const dt = p.created_at ? new Date(p.created_at).toLocaleDateString("fr-FR") : "—";
-        return `<tr><td>${esc(dt)}</td><td>${esc(p.plan_key || "—")}</td><td>${esc(p.amount_label || "—")}</td><td>${esc(p.provider || "—")}</td><td><span class="status-badge ${pst.cls}">${esc(pst.label)}</span></td></tr>`;
+        const planTitle = getLivePlans(bundle)[p.plan_key]?.label || p.plan_key || "—";
+        return `<tr><td>${esc(dt)}</td><td>${esc(planTitle)}</td><td>${esc(p.amount_label || "—")}</td><td>${esc(p.provider || "—")}</td><td><span class="status-badge ${pst.cls}">${esc(pst.label)}</span></td></tr>`;
       }).join("")
     : '<tr><td colspan="5" class="muted">Aucun paiement enregistré.</td></tr>';
+
+  applySubscriptionLock(isUnlocked);
 }
 
 async function verifyClientSession() {
@@ -427,6 +666,7 @@ async function verifyClientSession() {
     try {
       const cached = JSON.parse(localStorage.getItem(CLIENT_CACHE_KEY) || "null");
       if (cached && cached.user) {
+        currentCtx = { user: cached.user, isAdmin: false };
         renderClientAccount(cached.bundle, cached.user);
         return;
       }
@@ -445,6 +685,7 @@ async function verifyClientSession() {
       window.location.replace("./admin.html");
       return;
     }
+    currentCtx = ctx;
     const bundle = await fetchClientBundle(ctx.user);
     try {
       localStorage.setItem(CLIENT_CACHE_KEY, JSON.stringify({
@@ -458,6 +699,7 @@ async function verifyClientSession() {
     try {
       const cached = JSON.parse(localStorage.getItem(CLIENT_CACHE_KEY) || "null");
       if (cached && cached.user) {
+        currentCtx = { user: cached.user, isAdmin: false };
         renderClientAccount(cached.bundle, cached.user);
         return;
       }
@@ -466,6 +708,62 @@ async function verifyClientSession() {
   }
 }
 
+$("plansGrid").addEventListener("click", (e) => {
+  const card = e.target.closest("[data-plan]");
+  if (!card || card.disabled) return;
+  selectedPlanKey = card.dataset.plan;
+  updatePlanCards(currentBundle);
+});
+
+$("requestSubBtn").addEventListener("click", async () => {
+  $("subFeedback").className = "hidden";
+  if (!navigator.onLine) {
+    showSubMsg("Connexion Internet requise pour envoyer une demande d’abonnement.", "err");
+    return;
+  }
+  if (!currentCtx?.user) {
+    window.location.replace("./");
+    return;
+  }
+  const btn = $("requestSubBtn");
+  btn.disabled = true;
+  btn.textContent = "Enregistrement de la demande…";
+  try {
+    const plans = getLivePlans(currentBundle);
+    const chosen = selectedPlanKey;
+    const txRef = $("subRefInput").value.trim();
+    const rec = currentBundle?.clientRecord || {
+      id: currentCtx.user.id,
+      name: currentCtx.user.user_metadata?.full_name || currentCtx.user.email,
+      email: currentCtx.user.email
+    };
+
+    const res = await submitClientPaymentDb(
+      currentCtx.user.id,
+      chosen,
+      txRef,
+      currentCtx.user.email,
+      rec.name,
+      plans
+    );
+
+    $("subRefInput").value = "";
+    await verifyClientSession();
+    renderWhatsappCta(currentBundle, rec, chosen, res.amountLabel);
+    showSubMsg("Demande enregistrée (En attente). Cliquez sur le bouton WhatsApp ci-dessous pour contacter l’administrateur.", "ok");
+  } catch (err) {
+    showSubMsg(err?.message || "Impossible d’enregistrer la demande.", "err");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Demander un abonnement";
+  }
+});
+
+$("openPosAfterUnlockBtn").addEventListener("click", () => {
+  if (window.__SYSTEM_PRO_UNLOCKED__ && typeof window.__SYSTEM_PRO_OPEN_PAGE__ === "function") {
+    window.__SYSTEM_PRO_OPEN_PAGE__("dashboard");
+  }
+});
 $("refreshAccountBtn").addEventListener("click", verifyClientSession);
 $("logoutClientBtn").addEventListener("click", async () => {
   try { localStorage.removeItem(CLIENT_CACHE_KEY); } catch (_) {}
