@@ -13,6 +13,8 @@
     shopExtra: '',
     thanks: 'Merci pour votre confiance !',
     lastType: 'detail',
+    customCategories: [],
+    weekStartDay: null,
     updatedAt: ''
   });
 
@@ -50,6 +52,19 @@
     s.shopExtra = String(s.shopExtra || '').trim();
     s.thanks = String(s.thanks || DEFAULT_SETTINGS.thanks);
     s.lastType = s.lastType === 'gros' ? 'gros' : 'detail';
+    const rawCats = Array.isArray(s.customCategories) ? s.customCategories : [];
+    const catSeen = new Set();
+    s.customCategories = [];
+    rawCats.forEach(function (c) {
+      const clean = String(c || '').trim();
+      const key = clean.toLowerCase();
+      if (clean && !catSeen.has(key)) {
+        catSeen.add(key);
+        s.customCategories.push(clean);
+      }
+    });
+    const wsd = s.weekStartDay === null || s.weekStartDay === undefined || s.weekStartDay === '' ? null : Number(s.weekStartDay);
+    s.weekStartDay = Number.isInteger(wsd) && wsd >= 0 && wsd <= 6 ? wsd : null;
     s.updatedAt = s.updatedAt || '';
     return s;
   }
@@ -741,6 +756,20 @@
       readAll: async function () {
         const db = await getDb();
         return readAllFromDb(db);
+      },
+      saveMeta: async function (key, value) {
+        if (!hasIndexedDB() && !opts.indexedDB) return;
+        const db = await getDb();
+        const tx = db.transaction('meta', 'readwrite');
+        tx.objectStore('meta').put({ key: String(key), value: value });
+        await txDone(tx);
+      },
+      readMeta: async function (key) {
+        if (!hasIndexedDB() && !opts.indexedDB) return null;
+        const db = await getDb();
+        const tx = db.transaction('meta', 'readonly');
+        const row = await reqToPromise(tx.objectStore('meta').get(String(key)));
+        return row ? row.value : null;
       }
     };
   }

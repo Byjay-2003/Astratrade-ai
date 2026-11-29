@@ -111,8 +111,9 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 <div class="metric"><span>Total achats marchandises</span><strong id="dPurchases">0 HTG</strong></div>
 <div class="metric"><span>Rentabilité / capital</span><strong id="dRoi">0 %</strong></div>
 <div class="metric"><span>Revenu du jour</span><strong id="dToday">0 HTG</strong></div>
+<div class="metric"><span>Abonnement • Temps restant</span><strong id="dSubRemaining">—</strong></div>
 </div>
-<div class="panel"><h2>Aperçu des 7 derniers jours</h2><div id="weekBars" class="week-bars"></div></div>
+<div class="panel"><h2 id="weekChartTitle">Aperçu des 7 jours</h2><div class="muted" id="weekChartMeta" style="font-size:12px;margin:-8px 0 8px">Cycle 7 jours • Réinitialisation à 00h00</div><div id="weekBars" class="week-bars"></div></div>
 <div class="actions"><button id="exportCsv">Exporter CSV</button><button id="reportPdf">Rapport PDF</button></div>
 <p class="hint">Mode Offline-First (IndexedDB + sauvegarde locale) : vos ventes, produits et reçus fonctionnent hors ligne sans perte de données et se synchronisent automatiquement dès le retour de la connexion.</p>
 </section>
@@ -123,7 +124,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 <div class="formgrid">
 <div><label>Nom du produit</label><input id="pName" placeholder="Ex. Coca-Cola"></div>
 <div><label>Code automatique</label><input id="pCode" placeholder="Généré automatiquement" readonly></div>
-<div><label>Catégorie</label><select id="pCategory"><option value="">Choisir une catégorie</option><option>Produits alimentaires</option><option>Cosmétiques</option><option>Boissons</option><option>Produits mécaniques</option><option>Produits électroniques</option></select></div>
+<div><label>Catégorie</label><div style="display:flex;gap:6px;align-items:stretch"><select id="pCategory"><option value="">Choisir une catégorie</option><option>Produits alimentaires</option><option>Cosmétiques</option><option>Boissons</option><option>Produits mécaniques</option><option>Produits électroniques</option></select><button type="button" class="secondary" id="toggleNewCatBtn" style="min-height:46px;padding:0 12px;white-space:nowrap" title="Ajouter une nouvelle catégorie">+ Catégorie</button></div><div id="newCatRow" class="hidden" style="display:flex;gap:6px;margin-top:6px"><input id="newCatInput" placeholder="Ex. Vêtements, Quincaillerie…"><button type="button" id="addCustomCatBtn" style="min-height:46px;padding:0 12px;white-space:nowrap">Ajouter</button></div></div>
 <div><label>Prix d'achat d'une caisse (HTG)</label><input id="pCaseCost" type="number" min="0" step="any"></div>
 <div><label>Unités dans une caisse</label><input id="pPerCase" type="number" min="1" step="1" placeholder="Ex. 12"></div>
 <div><label>Prix de vente d'une caisse (HTG)</label><input id="pCasePrice" type="number" min="0" step="any"></div>
@@ -165,6 +166,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 <div class="metric"><span>Offre actuelle</span><strong id="accPlan" style="font-size:18px">—</strong></div>
 <div class="metric"><span>Montant</span><strong id="accAmount" style="font-size:18px">—</strong></div>
 <div class="metric"><span>Date d'expiration</span><strong id="accExpiry" style="font-size:18px">—</strong></div>
+<div class="metric"><span>Temps restant</span><strong id="accRemaining" style="font-size:18px">—</strong></div>
 </div>
 <div class="hint" id="accGateAlert" style="margin-top:14px">Chargement de votre statut d'abonnement…</div>
 <div class="actions">
@@ -259,7 +261,8 @@ let state;
 try{state=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){state=null}
 if(!state||!Array.isArray(state.products)||!Array.isArray(state.sales)) state={products:[],sales:[],deletedProducts:[],settings:{business:'',shopPhone:'',shopAddress:'',shopExtra:'',thanks:'Merci pour votre confiance !',lastType:'detail'}};
 state.deletedProducts=Array.isArray(state.deletedProducts)?state.deletedProducts:[];
-state.settings=Object.assign({business:'',shopPhone:'',shopAddress:'',shopExtra:'',thanks:'Merci pour votre confiance !',lastType:'detail'},state.settings||{});
+state.settings=Object.assign({business:'',shopPhone:'',shopAddress:'',shopExtra:'',thanks:'Merci pour votre confiance !',lastType:'detail',customCategories:[],weekStartDay:null},state.settings||{});
+if(!Array.isArray(state.settings.customCategories)) state.settings.customCategories=[];
 if(['BYJAY SYSTÈME PRO','SYSTEM PRO'].includes(String(state.settings.business||'').trim().toUpperCase())) state.settings.business='';
 let cart=[];
 const money=n=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(n)||0)+' HTG';
@@ -279,22 +282,53 @@ function page(name){
 }
 window.__SYSTEM_PRO_OPEN_PAGE__=page;
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));
+const BASE_CATEGORIES=['Produits alimentaires','Cosmétiques','Boissons','Produits mécaniques','Produits électroniques'];
+function allCategories(extraCat){
+ const list=[], seen=new Set();
+ const pushCat=c=>{const v=String(c||'').trim(),k=v.toLowerCase();if(v&&!seen.has(k)){seen.add(k);list.push(v);}};
+ BASE_CATEGORIES.forEach(pushCat);
+ (state.settings.customCategories||[]).forEach(pushCat);
+ (state.products||[]).forEach(p=>pushCat(p.category));
+ if(extraCat)pushCat(extraCat);
+ return list;
+}
+function renderCategoryOptions(selectedValue){
+ const sel=$('pCategory'), keep=selectedValue!==undefined?selectedValue:sel.value;
+ const cats=allCategories(keep);
+ sel.innerHTML='<option value="">Choisir une catégorie</option>'+cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')+'<option value="__new__">+ Ajouter une catégorie…</option>';
+ if(keep&&cats.includes(keep))sel.value=keep;else sel.value='';
+}
+function addCustomCategory(){
+ const raw=$('newCatInput').value.trim();
+ if(!raw){alert('Entrez le nom de la nouvelle catégorie.');return}
+ if(!Array.isArray(state.settings.customCategories))state.settings.customCategories=[];
+ if(!allCategories().some(c=>c.toLowerCase()===raw.toLowerCase())){
+  state.settings.customCategories.push(raw);
+  state.settings.updatedAt=new Date().toISOString();
+  save([{opId:'settings:app_settings',type:'UPDATE_SETTINGS',entityType:'settings',entityId:'app_settings',payload:state.settings,updatedAt:state.settings.updatedAt}]);
+ }
+ $('newCatInput').value='';$('newCatRow').classList.add('hidden');renderCategoryOptions(raw);
+}
+$('toggleNewCatBtn').addEventListener('click',()=>{$('newCatRow').classList.toggle('hidden');if(!$('newCatRow').classList.contains('hidden'))$('newCatInput').focus()});
+$('addCustomCatBtn').addEventListener('click',addCustomCategory);
+$('newCatInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addCustomCategory()}});
+$('pCategory').addEventListener('change',()=>{if($('pCategory').value==='__new__'){$('pCategory').value='';$('newCatRow').classList.remove('hidden');$('newCatInput').focus()}});
 function genCode(){return 'SP-'+Date.now().toString().slice(-7)}
 function unitCost(p){return p.caseCost/Math.max(1,p.perCase)}
 function previewCost(){let c=+$('pCaseCost').value||0,n=+$('pPerCase').value||0;$('unitCostPreview').textContent=n>0?'Prix d’achat par unité : '+money(c/n):'Prix d’achat par unité : —'}
 ['pCaseCost','pPerCase'].forEach(id=>$(id).addEventListener('input',previewCost));
-function clearProduct(){['pId','pName','pCode','pCategory','pCaseCost','pPerCase','pCasePrice','pUnitPrice'].forEach(id=>$(id).value='');$('pCases').value=0;$('pMin').value=2;previewCost()}
+function clearProduct(){['pId','pName','pCode','pCategory','pCaseCost','pPerCase','pCasePrice','pUnitPrice'].forEach(id=>$(id).value='');$('pCases').value=0;$('pMin').value=2;$('newCatRow').classList.add('hidden');previewCost()}
 function saveProduct(){
- let name=$('pName').value.trim(),per=+$('pPerCase').value,cost=+$('pCaseCost').value,casePrice=+$('pCasePrice').value,unitPrice=+$('pUnitPrice').value,cases=+$('pCases').value;
- if(!name||!$('pCategory').value||per<1||cost<0||casePrice<0||unitPrice<0||!$('pPerCase').value||!$('pCaseCost').value||!$('pCasePrice').value||!$('pUnitPrice').value){alert('Remplissez le nom, la catégorie, les prix et le nombre d’unités par caisse.');return}
+ let name=$('pName').value.trim(),cat=$('pCategory').value.trim(),per=+$('pPerCase').value,cost=+$('pCaseCost').value,casePrice=+$('pCasePrice').value,unitPrice=+$('pUnitPrice').value,cases=+$('pCases').value;
+ if(!name||!cat||cat==='__new__'||per<1||cost<0||casePrice<0||unitPrice<0||!$('pPerCase').value||!$('pCaseCost').value||!$('pCasePrice').value||!$('pUnitPrice').value){alert('Remplissez le nom, la catégorie, les prix et le nombre d’unités par caisse.');return}
  let old=state.products.find(p=>p.id===$('pId').value);
  let now=new Date().toISOString();
- let p={id:old?.id||uid(),name,code:old?.code||genCode(),category:$('pCategory').value,caseCost:cost,perCase:per,casePrice,unitPrice,stock:old?old.stock+cases*per:cases*per,min:+$('pMin').value||0,version:(old?.version||0)+1,updatedAt:now};
+ let p={id:old?.id||uid(),name,code:old?.code||genCode(),category:cat,caseCost:cost,perCase:per,casePrice,unitPrice,stock:old?old.stock+cases*per:cases*per,min:+$('pMin').value||0,version:(old?.version||0)+1,updatedAt:now};
  state.deletedProducts=(state.deletedProducts||[]).filter(d=>d.id!==p.id);
  if(old)state.products=state.products.map(x=>x.id===p.id?p:x);else state.products.push(p);
  clearProduct();save([{opId:'upsert_prod:'+p.id,type:'UPSERT_PRODUCT',entityType:'product',entityId:p.id,payload:p,updatedAt:now}]);alert('Produit enregistré. Code : '+p.code);
 }
-function editProduct(id){let p=state.products.find(x=>x.id===id);if(!p)return;$('pId').value=p.id;$('pName').value=p.name;$('pCode').value=p.code;$('pCategory').value=p.category;$('pCaseCost').value=p.caseCost;$('pPerCase').value=p.perCase;$('pCasePrice').value=p.casePrice;$('pUnitPrice').value=p.unitPrice;$('pCases').value=0;$('pMin').value=p.min;previewCost();page('products');window.scrollTo(0,0)}
+function editProduct(id){let p=state.products.find(x=>x.id===id);if(!p)return;renderCategoryOptions(p.category);$('pId').value=p.id;$('pName').value=p.name;$('pCode').value=p.code;$('pCategory').value=p.category;$('pCaseCost').value=p.caseCost;$('pPerCase').value=p.perCase;$('pCasePrice').value=p.casePrice;$('pUnitPrice').value=p.unitPrice;$('pCases').value=0;$('pMin').value=p.min;previewCost();page('products');window.scrollTo(0,0)}
 function deleteProduct(id){if(!confirm('Supprimer ce produit ?'))return;let now=new Date().toISOString();state.products=state.products.filter(p=>p.id!==id);state.deletedProducts=(state.deletedProducts||[]).filter(d=>d.id!==id);state.deletedProducts.push({id,deletedAt:now});save([{opId:'del_prod:'+id+':'+Date.now(),type:'DELETE_PRODUCT',entityType:'product',entityId:id,payload:{id,deletedAt:now},updatedAt:now}])}
 function renderProducts(){let q=$('searchProduct').value.toLowerCase();$('productTable').innerHTML=state.products.filter(p=>(p.name+' '+p.code+' '+p.category).toLowerCase().includes(q)).map(p=>`<tr><td>${esc(p.name)}<br><small>${esc(p.category)}</small></td><td>${esc(p.code)}</td><td>${money(p.caseCost)}</td><td>${money(p.casePrice)}</td><td>${money(p.unitPrice)}</td><td>${p.stock}${p.stock<=p.min?' ⚠️':''}</td><td><button data-edit="${p.id}">Modifier</button> <button class="danger" data-delete="${p.id}">Supprimer</button></td></tr>`).join('')||'<tr><td colspan="7">Aucun produit enregistré.</td></tr>'}
 $('productTable').addEventListener('click',e=>{let ed=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');if(ed)editProduct(ed.dataset.edit);if(del)deleteProduct(del.dataset.delete)});
@@ -370,21 +404,47 @@ $('finishSale').addEventListener('click',finishSale);$('emptyCart').addEventList
 function renderHistory(){$('historyTable').innerHTML=state.sales.map(s=>`<tr><td>${s.number}</td><td>${s.date}</td><td>${esc(s.client||'—')}</td><td>${s.type==='gros'?'En gros':'En détail'}</td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(s.balance)}</td><td><button data-receipt="${s.id}">Reçu</button></td></tr>`).join('')||'<tr><td colspan="8">Aucune vente.</td></tr>'}
 $('historyTable').addEventListener('click',e=>{let b=e.target.closest('[data-receipt]');if(!b)return;let s=state.sales.find(x=>x.id===b.dataset.receipt);if(s){page('sales');$('receiptArea').innerHTML=receiptHTML(s)}});
 function saleDate(s){if(s.createdAt){let d=new Date(s.createdAt);if(!isNaN(d))return d}return new Date()}
+function getWeekStartDay(){
+ if(Number.isInteger(state.settings.weekStartDay)&&state.settings.weekStartDay>=0&&state.settings.weekStartDay<=6)return state.settings.weekStartDay;
+ if(state.sales.length){
+  let oldest=state.sales.reduce((min,s)=>{let t=saleDate(s).getTime();return t<min?t:min},Infinity);
+  if(Number.isFinite(oldest)){state.settings.weekStartDay=new Date(oldest).getDay();return state.settings.weekStartDay;}
+ }
+ return new Date().getDay();
+}
 function renderDashboard(){
+ let now=new Date();
  let rev=state.sales.reduce((a,s)=>a+s.total,0);
  let profit=state.sales.reduce((a,s)=>a+s.items.reduce((b,i)=>b+(i.price-i.cost)*i.qty,0),0);
  let stock=state.products.reduce((a,p)=>a+unitCost(p)*p.stock,0);
  let qty=state.products.reduce((a,p)=>a+p.stock,0);
  let soldCost=state.sales.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.cost*i.qty,0),0);
  let purchases=stock+soldCost;
- let todayKey=new Date().toLocaleDateString('en-CA');
+ let todayKey=now.toLocaleDateString('en-CA');
  let today=state.sales.filter(s=>saleDate(s).toLocaleDateString('en-CA')===todayKey).reduce((a,s)=>a+s.total,0);
  $('dRevenue').textContent=money(rev);$('dProfit').textContent=money(profit);$('dStock').textContent=money(stock);$('dQty').textContent=qty;
  $('dPurchases').textContent=money(purchases);$('dRoi').textContent=(purchases>0?(profit/purchases*100):0).toFixed(1)+' %';$('dToday').textContent=money(today);
- let days=[];for(let n=6;n>=0;n--){let d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-n);let key=d.toLocaleDateString('en-CA');let value=state.sales.filter(s=>saleDate(s).toLocaleDateString('en-CA')===key).reduce((a,s)=>a+s.total,0);days.push({label:d.toLocaleDateString('fr-FR',{weekday:'short'}),value})}
+
+ // Cycle fixe de 7 jours (ex. Jeu -> Mer) réinitialisé à 00h00 au début du nouveau cycle
+ const startWd=getWeekStartDay();
+ const today0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ const diffDays=(today0.getDay()-startWd+7)%7;
+ const cycleStart=new Date(today0.getFullYear(),today0.getMonth(),today0.getDate()-diffDays);
+ const cycleEnd=new Date(cycleStart.getFullYear(),cycleStart.getMonth(),cycleStart.getDate()+6);
+ const fmtShort=d=>d.toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit'});
+ if($('weekChartMeta'))$('weekChartMeta').textContent=`Cycle 7 jours (${fmtShort(cycleStart)} → ${fmtShort(cycleEnd)}) • Vente du jour remise à 0 à 00h00`;
+
+ let days=[];
+ for(let n=0;n<7;n++){
+  let d=new Date(cycleStart.getFullYear(),cycleStart.getMonth(),cycleStart.getDate()+n);
+  let key=d.toLocaleDateString('en-CA');
+  let value=state.sales.filter(s=>saleDate(s).toLocaleDateString('en-CA')===key).reduce((a,s)=>a+s.total,0);
+  days.push({label:d.toLocaleDateString('fr-FR',{weekday:'short'}),value});
+ }
  let max=Math.max(1,...days.map(x=>x.value));
  $('weekBars').innerHTML=days.map(x=>`<div class="daybar"><b>${x.value?money(x.value):'0'}</b><div class="bar" style="height:${Math.max(2,x.value/max*115)}px"></div><small>${x.label}</small></div>`).join('');
 }
+window.__SYSTEM_PRO_REFRESH_DASHBOARD__=renderDashboard;
 
 function exportCSV(){
  const rows=[['Numero reçu','Date','Client','Type','Produit','Quantité','Unité','Prix unitaire','Total ligne','Montant payé','Solde dû']];
@@ -406,7 +466,7 @@ function printPDFReport(){
 }
 $('exportCsv').addEventListener('click',exportCSV);
 $('reportPdf').addEventListener('click',printPDFReport);
-function renderAll(){renderProducts();renderSaleProducts();renderCart();renderHistory();renderDashboard();const bizVal=(state.settings.business||'').trim()||(window.__SYSTEM_PRO_CLIENT_BIZ__||'');$('businessName').value=bizVal;$('shopPhone').value=state.settings.shopPhone||'';$('shopAddress').value=state.settings.shopAddress||'';$('shopExtra').value=state.settings.shopExtra||'';$('thanks').value=state.settings.thanks}
+function renderAll(){renderCategoryOptions();renderProducts();renderSaleProducts();renderCart();renderHistory();renderDashboard();const bizVal=(state.settings.business||'').trim()||(window.__SYSTEM_PRO_CLIENT_BIZ__||'');$('businessName').value=bizVal;$('shopPhone').value=state.settings.shopPhone||'';$('shopAddress').value=state.settings.shopAddress||'';$('shopExtra').value=state.settings.shopExtra||'';$('thanks').value=state.settings.thanks}
 window.__SYSTEM_PRO_SET_BIZ_DEFAULT__=name=>{window.__SYSTEM_PRO_CLIENT_BIZ__=String(name||'').trim();if(!state.settings.business&&window.__SYSTEM_PRO_CLIENT_BIZ__){state.settings.business=window.__SYSTEM_PRO_CLIENT_BIZ__;renderAll();}};
 $('saveSettings').addEventListener('click',()=>{let now=new Date().toISOString();state.settings.business=$('businessName').value.trim();state.settings.shopPhone=$('shopPhone').value.trim();state.settings.shopAddress=$('shopAddress').value.trim();state.settings.shopExtra=$('shopExtra').value.trim();state.settings.thanks=$('thanks').value;state.settings.updatedAt=now;save([{opId:'settings:app_settings',type:'UPDATE_SETTINGS',entityType:'settings',entityId:'app_settings',payload:state.settings,updatedAt:now}]);alert('Paramètres enregistrés.')});
 $('exportData').addEventListener('click',()=>{let blob=new Blob([JSON.stringify({products:state.products,sales:state.sales,settings:state.settings,exportedAt:new Date().toISOString(),version:'V40'},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='SYSTEM_PRO_SAUVEGARDE.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
@@ -432,6 +492,19 @@ if($('netStatusPill'))$('netStatusPill').addEventListener('click',triggerManualS
 if($('syncNowBtn'))$('syncNowBtn').addEventListener('click',triggerManualSync);
 window.addEventListener('pagehide',()=>{try{localStorage.setItem(KEY,JSON.stringify({products:state.products,sales:state.sales,settings:state.settings}))}catch(_){}});
 renderAll();updateTotals();renderSyncStatus();
+let lastDayKey=new Date().toLocaleDateString('en-CA');
+function checkMidnightReset(){
+ const cur=new Date().toLocaleDateString('en-CA');
+ if(cur!==lastDayKey){lastDayKey=cur;renderDashboard();}
+}
+function scheduleNextMidnight(){
+ const now=new Date(), next=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,1);
+ setTimeout(()=>{checkMidnightReset();scheduleNextMidnight();},Math.max(1000,next.getTime()-now.getTime()));
+}
+scheduleNextMidnight();
+setInterval(checkMidnightReset,15000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkMidnightReset()});
+window.__SYSTEM_PRO_DBCTRL__=dbCtrl;
 if(dbCtrl){
  dbCtrl.onStatus(renderSyncStatus);
  dbCtrl.onExternalStateChange(fresh=>{
@@ -485,6 +558,52 @@ function statusMeta(rawStatus, expiresAt) {
     inactive: { label: "Inactif", cls: "st-inactive", key: "inactive" }
   };
   return map[effective] || map.inactive;
+}
+
+function formatRemainingTime(rawStatus, expiresAt) {
+  const st = statusMeta(rawStatus, expiresAt);
+  if (st.key !== "active") return st.label;
+  if (!expiresAt) return "Actif (Illimité)";
+  const diff = new Date(expiresAt).getTime() - Date.now();
+  if (diff <= 0) return "Expiré";
+  const days = Math.floor(diff / 86400000);
+  const hours = Math.floor((diff % 86400000) / 3600000);
+  const mins = Math.floor((diff % 3600000) / 60000);
+  if (days >= 1) return `${days} j ${hours} h`;
+  return `${hours} h ${String(mins).padStart(2, "0")} min`;
+}
+
+function withTimeout(promise, ms = 5000) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))
+  ]);
+}
+
+async function readOfflineClientCache() {
+  try {
+    const raw = localStorage.getItem(CLIENT_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.user) return parsed;
+    }
+  } catch (_) {}
+  try {
+    if (window.__SYSTEM_PRO_DBCTRL__?.readMeta) {
+      const idbCached = await window.__SYSTEM_PRO_DBCTRL__.readMeta("clientSessionCache");
+      if (idbCached && idbCached.user) return idbCached;
+    }
+  } catch (_) {}
+  return null;
+}
+
+async function writeOfflineClientCache(payload) {
+  try { localStorage.setItem(CLIENT_CACHE_KEY, JSON.stringify(payload)); } catch (_) {}
+  try {
+    if (window.__SYSTEM_PRO_DBCTRL__?.saveMeta) {
+      await window.__SYSTEM_PRO_DBCTRL__.saveMeta("clientSessionCache", payload);
+    }
+  } catch (_) {}
 }
 
 function getLivePlans(bundle) {
@@ -628,6 +747,9 @@ function renderClientAccount(bundle, user) {
   $("accPlan").textContent = rec.planLabel || "Aucun plan";
   $("accAmount").textContent = rec.amountLabel || "—";
   $("accExpiry").textContent = rec.expiresAt ? new Date(rec.expiresAt).toLocaleDateString("fr-FR") : "—";
+  const remText = formatRemainingTime(rec.status, rec.expiresAt);
+  if ($("accRemaining")) $("accRemaining").textContent = remText;
+  if ($("dSubRemaining")) $("dSubRemaining").textContent = remText;
 
   const noticeEl = $("accGlobalNotice");
   if (maintenance) {
@@ -676,20 +798,18 @@ function renderClientAccount(bundle, user) {
 
 async function verifyClientSession() {
   if (!navigator.onLine) {
-    try {
-      const cached = JSON.parse(localStorage.getItem(CLIENT_CACHE_KEY) || "null");
-      if (cached && cached.user) {
-        currentCtx = { user: cached.user, isAdmin: false };
-        renderClientAccount(cached.bundle, cached.user);
-        return;
-      }
-    } catch (_) {}
+    const cached = await readOfflineClientCache();
+    if (cached && cached.user) {
+      currentCtx = { user: cached.user, isAdmin: false };
+      renderClientAccount(cached.bundle, cached.user);
+      return;
+    }
     window.location.replace("./");
     return;
   }
 
   try {
-    const ctx = await getAuthContext();
+    const ctx = await withTimeout(getAuthContext(), 5000);
     if (!ctx.user) {
       window.location.replace("./");
       return;
@@ -699,27 +819,34 @@ async function verifyClientSession() {
       return;
     }
     currentCtx = ctx;
-    const bundle = await fetchClientBundle(ctx.user);
-    try {
-      localStorage.setItem(CLIENT_CACHE_KEY, JSON.stringify({
-        user: { id: ctx.user.id, email: ctx.user.email, user_metadata: ctx.user.user_metadata },
-        bundle,
-        cachedAt: new Date().toISOString()
-      }));
-    } catch (_) {}
+    const bundle = await withTimeout(fetchClientBundle(ctx.user), 5000);
+    await writeOfflineClientCache({
+      user: { id: ctx.user.id, email: ctx.user.email, user_metadata: ctx.user.user_metadata },
+      bundle,
+      cachedAt: new Date().toISOString()
+    });
     renderClientAccount(bundle, ctx.user);
   } catch (_) {
-    try {
-      const cached = JSON.parse(localStorage.getItem(CLIENT_CACHE_KEY) || "null");
-      if (cached && cached.user) {
-        currentCtx = { user: cached.user, isAdmin: false };
-        renderClientAccount(cached.bundle, cached.user);
-        return;
-      }
-    } catch (_) {}
+    const cached = await readOfflineClientCache();
+    if (cached && cached.user) {
+      currentCtx = { user: cached.user, isAdmin: false };
+      renderClientAccount(cached.bundle, cached.user);
+      return;
+    }
     window.location.replace("./");
   }
 }
+
+setInterval(() => {
+  if (!currentBundle?.clientRecord || !currentCtx?.user) return;
+  const rec = currentBundle.clientRecord;
+  const rem = formatRemainingTime(rec.status, rec.expiresAt);
+  if ($("dSubRemaining")) $("dSubRemaining").textContent = rem;
+  if ($("accRemaining")) $("accRemaining").textContent = rem;
+  if (rec.status === "active" && rec.expiresAt && new Date(rec.expiresAt).getTime() <= Date.now()) {
+    renderClientAccount(currentBundle, currentCtx.user);
+  }
+}, 30000);
 
 $("plansGrid").addEventListener("click", (e) => {
   const card = e.target.closest("[data-plan]");
@@ -784,6 +911,7 @@ $("openPosAfterUnlockBtn").addEventListener("click", () => {
 $("refreshAccountBtn").addEventListener("click", verifyClientSession);
 $("logoutClientBtn").addEventListener("click", async () => {
   try { localStorage.removeItem(CLIENT_CACHE_KEY); } catch (_) {}
+  try { if (window.__SYSTEM_PRO_DBCTRL__?.saveMeta) await window.__SYSTEM_PRO_DBCTRL__.saveMeta("clientSessionCache", null); } catch (_) {}
   await signOutUser();
   window.location.replace("./");
 });
