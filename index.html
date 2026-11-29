@@ -2,21 +2,22 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101216">
+<meta name="theme-color" content="#0d1118">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="BYJAY PRO">
-<title>BYJAY SYSTÈME PRO</title>
+<meta name="apple-mobile-web-app-title" content="SYSTEM PRO">
+<title>SYSTEM PRO</title>
 <link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icons/icon-192.png">
 <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <style>
-:root{--bg:#101216;--panel:#1c2028;--panel2:#252b35;--gold:#f0c52e;--white:#f7f7f7;--muted:#b8bec9;--red:#e45858;--green:#55c78a}
+:root{--bg:#0d1118;--panel:#161d28;--panel2:#1f2836;--brand:#0e67be;--gold:#f0c52e;--white:#f7f7f7;--muted:#b8bec9;--red:#e45858;--green:#55c78a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px system-ui,Arial,sans-serif}
-header{padding:18px 16px;border-bottom:1px solid #3b414d;background:#151920}h1{margin:0;color:var(--gold);font-size:clamp(20px,4vw,29px)}header small{color:var(--muted)}
-nav{display:flex;gap:8px;padding:12px;overflow-x:auto;background:#151920;position:sticky;top:0;z-index:5}
+header{padding:14px 16px;border-bottom:1px solid #2b3545;background:#121822}.brand-bar{display:flex;align-items:center;gap:12px;max-width:1250px;margin:auto}.brand-logo{width:46px;height:46px;border-radius:11px;background:#fff;padding:3px;object-fit:contain;box-shadow:0 4px 14px rgba(0,0,0,.35);flex-shrink:0}.brand-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}h1{margin:0;color:var(--gold);font-size:clamp(20px,4vw,28px);letter-spacing:.3px}.brand-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--brand);color:#fff;font-size:11px;font-weight:700;letter-spacing:.5px}header small{display:block;color:var(--muted);margin-top:2px}.dash-brand{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px 14px;border-radius:12px;background:linear-gradient(135deg,#162235,#161d28);border:1px solid #2c3b52}.dash-brand img{width:34px;height:34px;border-radius:8px;background:#fff;padding:2px;object-fit:contain}
+nav{display:flex;gap:8px;padding:12px;overflow-x:auto;background:#121822;border-bottom:1px solid #263040;position:sticky;top:0;z-index:5}
 button,.btn{border:0;border-radius:9px;padding:11px 14px;background:var(--gold);color:#171717;font-weight:750;cursor:pointer;touch-action:manipulation}
-nav button{background:#343b47;color:white;white-space:nowrap}nav button.active{background:var(--gold);color:#111}
+nav button{background:#2b3444;color:white;white-space:nowrap}nav button.active{background:var(--gold);color:#111}
 main{max-width:1250px;margin:auto;padding:16px}section{display:none}section.active{display:block}
 h2{font-size:20px;margin:6px 0 15px}.panel,.metric,.product-card{background:var(--panel);border:1px solid #3a414d;border-radius:13px;padding:15px;margin-bottom:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}.metric span{display:block;color:var(--muted);font-size:13px}.metric strong{display:block;color:var(--gold);font-size:23px;margin-top:5px}
@@ -43,7 +44,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 @media print{nav,header,.actions{display:none!important}body{background:white;color:#111}main{max-width:none}.metric,.panel{background:white;color:#111;border:1px solid #bbb;break-inside:avoid}.metric span,.muted{color:#444}.metric strong{color:#111}.week-bars{border-color:#888}.daybar small,.daybar b{color:#111}}
 </style></head>
 <body>
-<header><h1>BYJAY SYSTÈME PRO</h1><small>Gestion commerciale • Monnaie : HTG</small></header>
+<header><div class="brand-bar"><img class="brand-logo" src="./icons/logo.png" alt="Logo SYSTEM PRO"><div><div class="brand-title"><h1>SYSTEM PRO</h1><span class="brand-badge">V40</span></div><small>Gestion commerciale professionnelle • Monnaie : HTG</small></div></div></header>
 <nav>
 <button class="active" data-page="dashboard">Tableau de bord</button>
 <button data-page="products">Produits</button>
@@ -53,6 +54,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 </nav>
 <main>
 <section id="dashboard" class="active">
+<div class="dash-brand"><img src="./icons/logo.png" alt="SYSTEM PRO"><div><strong>SYSTEM PRO</strong><div class="muted" style="font-size:12px">Tableau de bord commercial en temps réel</div></div></div>
 <h2>Tableau de bord</h2><div class="grid">
 <div class="metric"><span>Chiffre d'affaires</span><strong id="dRevenue">0 HTG</strong></div>
 <div class="metric"><span>Bénéfice réalisé estimé</span><strong id="dProfit">0 HTG</strong></div>
@@ -104,7 +106,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 </section>
 
 <section id="backup">
-<h2>Sauvegarde et paramètres</h2><div class="panel"><label>Nom de l'entreprise sur le reçu</label><input id="businessName" value="BYJAY SYSTÈME PRO"><label>Message de remerciement</label><input id="thanks" value="Merci pour votre confiance !"><div class="actions"><button id="saveSettings">Enregistrer les paramètres</button><button id="exportData">Exporter les données</button><label class="btn secondary" style="display:inline-flex;align-items:center">Importer une sauvegarde<input id="importData" type="file" accept="application/json" hidden></label></div><p class="muted">Important : faites une sauvegarde régulière. Les données ne se synchronisent pas automatiquement entre appareils.</p></div>
+<h2>Sauvegarde et paramètres</h2><div class="panel"><label>Nom de l'entreprise sur le reçu</label><input id="businessName" value="SYSTEM PRO"><label>Message de remerciement</label><input id="thanks" value="Merci pour votre confiance !"><div class="actions"><button id="saveSettings">Enregistrer les paramètres</button><button id="exportData">Exporter les données</button><label class="btn secondary" style="display:inline-flex;align-items:center">Importer une sauvegarde<input id="importData" type="file" accept="application/json" hidden></label></div><p class="muted">Important : faites une sauvegarde régulière. Les données ne se synchronisent pas automatiquement entre appareils.</p></div>
 </section>
 </main>
 <script>
@@ -113,8 +115,9 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 const $=id=>document.getElementById(id), KEY='byjay_systeme_pro_v3';
 let state;
 try{state=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){state=null}
-if(!state||!Array.isArray(state.products)||!Array.isArray(state.sales)) state={products:[],sales:[],settings:{business:'BYJAY SYSTÈME PRO',thanks:'Merci pour votre confiance !',lastType:'detail'}};
-state.settings=Object.assign({business:'BYJAY SYSTÈME PRO',thanks:'Merci pour votre confiance !',lastType:'detail'},state.settings||{});
+if(!state||!Array.isArray(state.products)||!Array.isArray(state.sales)) state={products:[],sales:[],settings:{business:'SYSTEM PRO',thanks:'Merci pour votre confiance !',lastType:'detail'}};
+state.settings=Object.assign({business:'SYSTEM PRO',thanks:'Merci pour votre confiance !',lastType:'detail'},state.settings||{});
+if(state.settings.business==='BYJAY SYSTÈME PRO') state.settings.business='SYSTEM PRO';
 let cart=[];
 const money=n=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(n)||0)+' HTG';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -122,7 +125,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function save(){localStorage.setItem(KEY,JSON.stringify(state));renderAll()}
 function page(name){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('active',s.id===name));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));if(name==='sales')renderSaleProducts()}
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));
-function genCode(){return 'BJP-'+Date.now().toString().slice(-7)}
+function genCode(){return 'SP-'+Date.now().toString().slice(-7)}
 function unitCost(p){return p.caseCost/Math.max(1,p.perCase)}
 function previewCost(){let c=+$('pCaseCost').value||0,n=+$('pPerCase').value||0;$('unitCostPreview').textContent=n>0?'Prix d’achat par unité : '+money(c/n):'Prix d’achat par unité : —'}
 ['pCaseCost','pPerCase'].forEach(id=>$(id).addEventListener('input',previewCost));
@@ -158,10 +161,10 @@ function finishSale(){
  for(let l of cart){let p=state.products.find(x=>x.id===l.productId),needed=l.qty*lineUnitCount(l);if(!p||needed>p.stock){alert('Stock insuffisant pour '+(p?.name||'un produit'));return}}
  let totalAmount=total(),paid=+$('amountPaid').value||0;
  let items=cart.map(l=>{let p=state.products.find(x=>x.id===l.productId),units=l.qty*lineUnitCount(l);p.stock-=units;return {name:p.name,qty:l.qty,unitLabel:l.mode==='gros'?'caisse(s)':'unité(s)',units,price:linePrice(l),cost:l.mode==='gros'?p.caseCost:unitCost(p),mode:l.mode}});
- let sale={id:uid(),number:'BJP-'+Date.now().toString().slice(-8),createdAt:new Date().toISOString(),date:new Date().toLocaleString('fr-FR'),client:$('client').value.trim(),type:$('saleType').value,total:totalAmount,paid,balance:Math.max(0,totalAmount-paid),change:Math.max(0,paid-totalAmount),items};
+ let sale={id:uid(),number:'SP-'+Date.now().toString().slice(-8),createdAt:new Date().toISOString(),date:new Date().toLocaleString('fr-FR'),client:$('client').value.trim(),type:$('saleType').value,total:totalAmount,paid,balance:Math.max(0,totalAmount-paid),change:Math.max(0,paid-totalAmount),items};
  state.sales.unshift(sale);state.settings.lastType=$('saleType').value;localStorage.setItem(KEY,JSON.stringify(state));cart=[];$('client').value='';$('amountPaid').value=0;renderAll();$('receiptArea').innerHTML=receiptHTML(sale);page('sales');
 }
-function receiptHTML(s){return `<div id="receipt"><h2>${esc(state.settings.business)}</h2><p>Reçu : ${s.number}<br>Date : ${s.date}<br>Client : ${esc(s.client||'—')}<br>Type : ${s.type==='gros'?'En gros':'En détail'}</p><hr><table style="min-width:0;color:#111"><tr><th>Produit</th><th>Qté</th><th>Prix</th><th>Total</th></tr>${s.items.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.qty} ${i.unitLabel}</td><td>${money(i.price)}</td><td>${money(i.qty*i.price)}</td></tr>`).join('')}</table><hr><p><b>Total : ${money(s.total)}<br>Payé : ${money(s.paid)}<br>${s.balance?'Solde dû : '+money(s.balance):'Monnaie à rendre : '+money(s.change)}</b></p><p>${esc(state.settings.thanks)}</p></div><div class="actions"><button onclick="window.print()">Imprimer / Enregistrer PDF</button></div>`}
+function receiptHTML(s){return `<div id="receipt"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><img src="./icons/logo.png" alt="SYSTEM PRO" style="width:28px;height:28px;object-fit:contain"><h2 style="margin:0">${esc(state.settings.business)}</h2></div><p>Reçu : ${s.number}<br>Date : ${s.date}<br>Client : ${esc(s.client||'—')}<br>Type : ${s.type==='gros'?'En gros':'En détail'}</p><hr><table style="min-width:0;color:#111"><tr><th>Produit</th><th>Qté</th><th>Prix</th><th>Total</th></tr>${s.items.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.qty} ${i.unitLabel}</td><td>${money(i.price)}</td><td>${money(i.qty*i.price)}</td></tr>`).join('')}</table><hr><p><b>Total : ${money(s.total)}<br>Payé : ${money(s.paid)}<br>${s.balance?'Solde dû : '+money(s.balance):'Monnaie à rendre : '+money(s.change)}</b></p><p>${esc(state.settings.thanks)}</p></div><div class="actions"><button onclick="window.print()">Imprimer / Enregistrer PDF</button></div>`}
 $('finishSale').addEventListener('click',finishSale);$('emptyCart').addEventListener('click',()=>{cart=[];renderCart()});
 function renderHistory(){$('historyTable').innerHTML=state.sales.map(s=>`<tr><td>${s.number}</td><td>${s.date}</td><td>${esc(s.client||'—')}</td><td>${s.type==='gros'?'En gros':'En détail'}</td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(s.balance)}</td><td><button data-receipt="${s.id}">Reçu</button></td></tr>`).join('')||'<tr><td colspan="8">Aucune vente.</td></tr>'}
 $('historyTable').addEventListener('click',e=>{let b=e.target.closest('[data-receipt]');if(!b)return;let s=state.sales.find(x=>x.id===b.dataset.receipt);if(s){page('sales');$('receiptArea').innerHTML=receiptHTML(s)}});
@@ -186,11 +189,11 @@ function exportCSV(){
  const rows=[['Numero reçu','Date','Client','Type','Produit','Quantité','Unité','Prix unitaire','Total ligne','Montant payé','Solde dû']];
  state.sales.forEach(s=>s.items.forEach(i=>rows.push([s.number,s.date,s.client,s.type==='gros'?'En gros':'En détail',i.name,i.qty,i.unitLabel,i.price,i.qty*i.price,s.paid,s.balance])));
  const csv='\uFEFF'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
- const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='BYJAY_RAPPORT_VENTES.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='SYSTEM_PRO_RAPPORT_VENTES.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function printPDFReport(){
  renderDashboard();
- const original=document.title;document.title='BYJAY - Rapport de gestion';
+ const original=document.title;document.title='SYSTEM PRO - Rapport de gestion';
  const report=`<div id="pdfReport" style="background:white;color:#111;padding:24px;font-family:Arial">
  <h1>${esc(state.settings.business)}</h1><h2>Rapport de gestion</h2><p>Généré le ${new Date().toLocaleString('fr-FR')}</p>
  <h3>Indicateurs</h3><p>Chiffre d'affaires : ${$('dRevenue').textContent}<br>Bénéfice réalisé estimé : ${$('dProfit').textContent}<br>Total achats marchandises : ${$('dPurchases').textContent}<br>Rentabilité / capital : ${$('dRoi').textContent}<br>Revenu du jour : ${$('dToday').textContent}<br>Valeur du stock : ${$('dStock').textContent}</p>
@@ -198,13 +201,13 @@ function printPDFReport(){
  ${state.sales.map(s=>`<tr><td>${esc(s.number)}</td><td>${esc(s.date)}</td><td>${esc(s.client||'—')}</td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(s.balance)}</td></tr>`).join('')}</table>
  <p style="margin-top:24px">Aperçu des 7 derniers jours : ${Array.from($('weekBars').children).map((el,i)=>`${el.querySelector('small').textContent}: ${el.querySelector('b').textContent}`).join(' | ')}</p></div>`;
  const win=window.open('','_blank');if(!win){alert('Autorisez les fenêtres contextuelles pour créer le rapport PDF.');return}
- win.document.write('<html><head><title>Rapport BYJAY</title><style>body{font:14px Arial;padding:20px}table{border-collapse:collapse}td,th{border:1px solid #aaa;padding:6px;text-align:left}h1{color:#9a7710}@media print{button{display:none}}</style></head><body>'+report+'<script>window.onload=()=>window.print();<\/script></body></html>');win.document.close();document.title=original;
+ win.document.write('<html><head><title>Rapport SYSTEM PRO</title><style>body{font:14px Arial;padding:20px}table{border-collapse:collapse}td,th{border:1px solid #aaa;padding:6px;text-align:left}h1{color:#0e67be}@media print{button{display:none}}</style></head><body>'+report+'<script>window.onload=()=>window.print();<\/script></body></html>');win.document.close();document.title=original;
 }
 $('exportCsv').addEventListener('click',exportCSV);
 $('reportPdf').addEventListener('click',printPDFReport);
 function renderAll(){renderProducts();renderSaleProducts();renderCart();renderHistory();renderDashboard();$('businessName').value=state.settings.business;$('thanks').value=state.settings.thanks}
-$('saveSettings').addEventListener('click',()=>{state.settings.business=$('businessName').value||'BYJAY SYSTÈME PRO';state.settings.thanks=$('thanks').value;save();alert('Paramètres enregistrés.')});
-$('exportData').addEventListener('click',()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='BYJAY_SAUVEGARDE.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+$('saveSettings').addEventListener('click',()=>{state.settings.business=$('businessName').value||'SYSTEM PRO';state.settings.thanks=$('thanks').value;save();alert('Paramètres enregistrés.')});
+$('exportData').addEventListener('click',()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='SYSTEM_PRO_SAUVEGARDE.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 $('importData').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.products)||!Array.isArray(x.sales))throw Error();state=x;save();alert('Sauvegarde importée.')}catch(_){alert('Fichier invalide.')}};r.readAsText(f)});
 renderAll();updateTotals();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}

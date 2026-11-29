@@ -1,10 +1,11 @@
-const CACHE_NAME = "byjay-pro-shell-v1";
+const CACHE_NAME = "system-pro-shell-v40-1";
 
 const APP_SHELL = [
   "./",
   "./index.html",
   "./offline.html",
   "./manifest.json",
+  "./icons/logo.png",
   "./icons/icon.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
