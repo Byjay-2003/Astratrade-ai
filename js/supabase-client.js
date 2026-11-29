@@ -459,9 +459,25 @@ export async function fetchAdminBundle() {
     createdAt: pay.created_at
   }));
 
+  const mappedSubscriptions = subs.map((s) => ({
+    id: s.id,
+    userId: s.user_id,
+    userEmail: profileById.get(s.user_id)?.email || s.user_id,
+    userName: profileById.get(s.user_id)?.full_name || "",
+    planKey: s.plan_key,
+    planLabel: s.plans?.label || plansMap[s.plan_key]?.label || PLAN_META[s.plan_key]?.label || s.plan_key,
+    status: s.status === "active" && s.expires_at && new Date(s.expires_at).getTime() <= Date.now() ? "expired" : s.status,
+    amountLabel: s.amount_label,
+    method: s.payment_method,
+    startedAt: s.started_at || null,
+    expiresAt: s.expires_at || null,
+    createdAt: s.created_at
+  }));
+
   return {
     plans: plansMap,
     users,
+    subscriptions: mappedSubscriptions,
     payments: mappedPayments,
     pwaConfig: cfg || {
       maintenanceMode: false,
@@ -481,17 +497,31 @@ export async function adminUserActionDb(userId, latestSubscriptionId, action) {
   if (!sb) return;
   const now = Date.now();
 
-  if (action === "activate30" || action === "activate365") {
-    const days = action === "activate365" ? 365 : 30;
-    const plan = action === "activate365" ? PLAN_META.annual : PLAN_META.first;
+  if (action === "activate30" || action === "renew30" || action === "activate365") {
+    const plansMap = await fetchPlansDb();
+    const key = action === "activate365" ? "annual" : action === "renew30" ? "renewal" : "first";
+    const plan = plansMap[key] || PLAN_META[key];
+    const days = Number(plan.durationDays) || (key === "annual" ? 365 : 30);
+
+    let baseMs = now;
+    if (action === "renew30" && latestSubscriptionId) {
+      const { data: prevSub } = await sb
+        .from("subscriptions")
+        .select("expires_at")
+        .eq("id", latestSubscriptionId)
+        .maybeSingle();
+      const prevExp = prevSub?.expires_at ? new Date(prevSub.expires_at).getTime() : 0;
+      if (prevExp > now) baseMs = prevExp;
+    }
+
     const { error } = await sb.from("subscriptions").insert({
       user_id: userId,
       plan_key: plan.key,
       status: "active",
-      amount_label: `${plan.htg.toLocaleString("en-US")} HTG`,
+      amount_label: `${Number(plan.htg).toLocaleString("fr-FR")} GDS`,
       payment_method: "Admin",
       started_at: new Date(now).toISOString(),
-      expires_at: new Date(now + days * 24 * 60 * 60 * 1000).toISOString()
+      expires_at: new Date(baseMs + days * 24 * 60 * 60 * 1000).toISOString()
     });
     if (error) throw error;
     return;
