@@ -2,12 +2,533 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="refresh" content="0; url=./">
-<title>SYSTEM PRO</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1118">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SYSTEM PRO">
+<title>SYSTEM PRO — Administration</title>
+<link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icons/icon-192.png">
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<style>
+:root{--bg:#0d1118;--panel:#161d28;--panel2:#1f2836;--brand:#0e67be;--gold:#f0c52e;--white:#f7f7f7;--muted:#b8bec9;--red:#e45858;--green:#55c78a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--white);font:15px system-ui,Arial,sans-serif}
+header{padding:14px 16px;border-bottom:1px solid #2b3545;background:#121822}
+.brand-bar{display:flex;align-items:center;gap:12px;max-width:1250px;margin:auto;flex-wrap:wrap}
+.brand-logo{width:44px;height:44px;border-radius:11px;background:#fff;padding:3px;object-fit:contain;flex-shrink:0}
+.brand-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h1{margin:0;color:var(--gold);font-size:clamp(20px,4vw,26px)}
+.brand-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#b93838;color:#fff;font-size:11px;font-weight:700}
+header small{display:block;color:var(--muted);margin-top:2px}
+.net-pill{margin-left:auto;padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;background:#1d2b24;color:var(--green);border:1px solid #2f6b4b}
+.net-pill.offline{background:#342b16;color:var(--gold);border-color:#7c6323}
+nav{display:flex;gap:8px;padding:12px;overflow-x:auto;background:#121822;border-bottom:1px solid #263040}
+.nav-inner{display:flex;gap:8px;max-width:1250px;width:100%;margin:auto;align-items:center;flex-wrap:wrap}
+a.nav-btn,button,.btn{border:0;border-radius:10px;padding:11px 14px;min-height:44px;background:var(--gold);color:#171717;font-weight:750;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation}
+a.nav-btn{background:#2b3444;color:#fff}
+a.nav-btn.active{background:var(--gold);color:#111}
+button.secondary,a.secondary{background:#434b58;color:#fff}
+button.danger{background:var(--red);color:#fff}
+button.sm{min-height:36px;padding:6px 10px;font-size:12px;border-radius:8px}
+main{max-width:1250px;margin:auto;padding:16px}
+.panel{background:var(--panel);border:1px solid #3a414d;border-radius:13px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:14px}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.metric{background:var(--panel);border:1px solid #3a414d;border-radius:12px;padding:14px}
+.metric span{display:block;color:var(--muted);font-size:13px}
+.metric strong{display:block;color:var(--gold);font-size:22px;margin-top:5px}
+label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}
+input,select{width:100%;padding:11px;border-radius:8px;border:1px solid #596170;background:#11151b;color:#fff;font:inherit;min-height:44px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{background:#2b3444;color:#fff}
+.tabs button.active{background:var(--gold);color:#111}
+.status-badge{display:inline-block;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.st-active{background:#1d3b2b;color:#6ef0a6;border:1px solid #2d6f4b}
+.st-pending{background:#3a3114;color:var(--gold);border:1px solid #7c6622}
+.st-expired,.st-cut,.st-rejected,.st-inactive{background:#3a1d20;color:#ff9494;border:1px solid #8a3535}
+.tablewrap{overflow:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;min-width:720px}
+th,td{text-align:left;padding:10px;border-bottom:1px solid #39404b;font-size:13.5px}
+th{color:var(--gold)}
+.err{padding:11px;border-radius:9px;background:#3a1d20;color:#ffb0b0;margin:10px 0;font-size:13px}
+.ok{padding:11px;border-radius:9px;background:#1a3626;color:#9cf0be;margin:10px 0;font-size:13px}
+.hint{padding:11px;border-radius:9px;background:#302b18;color:#f4df91;margin:10px 0;font-size:13px}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:768px){input,select{font-size:16px}}
+</style>
 </head>
-<body style="background:#0d1118;color:#f7f7f7;font-family:system-ui,Arial,sans-serif;padding:24px">
-<p>Redirection vers <a href="./" style="color:#f0c52e">SYSTEM PRO</a>…</p>
-<script>window.location.replace('./');</script>
+<body>
+<header>
+  <div class="brand-bar">
+    <img class="brand-logo" src="./icons/logo.png" alt="Logo SYSTEM PRO">
+    <div>
+      <div class="brand-title">
+        <h1>SYSTEM PRO</h1><span class="brand-badge">ADMIN</span>
+      </div>
+      <small>Administration Centrale • Comptes, Abonnements & Paramètres</small>
+    </div>
+    <span class="net-pill" id="adminNetPill">En ligne</span>
+  </div>
+</header>
+
+<nav>
+  <div class="nav-inner">
+    <a class="nav-btn" href="./">← Caisse POS</a>
+    <a class="nav-btn" href="./client.html">Espace Client</a>
+    <a class="nav-btn active" href="./admin.html">Administration</a>
+  </div>
+</nav>
+
+<main>
+  <div id="adminOfflineWarn" class="hint hidden">
+    Connexion Internet requise pour charger ou modifier les comptes et abonnements administrateur en toute sécurité.
+  </div>
+
+  <!-- Écran Connexion Admin -->
+  <section id="adminLoginCard" class="panel" style="max-width:500px;margin:20px auto">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+      <img src="./icons/logo.png" alt="SYSTEM PRO" style="width:42px;height:42px;border-radius:10px;background:#fff;padding:3px;object-fit:contain">
+      <div>
+        <h2 style="margin:0;font-size:20px">Accès Administrateur Protégé</h2>
+        <div class="muted" style="font-size:13px">Authentification vérifiée par rôle serveur (`admin`).</div>
+      </div>
+    </div>
+    <div id="adminAuthMsg" class="hidden"></div>
+    <form id="adminLoginForm">
+      <label for="adminEmail">E-mail Administrateur</label>
+      <input id="adminEmail" type="email" autocomplete="email" placeholder="admin@systempro.ht" required>
+      <label for="adminPass">Mot de passe</label>
+      <input id="adminPass" type="password" autocomplete="current-password" placeholder="••••••••" required>
+      <div class="actions">
+        <button type="submit" id="adminLoginBtn">Ouvrir le panneau Admin</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Écran Accès Refusé (Compte client non admin) -->
+  <section id="adminDeniedCard" class="panel hidden" style="max-width:560px;margin:20px auto">
+    <h2 style="margin-top:0;color:var(--red)">Accès refusé — Compte non administrateur</h2>
+    <p class="muted" id="deniedIdentity">Ce compte ne dispose pas du rôle administrateur.</p>
+    <div class="actions">
+      <a class="btn" href="./client.html">Aller à mon Espace Client</a>
+      <button type="button" class="danger" id="deniedLogoutBtn">Se déconnecter</button>
+    </div>
+  </section>
+
+  <!-- Panneau Administrateur Vérifié -->
+  <section id="adminWorkspace" class="hidden">
+    <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div>
+        <h2 style="margin:0;font-size:20px">Tableau de bord Administrateur</h2>
+        <div class="muted" id="adminWho" style="font-size:13px;margin-top:3px">—</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="secondary" id="adminRefreshBtn">Actualiser</button>
+        <button type="button" class="danger" id="adminLogoutBtn">Déconnexion</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="metric"><span>Utilisateurs inscrits</span><strong id="mUsers">0</strong></div>
+      <div class="metric"><span>Abonnements actifs</span><strong id="mActive">0</strong></div>
+      <div class="metric"><span>Demandes en attente</span><strong id="mPending">0</strong></div>
+      <div class="metric"><span>Comptes expirés / coupés</span><strong id="mExpired">0</strong></div>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="active" data-tab="users">Utilisateurs & Comptes</button>
+      <button type="button" data-tab="payments">Demandes & Paiements</button>
+      <button type="button" data-tab="settings">Paramètres & Contacts</button>
+    </div>
+
+    <div id="adminActionFeedback" class="hidden"></div>
+
+    <!-- Onglet Utilisateurs -->
+    <div id="panel-users" class="panel">
+      <div class="formgrid" style="margin-bottom:12px">
+        <div>
+          <label for="userSearchInput">Rechercher un client (nom, email, ID)</label>
+          <input id="userSearchInput" placeholder="Rechercher…">
+        </div>
+        <div>
+          <label for="userStatusFilter">Filtrer par statut</label>
+          <select id="userStatusFilter">
+            <option value="all">Tous les statuts</option>
+            <option value="pending">En attente</option>
+            <option value="active">Actif</option>
+            <option value="expired">Expiré</option>
+            <option value="cut">Suspendu</option>
+            <option value="inactive">Inactif</option>
+          </select>
+        </div>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Client</th>
+              <th>E-mail</th>
+              <th>Offre</th>
+              <th>Statut</th>
+              <th>Expiration</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminUsersBody">
+            <tr><td colspan="6" class="muted">Chargement…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Onglet Demandes & Paiements -->
+    <div id="panel-payments" class="panel hidden">
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Client</th>
+              <th>Offre</th>
+              <th>Montant</th>
+              <th>Méthode</th>
+              <th>Statut</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminPaymentsBody">
+            <tr><td colspan="7" class="muted">Aucune demande enregistrée.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Onglet Paramètres & Contacts (aucun numéro inventé) -->
+    <div id="panel-settings" class="panel hidden">
+      <h3 style="margin-top:0;color:var(--gold)">Coordonnées WhatsApp & Téléphonie (configurables)</h3>
+      <div class="formgrid">
+        <div>
+          <label for="cfgWhatsappNumber">Numéro WhatsApp Administrateur (format international)</label>
+          <input id="cfgWhatsappNumber" placeholder="À configurer par l'administrateur (sans +)">
+        </div>
+        <div>
+          <label for="cfgSupportPhone">Numéro de téléphone affiché</label>
+          <input id="cfgSupportPhone" placeholder="À configurer par l'administrateur">
+        </div>
+      </div>
+
+      <h3 style="margin-top:18px;color:var(--gold)">Tarifs des abonnements (GDS)</h3>
+      <div class="formgrid">
+        <div>
+          <label for="cfgPriceFirst">Première souscription (GDS)</label>
+          <input id="cfgPriceFirst" type="number" min="0" step="1" value="1250">
+        </div>
+        <div>
+          <label for="cfgPriceRenewal">Renouvellement mensuel 30 jours (GDS)</label>
+          <input id="cfgPriceRenewal" type="number" min="0" step="1" value="750">
+        </div>
+        <div>
+          <label for="cfgPriceAnnual">Abonnement annuel 12 mois (GDS)</label>
+          <input id="cfgPriceAnnual" type="number" min="0" step="1" value="10000">
+        </div>
+      </div>
+
+      <h3 style="margin-top:18px;color:var(--gold)">Paramètres généraux du système</h3>
+      <div class="formgrid">
+        <div>
+          <label for="cfgGlobalNotice">Message d'annonce global</label>
+          <input id="cfgGlobalNotice" placeholder="Message affiché aux utilisateurs">
+        </div>
+        <div>
+          <label for="cfgMaintenance">Mode maintenance</label>
+          <select id="cfgMaintenance">
+            <option value="false">Désactivé (Système actif)</option>
+            <option value="true">Activé (Maintenance)</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="saveAdminConfigBtn">Enregistrer les paramètres</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import {
+  getAuthContext,
+  signInWithPassword,
+  signOutUser,
+  fetchAdminBundle,
+  adminUserActionDb,
+  adminPaymentActionDb,
+  adminUpdatePwaConfigDb
+} from "./js/supabase-client.js";
+
+const ADMIN_CFG_KEY = "system_pro_admin_config_v1";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+
+let bundleCache = { users: [], payments: [], pwaConfig: {} };
+
+function statusMeta(rawStatus, expiresAt) {
+  const s = String(rawStatus || "inactive").toLowerCase();
+  const expiredByDate = s === "active" && expiresAt && new Date(expiresAt).getTime() <= Date.now();
+  const effective = expiredByDate ? "expired" : s;
+  const map = {
+    active: { label: "Actif", cls: "st-active", key: "active" },
+    pending: { label: "En attente", cls: "st-pending", key: "pending" },
+    verified: { label: "Paiement vérifié", cls: "st-active", key: "verified" },
+    expired: { label: "Expiré", cls: "st-expired", key: "expired" },
+    cut: { label: "Suspendu", cls: "st-cut", key: "cut" },
+    rejected: { label: "Refusé", cls: "st-rejected", key: "rejected" },
+    inactive: { label: "Inactif", cls: "st-inactive", key: "inactive" }
+  };
+  return map[effective] || map.inactive;
+}
+
+function showAuthMsg(text, kind = "err") {
+  const el = $("adminAuthMsg");
+  el.className = kind;
+  el.textContent = text;
+  el.classList.remove("hidden");
+}
+
+function showActionMsg(text, kind = "ok") {
+  const el = $("adminActionFeedback");
+  el.className = kind;
+  el.textContent = text;
+  el.classList.remove("hidden");
+  setTimeout(() => el.classList.add("hidden"), 4500);
+}
+
+function updateNetworkUI() {
+  const online = navigator.onLine;
+  const pill = $("adminNetPill");
+  pill.textContent = online ? "En ligne" : "Hors ligne";
+  pill.className = online ? "net-pill" : "net-pill offline";
+  $("adminOfflineWarn").classList.toggle("hidden", online);
+}
+
+function loadLocalAdminSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ADMIN_CFG_KEY) || "null") || {};
+    $("cfgWhatsappNumber").value = saved.whatsappNumber || "";
+    $("cfgSupportPhone").value = saved.supportPhone || "";
+    $("cfgPriceFirst").value = saved.priceFirst ?? 1250;
+    $("cfgPriceRenewal").value = saved.priceRenewal ?? 750;
+    $("cfgPriceAnnual").value = saved.priceAnnual ?? 10000;
+  } catch (_) {}
+}
+
+function renderUsersTable() {
+  const q = $("userSearchInput").value.trim().toLowerCase();
+  const f = $("userStatusFilter").value;
+  const rows = (bundleCache.users || []).filter((u) => {
+    const st = statusMeta(u.status, u.expiresAt);
+    const matchText = !q || `${u.name} ${u.email} ${u.id}`.toLowerCase().includes(q);
+    const matchSt = f === "all" || st.key === f;
+    return matchText && matchSt;
+  });
+
+  $("adminUsersBody").innerHTML = rows.length
+    ? rows.map((u) => {
+        const st = statusMeta(u.status, u.expiresAt);
+        const exp = u.expiresAt ? new Date(u.expiresAt).toLocaleDateString("fr-FR") : "—";
+        return `<tr>
+          <td><strong>${esc(u.name)}</strong><br><small class="muted">${esc(u.id)}</small></td>
+          <td>${esc(u.email)}</td>
+          <td>${esc(u.planLabel)}</td>
+          <td><span class="status-badge ${st.cls}">${esc(st.label)}</span></td>
+          <td>${esc(exp)}</td>
+          <td>
+            <div class="row-actions">
+              <button type="button" class="sm" data-uact="activate30" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Activer 30j</button>
+              <button type="button" class="sm secondary" data-uact="activate365" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Annuel</button>
+              <button type="button" class="sm danger" data-uact="cut" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Suspendre</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join("")
+    : '<tr><td colspan="6" class="muted">Aucun utilisateur trouvé.</td></tr>';
+}
+
+function renderPaymentsTable() {
+  const rows = bundleCache.payments || [];
+  $("adminPaymentsBody").innerHTML = rows.length
+    ? rows.map((p) => {
+        const st = statusMeta(p.status);
+        const dt = p.createdAt ? new Date(p.createdAt).toLocaleString("fr-FR") : "—";
+        return `<tr>
+          <td>${esc(dt)}</td>
+          <td>${esc(p.userEmail)}</td>
+          <td>${esc(p.planKey || "—")}</td>
+          <td>${esc(p.amountLabel || "—")}</td>
+          <td>${esc(p.method || "—")}</td>
+          <td><span class="status-badge ${st.cls}">${esc(st.label)}</span></td>
+          <td>
+            <div class="row-actions">
+              <button type="button" class="sm" data-pact="verify" data-pid="${esc(p.id)}">Vérifier & Activer</button>
+              <button type="button" class="sm danger" data-pact="reject" data-pid="${esc(p.id)}">Refuser</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join("")
+    : '<tr><td colspan="7" class="muted">Aucune demande ou paiement enregistré.</td></tr>';
+}
+
+function renderAdminBundle(bundle, user) {
+  bundleCache = bundle || { users: [], payments: [], pwaConfig: {} };
+  const users = bundleCache.users || [];
+  const payments = bundleCache.payments || [];
+
+  const activeCount = users.filter((u) => statusMeta(u.status, u.expiresAt).key === "active").length;
+  const expiredCount = users.filter((u) => ["expired", "cut"].includes(statusMeta(u.status, u.expiresAt).key)).length;
+  const pendingCount = payments.filter((p) => p.status === "pending").length;
+
+  $("adminWho").textContent = `Connecté : ${user.email} (Administrateur vérifié)`;
+  $("mUsers").textContent = String(users.length);
+  $("mActive").textContent = String(activeCount);
+  $("mPending").textContent = String(pendingCount);
+  $("mExpired").textContent = String(expiredCount);
+
+  $("cfgGlobalNotice").value = bundleCache.pwaConfig?.globalNotice || "";
+  $("cfgMaintenance").value = bundleCache.pwaConfig?.maintenanceMode ? "true" : "false";
+  loadLocalAdminSettings();
+  renderUsersTable();
+  renderPaymentsTable();
+}
+
+async function bootAdmin() {
+  updateNetworkUI();
+  try {
+    const ctx = await getAuthContext();
+    if (!ctx.user) {
+      $("adminLoginCard").classList.remove("hidden");
+      $("adminDeniedCard").classList.add("hidden");
+      $("adminWorkspace").classList.add("hidden");
+      return;
+    }
+
+    if (!ctx.isAdmin) {
+      $("adminLoginCard").classList.add("hidden");
+      $("adminWorkspace").classList.add("hidden");
+      $("adminDeniedCard").classList.remove("hidden");
+      $("deniedIdentity").textContent = `Connecté avec ${ctx.user.email} : ce compte client n'a pas les droits administrateur.`;
+      return;
+    }
+
+    $("adminLoginCard").classList.add("hidden");
+    $("adminDeniedCard").classList.add("hidden");
+    $("adminWorkspace").classList.remove("hidden");
+
+    const bundle = await fetchAdminBundle();
+    renderAdminBundle(bundle, ctx.user);
+  } catch (err) {
+    showAuthMsg(err?.message || "Erreur lors de la vérification administrateur.");
+  }
+}
+
+$("adminLoginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("adminAuthMsg").classList.add("hidden");
+  const btn = $("adminLoginBtn");
+  btn.disabled = true;
+  btn.textContent = "Vérification…";
+  try {
+    await signInWithPassword($("adminEmail").value.trim(), $("adminPass").value);
+    await bootAdmin();
+  } catch (err) {
+    showAuthMsg(err?.message || "Connexion administrateur refusée.");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Ouvrir le panneau Admin";
+  }
+});
+
+document.querySelectorAll(".tabs button[data-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const t = btn.dataset.tab;
+    document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.classList.toggle("active", b === btn));
+    ["users", "payments", "settings"].forEach((name) => {
+      $(`panel-${name}`).classList.toggle("hidden", name !== t);
+    });
+  });
+});
+
+$("userSearchInput").addEventListener("input", renderUsersTable);
+$("userStatusFilter").addEventListener("change", renderUsersTable);
+
+$("adminUsersBody").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-uact]");
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    await adminUserActionDb(btn.dataset.uid, btn.dataset.sub || null, btn.dataset.uact);
+    showActionMsg("Compte utilisateur mis à jour.");
+    await bootAdmin();
+  } catch (err) {
+    showActionMsg(err?.message || "Action impossible.", "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("adminPaymentsBody").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-pact]");
+  if (!btn) return;
+  const payment = (bundleCache.payments || []).find((p) => p.id === btn.dataset.pid);
+  if (!payment) return;
+  btn.disabled = true;
+  try {
+    await adminPaymentActionDb(payment, btn.dataset.pact);
+    showActionMsg(btn.dataset.pact === "verify" ? "Paiement vérifié et abonnement activé." : "Demande refusée.");
+    await bootAdmin();
+  } catch (err) {
+    showActionMsg(err?.message || "Impossible de traiter le paiement.", "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("saveAdminConfigBtn").addEventListener("click", async () => {
+  try {
+    const localCfg = {
+      whatsappNumber: $("cfgWhatsappNumber").value.trim(),
+      supportPhone: $("cfgSupportPhone").value.trim(),
+      priceFirst: Math.max(0, Number($("cfgPriceFirst").value) || 0),
+      priceRenewal: Math.max(0, Number($("cfgPriceRenewal").value) || 0),
+      priceAnnual: Math.max(0, Number($("cfgPriceAnnual").value) || 0),
+      updatedAt: new Date().toISOString()
+    };
+    localStorage.setItem(ADMIN_CFG_KEY, JSON.stringify(localCfg));
+    await adminUpdatePwaConfigDb({
+      globalNotice: $("cfgGlobalNotice").value.trim(),
+      maintenanceMode: $("cfgMaintenance").value === "true"
+    });
+    showActionMsg("Paramètres administrateur enregistrés.");
+  } catch (err) {
+    showActionMsg(err?.message || "Paramètres enregistrés localement uniquement.", "err");
+  }
+});
+
+$("adminRefreshBtn").addEventListener("click", bootAdmin);
+const doLogout = async () => { await signOutUser(); await bootAdmin(); };
+$("adminLogoutBtn").addEventListener("click", doLogout);
+$("deniedLogoutBtn").addEventListener("click", doLogout);
+
+window.addEventListener("online", () => { updateNetworkUI(); bootAdmin(); });
+window.addEventListener("offline", updateNetworkUI);
+
+bootAdmin();
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+</script>
 </body>
 </html>

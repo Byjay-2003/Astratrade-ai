@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1118">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SYSTEM PRO">
+<title>SYSTEM PRO — Espace Client</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icons/icon-192.png">
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<style>
+:root{--bg:#0d1118;--panel:#161d28;--panel2:#1f2836;--brand:#0e67be;--gold:#f0c52e;--white:#f7f7f7;--muted:#b8bec9;--red:#e45858;--green:#55c78a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--white);font:15px system-ui,Arial,sans-serif}
+header{padding:14px 16px;border-bottom:1px solid #2b3545;background:#121822}
+.brand-bar{display:flex;align-items:center;gap:12px;max-width:1100px;margin:auto;flex-wrap:wrap}
+.brand-logo{width:44px;height:44px;border-radius:11px;background:#fff;padding:3px;object-fit:contain;flex-shrink:0}
+.brand-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h1{margin:0;color:var(--gold);font-size:clamp(20px,4vw,26px)}
+.brand-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--brand);color:#fff;font-size:11px;font-weight:700}
+header small{display:block;color:var(--muted);margin-top:2px}
+.net-pill{margin-left:auto;padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;background:#1d2b24;color:var(--green);border:1px solid #2f6b4b}
+.net-pill.offline{background:#342b16;color:var(--gold);border-color:#7c6323}
+nav{display:flex;gap:8px;padding:12px;overflow-x:auto;background:#121822;border-bottom:1px solid #263040}
+.nav-inner{display:flex;gap:8px;max-width:1100px;width:100%;margin:auto;align-items:center;flex-wrap:wrap}
+a.nav-btn,button,.btn{border:0;border-radius:10px;padding:11px 15px;min-height:44px;background:var(--gold);color:#171717;font-weight:750;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation}
+a.nav-btn{background:#2b3444;color:#fff}
+a.nav-btn.active{background:var(--gold);color:#111}
+button.secondary,a.secondary{background:#434b58;color:#fff}
+button.danger{background:var(--red);color:#fff}
+main{max-width:1100px;margin:auto;padding:16px}
+.panel{background:var(--panel);border:1px solid #3a414d;border-radius:13px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}
+.metric{background:var(--panel2);border:1px solid #354154;border-radius:11px;padding:13px}
+.metric span{display:block;color:var(--muted);font-size:13px}
+.metric strong{display:block;color:var(--gold);font-size:20px;margin-top:5px;word-break:break-word}
+label{display:block;color:var(--muted);font-size:13px;margin:10px 0 5px}
+input{width:100%;padding:12px;border-radius:8px;border:1px solid #596170;background:#11151b;color:#fff;font:inherit;min-height:46px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{flex:1;background:#2b3444;color:#fff}
+.tabs button.active{background:var(--gold);color:#111}
+.status-badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.st-active{background:#1d3b2b;color:#6ef0a6;border:1px solid #2d6f4b}
+.st-pending{background:#3a3114;color:var(--gold);border:1px solid #7c6622}
+.st-expired,.st-cut,.st-rejected,.st-inactive{background:#3a1d20;color:#ff9494;border:1px solid #8a3535}
+.hint{padding:11px;border-radius:9px;background:#302b18;color:#f4df91;margin:10px 0;font-size:13px}
+.err{padding:11px;border-radius:9px;background:#3a1d20;color:#ffb0b0;margin:10px 0;font-size:13px}
+.ok{padding:11px;border-radius:9px;background:#1a3626;color:#9cf0be;margin:10px 0;font-size:13px}
+.tablewrap{overflow:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;min-width:560px}
+th,td{text-align:left;padding:10px;border-bottom:1px solid #39404b;font-size:14px}
+th{color:var(--gold)}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+@media(max-width:768px){input{font-size:16px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand-bar">
+    <img class="brand-logo" src="./icons/logo.png" alt="Logo SYSTEM PRO">
+    <div>
+      <div class="brand-title">
+        <h1>SYSTEM PRO</h1><span class="brand-badge">CLIENT</span>
+      </div>
+      <small>Espace Client • Compte, Abonnement & Caisse locale</small>
+    </div>
+    <span class="net-pill" id="clientNetPill">En ligne</span>
+  </div>
+</header>
+
+<nav>
+  <div class="nav-inner">
+    <a class="nav-btn" href="./">← Retour à la Caisse POS</a>
+    <a class="nav-btn active" href="./client.html">Espace Client</a>
+    <a class="nav-btn" href="./admin.html">Administration</a>
+  </div>
+</nav>
+
+<main>
+  <div id="clientOfflineBanner" class="hint hidden">
+    Mode hors ligne : votre caisse locale reste 100 % fonctionnelle. Les informations en ligne du compte seront actualisées automatiquement au retour d’Internet.
+  </div>
+
+  <!-- Vue Auth Client -->
+  <section id="authCard" class="panel">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+      <img src="./icons/logo.png" alt="SYSTEM PRO" style="width:42px;height:42px;border-radius:10px;background:#fff;padding:3px;object-fit:contain">
+      <div>
+        <h2 style="margin:0;font-size:20px">Connexion Client SYSTEM PRO</h2>
+        <div class="muted" style="font-size:13px">Accédez à votre profil, à votre abonnement et à votre historique de paiements.</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button type="button" id="tabLogin" class="active">Se connecter</button>
+      <button type="button" id="tabSignup">Créer un compte</button>
+    </div>
+
+    <div id="authFeedback" class="hidden"></div>
+
+    <form id="loginForm">
+      <label for="loginEmail">Adresse e-mail</label>
+      <input id="loginEmail" type="email" autocomplete="email" placeholder="exemple@commerce.ht" required>
+      <label for="loginPass">Mot de passe</label>
+      <input id="loginPass" type="password" autocomplete="current-password" placeholder="Votre mot de passe" required>
+      <div class="actions">
+        <button type="submit" id="loginBtn">Se connecter</button>
+      </div>
+    </form>
+
+    <form id="signupForm" class="hidden">
+      <label for="signupName">Nom complet / Commerce</label>
+      <input id="signupName" type="text" autocomplete="name" placeholder="Ex. Boutique Jean" required>
+      <label for="signupEmail">Adresse e-mail</label>
+      <input id="signupEmail" type="email" autocomplete="email" placeholder="exemple@commerce.ht" required>
+      <label for="signupPass">Mot de passe (min. 6 caractères)</label>
+      <input id="signupPass" type="password" autocomplete="new-password" minlength="6" placeholder="Créer un mot de passe" required>
+      <div class="actions">
+        <button type="submit" id="signupBtn">Créer mon compte client</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Vue Espace Client Connecté -->
+  <section id="clientDashboard" class="hidden">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2 style="margin:0;font-size:21px" id="cWelcome">Bienvenue</h2>
+          <div class="muted" id="cIdentity" style="font-size:13px;margin-top:4px">—</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span class="status-badge st-inactive" id="cStatusBadge">Inactif</span>
+          <a class="btn hidden" id="adminShortcutBtn" href="./admin.html">Ouvrir Admin</a>
+          <button type="button" class="secondary" id="refreshClientBtn">Actualiser</button>
+          <button type="button" class="danger" id="logoutClientBtn">Déconnexion</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0 0 12px;color:var(--gold)">Mon abonnement SYSTEM PRO</h3>
+      <div class="grid">
+        <div class="metric"><span>Offre actuelle</span><strong id="cPlan">—</strong></div>
+        <div class="metric"><span>Statut</span><strong id="cStatusText">—</strong></div>
+        <div class="metric"><span>Montant</span><strong id="cAmount">—</strong></div>
+        <div class="metric"><span>Expiration</span><strong id="cExpiry">—</strong></div>
+      </div>
+      <div class="hint" id="cSubNote" style="margin-top:14px">
+        Les 3 formules d’abonnement (1 250 GDS, 750 GDS / 30 jours, 10 000 GDS / 12 mois) et la demande de paiement via WhatsApp seront activées à l’étape suivante.
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0 0 12px;color:var(--gold)">Activité commerciale locale (appareil)</h3>
+      <div class="grid">
+        <div class="metric"><span>Produits en stock</span><strong id="localProdCount">0</strong></div>
+        <div class="metric"><span>Ventes enregistrées</span><strong id="localSaleCount">0</strong></div>
+        <div class="metric"><span>Chiffre d'affaires local</span><strong id="localRev">0 HTG</strong></div>
+      </div>
+      <div class="actions">
+        <a class="btn" href="./">Ouvrir la Caisse / Ventes</a>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0 0 12px;color:var(--gold)">Historique des paiements & demandes</h3>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Offre</th>
+              <th>Montant</th>
+              <th>Méthode</th>
+              <th>Statut</th>
+            </tr>
+          </thead>
+          <tbody id="clientPaymentsBody">
+            <tr><td colspan="5" class="muted">Aucun paiement enregistré.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="./js/offline-db.js"></script>
+<script type="module">
+import {
+  getAuthContext,
+  signInWithPassword,
+  signUpWithEmail,
+  signOutUser,
+  fetchClientBundle
+} from "./js/supabase-client.js";
+
+const CLIENT_CACHE_KEY = "system_pro_client_cache_v1";
+const $ = (id) => document.getElementById(id);
+
+const money = (n) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(Number(n) || 0) + " HTG";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+
+function statusMeta(rawStatus, expiresAt) {
+  const s = String(rawStatus || "inactive").toLowerCase();
+  const expiredByDate = s === "active" && expiresAt && new Date(expiresAt).getTime() <= Date.now();
+  const effective = expiredByDate ? "expired" : s;
+  const map = {
+    active: { label: "Actif", cls: "st-active" },
+    pending: { label: "En attente", cls: "st-pending" },
+    verified: { label: "Paiement vérifié", cls: "st-active" },
+    expired: { label: "Expiré", cls: "st-expired" },
+    cut: { label: "Suspendu", cls: "st-cut" },
+    rejected: { label: "Refusé", cls: "st-rejected" },
+    inactive: { label: "Inactif", cls: "st-inactive" }
+  };
+  return map[effective] || map.inactive;
+}
+
+function showMsg(text, kind = "err") {
+  const el = $("authFeedback");
+  el.className = kind;
+  el.textContent = text;
+  el.classList.remove("hidden");
+}
+
+function clearMsg() {
+  $("authFeedback").className = "hidden";
+}
+
+function updateNetworkUI() {
+  const online = navigator.onLine;
+  const pill = $("clientNetPill");
+  pill.textContent = online ? "En ligne" : "Hors ligne • Local OK";
+  pill.className = online ? "net-pill" : "net-pill offline";
+  $("clientOfflineBanner").classList.toggle("hidden", online);
+}
+
+async function renderLocalStats() {
+  try {
+    let data = null;
+    if (window.SystemProDB) {
+      const ctrl = window.SystemProDB.createController();
+      data = await ctrl.init();
+    } else {
+      data = JSON.parse(localStorage.getItem("byjay_systeme_pro_v3") || "null");
+    }
+    const products = Array.isArray(data?.products) ? data.products : [];
+    const sales = Array.isArray(data?.sales) ? data.sales : [];
+    const rev = sales.reduce((acc, s) => acc + (Number(s.total) || 0), 0);
+    $("localProdCount").textContent = String(products.length);
+    $("localSaleCount").textContent = String(sales.length);
+    $("localRev").textContent = money(rev);
+  } catch (_) {}
+}
+
+function renderClientData(bundle, user, isAdmin) {
+  const rec = bundle?.clientRecord || {
+    id: user?.id || "—",
+    name: user?.user_metadata?.full_name || user?.email || "Client",
+    email: user?.email || "—",
+    planLabel: "Aucun plan",
+    status: "inactive",
+    amountLabel: "—",
+    expiresAt: null
+  };
+  const st = statusMeta(rec.status, rec.expiresAt);
+
+  $("cWelcome").textContent = `Bonjour, ${rec.name}`;
+  $("cIdentity").textContent = `ID : ${rec.id} • ${rec.email}`;
+  $("cStatusBadge").textContent = st.label;
+  $("cStatusBadge").className = `status-badge ${st.cls}`;
+  $("cPlan").textContent = rec.planLabel || "Aucun plan";
+  $("cStatusText").textContent = st.label;
+  $("cAmount").textContent = rec.amountLabel || "—";
+  $("cExpiry").textContent = rec.expiresAt ? new Date(rec.expiresAt).toLocaleDateString("fr-FR") : "—";
+  $("adminShortcutBtn").classList.toggle("hidden", !isAdmin);
+
+  const payments = Array.isArray(bundle?.payments) ? bundle.payments : [];
+  $("clientPaymentsBody").innerHTML = payments.length
+    ? payments.map((p) => {
+        const pst = statusMeta(p.status);
+        const dt = p.created_at ? new Date(p.created_at).toLocaleDateString("fr-FR") : "—";
+        return `<tr>
+          <td>${esc(dt)}</td>
+          <td>${esc(p.plan_key || "—")}</td>
+          <td>${esc(p.amount_label || "—")}</td>
+          <td>${esc(p.provider || "—")}</td>
+          <td><span class="status-badge ${pst.cls}">${esc(pst.label)}</span></td>
+        </tr>`;
+      }).join("")
+    : '<tr><td colspan="5" class="muted">Aucun paiement enregistré pour ce compte.</td></tr>';
+}
+
+async function bootClient() {
+  updateNetworkUI();
+  await renderLocalStats();
+
+  if (!navigator.onLine) {
+    try {
+      const cached = JSON.parse(localStorage.getItem(CLIENT_CACHE_KEY) || "null");
+      if (cached && cached.user) {
+        $("authCard").classList.add("hidden");
+        $("clientDashboard").classList.remove("hidden");
+        renderClientData(cached.bundle, cached.user, false);
+        return;
+      }
+    } catch (_) {}
+  }
+
+  try {
+    const ctx = await getAuthContext();
+    if (!ctx.user) {
+      $("authCard").classList.remove("hidden");
+      $("clientDashboard").classList.add("hidden");
+      return;
+    }
+
+    const bundle = await fetchClientBundle(ctx.user);
+    try {
+      localStorage.setItem(CLIENT_CACHE_KEY, JSON.stringify({
+        user: { id: ctx.user.id, email: ctx.user.email, user_metadata: ctx.user.user_metadata },
+        bundle,
+        cachedAt: new Date().toISOString()
+      }));
+    } catch (_) {}
+
+    $("authCard").classList.add("hidden");
+    $("clientDashboard").classList.remove("hidden");
+    renderClientData(bundle, ctx.user, ctx.isAdmin);
+  } catch (err) {
+    showMsg(err?.message || "Impossible de charger votre espace client.");
+  }
+}
+
+$("tabLogin").addEventListener("click", () => {
+  clearMsg();
+  $("tabLogin").classList.add("active");
+  $("tabSignup").classList.remove("active");
+  $("loginForm").classList.remove("hidden");
+  $("signupForm").classList.add("hidden");
+});
+
+$("tabSignup").addEventListener("click", () => {
+  clearMsg();
+  $("tabSignup").classList.add("active");
+  $("tabLogin").classList.remove("active");
+  $("signupForm").classList.remove("hidden");
+  $("loginForm").classList.add("hidden");
+});
+
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  clearMsg();
+  const btn = $("loginBtn");
+  btn.disabled = true;
+  btn.textContent = "Connexion…";
+  try {
+    await signInWithPassword($("loginEmail").value.trim(), $("loginPass").value);
+    await bootClient();
+  } catch (err) {
+    showMsg(err?.message || "Identifiants invalides.");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Se connecter";
+  }
+});
+
+$("signupForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  clearMsg();
+  const btn = $("signupBtn");
+  btn.disabled = true;
+  btn.textContent = "Création…";
+  try {
+    const res = await signUpWithEmail(
+      $("signupName").value.trim(),
+      $("signupEmail").value.trim(),
+      $("signupPass").value
+    );
+    if (res.needsEmailConfirm) {
+      showMsg("Compte créé ! Vérifiez votre boîte e-mail pour confirmer votre adresse avant de vous connecter.", "ok");
+    } else {
+      await bootClient();
+    }
+  } catch (err) {
+    showMsg(err?.message || "Impossible de créer le compte.");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Créer mon compte client";
+  }
+});
+
+$("refreshClientBtn").addEventListener("click", bootClient);
+$("logoutClientBtn").addEventListener("click", async () => {
+  try { localStorage.removeItem(CLIENT_CACHE_KEY); } catch (_) {}
+  await signOutUser();
+  await bootClient();
+});
+
+window.addEventListener("online", () => { updateNetworkUI(); bootClient(); });
+window.addEventListener("offline", updateNetworkUI);
+
+bootClient();
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
