@@ -16,32 +16,60 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px system-ui,Arial,sans-serif}
 header{padding:14px 16px;border-bottom:1px solid #2b3545;background:#121822}.brand-bar{display:flex;align-items:center;gap:12px;max-width:1250px;margin:auto}.brand-logo{width:46px;height:46px;border-radius:11px;background:#fff;padding:3px;object-fit:contain;box-shadow:0 4px 14px rgba(0,0,0,.35);flex-shrink:0}.brand-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}h1{margin:0;color:var(--gold);font-size:clamp(20px,4vw,28px);letter-spacing:.3px}.brand-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--brand);color:#fff;font-size:11px;font-weight:700;letter-spacing:.5px}header small{display:block;color:var(--muted);margin-top:2px}.dash-brand{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px 14px;border-radius:12px;background:linear-gradient(135deg,#162235,#161d28);border:1px solid #2c3b52}.dash-brand img{width:34px;height:34px;border-radius:8px;background:#fff;padding:2px;object-fit:contain}
 nav{display:flex;gap:8px;padding:12px;overflow-x:auto;background:#121822;border-bottom:1px solid #263040;position:sticky;top:0;z-index:5}
-button,.btn{border:0;border-radius:9px;padding:11px 14px;background:var(--gold);color:#171717;font-weight:750;cursor:pointer;touch-action:manipulation}
-nav button{background:#2b3444;color:white;white-space:nowrap}nav button.active{background:var(--gold);color:#111}
+button,.btn{border:0;border-radius:10px;padding:12px 15px;min-height:46px;background:var(--gold);color:#171717;font-weight:750;font-size:15px;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+nav button{background:#2b3444;color:white;white-space:nowrap;min-height:44px;scroll-snap-align:start}nav button.active{background:var(--gold);color:#111}
 main{max-width:1250px;margin:auto;padding:16px}section{display:none}section.active{display:block}
 h2{font-size:20px;margin:6px 0 15px}.panel,.metric,.product-card{background:var(--panel);border:1px solid #3a414d;border-radius:13px;padding:15px;margin-bottom:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}.metric span{display:block;color:var(--muted);font-size:13px}.metric strong{display:block;color:var(--gold);font-size:23px;margin-top:5px}
 .formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,select,textarea{width:100%;padding:12px;border-radius:8px;border:1px solid #596170;background:#11151b;color:white;font:inherit;min-height:43px}
-.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}.secondary{background:#434b58;color:white}.danger{background:var(--red);color:white}
+label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,select,textarea{width:100%;padding:12px;border-radius:8px;border:1px solid #596170;background:#11151b;color:white;font:inherit;min-height:46px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}.actions button,.actions .btn{flex:1 1 160px}.secondary{background:#434b58;color:white}.danger{background:var(--red);color:white}
 .muted{color:var(--muted)}.hint{padding:10px;border-radius:8px;background:#302b18;color:#f4df91;margin:10px 0}
-.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:10px;border-bottom:1px solid #39404b}th{color:var(--gold)}
-.product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:11px}
-.product-card{margin:0;text-align:left;min-height:125px;cursor:pointer;color:white;width:100%;touch-action:manipulation}
-.product-card.selected{outline:2px solid var(--gold)}.product-card strong{display:block;margin:7px 0}.product-card small{color:var(--muted)}
+.tablewrap{overflow:auto;-webkit-overflow-scrolling:touch}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:10px;border-bottom:1px solid #39404b}th{color:var(--gold)}
+.product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+.product-card{margin:0;text-align:left;min-height:118px;cursor:pointer;color:white;width:100%;touch-action:manipulation;flex-direction:column;align-items:flex-start;justify-content:flex-start}
+.product-card.selected{outline:2px solid var(--gold)}.product-card strong{display:block;margin:6px 0 4px;font-size:15px}.product-card small{color:var(--muted);line-height:1.35}
 .pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#394150;color:#fff;font-size:12px}
-.cartline{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;border-bottom:1px solid #3b414d;padding:10px 0}
-.cartline button{padding:8px}.total{font-size:25px;color:var(--gold);font-weight:800}
-#receipt{background:white;color:#111;padding:20px;border-radius:8px;max-width:520px;margin:15px auto}#receipt h2{color:#111}
-@media(max-width:620px){main{padding:10px}.cartline{grid-template-columns:1fr 1fr}.cartline .line-name{grid-column:1/-1}.cartline button{grid-column:2}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}nav{padding:9px}}
-@media print{body *{visibility:hidden}#receipt,#receipt *{visibility:visible}#receipt{position:absolute;left:0;top:0;width:100%;box-shadow:none}}
+.cartline{display:grid;grid-template-columns:2fr 1.2fr 1fr auto;gap:8px;align-items:end;border-bottom:1px solid #3b414d;padding:10px 0}
+.qty-row{display:flex;gap:4px;align-items:center}.qty-row button{min-height:44px;min-width:40px;padding:8px 10px;background:#2b3444;color:#fff}.qty-row input{text-align:center;padding:8px 4px}
+.paid-row{display:flex;gap:6px;align-items:stretch}.paid-row button{min-height:46px;padding:0 12px;white-space:nowrap}
+.total{font-size:25px;color:var(--gold);font-weight:800}
+#receipt{background:#fff;color:#000;width:58mm;max-width:100%;padding:3.5mm 3mm;border-radius:6px;margin:14px auto;font:11.5px/1.35 ui-monospace,Consolas,'Courier New',monospace;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#receipt .rcpt-head{text-align:center;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px}
+#receipt .rcpt-logo{width:34px;height:34px;object-fit:contain;display:block;margin:0 auto 3px}
+#receipt .rcpt-sys{font-weight:800;font-size:13px;letter-spacing:.6px}
+#receipt .rcpt-shop{font-weight:700;font-size:12px;margin-top:2px}
+#receipt .rcpt-meta{font-size:10.5px;margin:4px 0;border-bottom:1px dashed #000;padding-bottom:5px}
+#receipt table{width:100%;min-width:0;border-collapse:collapse;color:#000;font-size:11px}
+#receipt th,#receipt td{border:0;padding:2.5px 0;vertical-align:top;color:#000}
+#receipt th{border-bottom:1px dashed #000;font-size:10.5px}
+#receipt .rcpt-r{text-align:right;white-space:nowrap}
+#receipt .rcpt-totals{border-top:1px dashed #000;margin-top:5px;padding-top:5px;font-size:11.5px}
+#receipt .rcpt-row{display:flex;justify-content:space-between;gap:6px;margin:2px 0}
+#receipt .rcpt-grand{font-size:13px;font-weight:800;border-top:1px solid #000;padding-top:3px;margin-top:3px}
+#receipt .rcpt-foot{text-align:center;border-top:1px dashed #000;margin-top:6px;padding-top:5px;font-size:10.5px}
+@media(max-width:768px){nav{scroll-snap-type:x proximity;padding:10px}input,select,textarea{font-size:16px}}
+@media(max-width:620px){main{padding:10px}.cartline{grid-template-columns:1fr 1fr}.cartline .line-name{grid-column:1/-1}.cartline button[data-remove]{grid-column:2}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){.grid{grid-template-columns:1fr 1fr;gap:8px}.metric{padding:11px}.metric strong{font-size:19px}.formgrid{grid-template-columns:1fr}}
 
 .week-bars{display:flex;align-items:flex-end;gap:10px;height:190px;padding:12px 4px 0;border-bottom:1px solid #596170}
 .daybar{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px}
 .daybar .bar{width:min(34px,75%);min-height:2px;background:var(--gold);border-radius:6px 6px 0 0}
 .daybar small{font-size:11px;color:var(--muted);text-align:center}
 .daybar b{font-size:10px;color:var(--white);font-weight:600}
-@media print{nav,header,.actions{display:none!important}body{background:white;color:#111}main{max-width:none}.metric,.panel{background:white;color:#111;border:1px solid #bbb;break-inside:avoid}.metric span,.muted{color:#444}.metric strong{color:#111}.week-bars{border-color:#888}.daybar small,.daybar b{color:#111}}
+@media print{
+  @page{size:58mm auto;margin:1.5mm}
+  body.printing-receipt *{visibility:hidden}
+  body.printing-receipt #receipt,body.printing-receipt #receipt *{visibility:visible}
+  body.printing-receipt #receipt{position:absolute;left:0;top:0;width:54mm;max-width:54mm;margin:0;padding:1.5mm;box-shadow:none;border-radius:0}
+  body:not(.printing-receipt) nav,body:not(.printing-receipt) header,body:not(.printing-receipt) .actions{display:none!important}
+  body:not(.printing-receipt){background:white;color:#111}
+  body:not(.printing-receipt) main{max-width:none}
+  body:not(.printing-receipt) .metric,body:not(.printing-receipt) .panel{background:white;color:#111;border:1px solid #bbb;break-inside:avoid}
+  body:not(.printing-receipt) .metric span,body:not(.printing-receipt) .muted{color:#444}
+  body:not(.printing-receipt) .metric strong,body:not(.printing-receipt) .daybar small,body:not(.printing-receipt) .daybar b{color:#111}
+  body:not(.printing-receipt) .week-bars{border-color:#888}
+}
 </style></head>
 <body>
 <header><div class="brand-bar"><img class="brand-logo" src="./icons/logo.png" alt="Logo SYSTEM PRO"><div><div class="brand-title"><h1>SYSTEM PRO</h1><span class="brand-badge">V40</span></div><small>Gestion commerciale professionnelle • Monnaie : HTG</small></div></div></header>
@@ -95,7 +123,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 <p class="muted">Le système mémorise le type choisi lors de la dernière vente. Vous pouvez le changer à tout moment.</p>
 <label>Choisir les produits — touchez une carte pour l'ajouter au panier</label><div class="product-grid" id="saleProducts"></div>
 <h2 style="margin-top:20px">Produits sélectionnés</h2><div id="cart"></div>
-<div class="formgrid"><div><label>Montant payé (HTG)</label><input id="amountPaid" type="number" min="0" step="any" value="0"></div><div><label>Total à payer</label><div class="total" id="saleTotal">0 HTG</div></div><div><label>Monnaie à rendre / solde dû</label><div class="total" id="saleBalance">0 HTG</div></div></div>
+<div class="formgrid"><div><label>Montant payé (HTG)</label><div class="paid-row"><input id="amountPaid" type="number" min="0" step="any" value="0"><button class="secondary" type="button" id="exactPaidBtn">Exact</button></div></div><div><label>Total à payer</label><div class="total" id="saleTotal">0 HTG</div></div><div><label>Monnaie à rendre / solde dû</label><div class="total" id="saleBalance">0 HTG</div></div></div>
 <div class="actions"><button id="finishSale">Valider et créer le reçu</button><button class="secondary" id="emptyCart">Vider le panier</button></div>
 <div id="receiptArea"></div>
 </div>
@@ -106,7 +134,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 </section>
 
 <section id="backup">
-<h2>Sauvegarde et paramètres</h2><div class="panel"><label>Nom de l'entreprise sur le reçu</label><input id="businessName" value="SYSTEM PRO"><label>Message de remerciement</label><input id="thanks" value="Merci pour votre confiance !"><div class="actions"><button id="saveSettings">Enregistrer les paramètres</button><button id="exportData">Exporter les données</button><label class="btn secondary" style="display:inline-flex;align-items:center">Importer une sauvegarde<input id="importData" type="file" accept="application/json" hidden></label></div><p class="muted">Important : faites une sauvegarde régulière. Les données ne se synchronisent pas automatiquement entre appareils.</p></div>
+<h2>Sauvegarde et paramètres</h2><div class="panel"><label>Nom de l'entreprise sur le reçu</label><input id="businessName" value="SYSTEM PRO"><div class="formgrid"><div><label>Téléphone du commerce (reçu 58 mm)</label><input id="shopPhone" placeholder="Ex. +509 …"></div><div><label>Adresse du commerce (reçu 58 mm)</label><input id="shopAddress" placeholder="Ex. Port-au-Prince, Haïti"></div></div><label>Message de remerciement</label><input id="thanks" value="Merci pour votre confiance !"><div class="actions"><button id="saveSettings">Enregistrer les paramètres</button><button id="exportData">Exporter les données</button><label class="btn secondary" style="display:inline-flex;align-items:center">Importer une sauvegarde<input id="importData" type="file" accept="application/json" hidden></label></div><p class="muted">Important : faites une sauvegarde régulière. Les données ne se synchronisent pas automatiquement entre appareils.</p></div>
 </section>
 </main>
 <script>
@@ -115,8 +143,8 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 const $=id=>document.getElementById(id), KEY='byjay_systeme_pro_v3';
 let state;
 try{state=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){state=null}
-if(!state||!Array.isArray(state.products)||!Array.isArray(state.sales)) state={products:[],sales:[],settings:{business:'SYSTEM PRO',thanks:'Merci pour votre confiance !',lastType:'detail'}};
-state.settings=Object.assign({business:'SYSTEM PRO',thanks:'Merci pour votre confiance !',lastType:'detail'},state.settings||{});
+if(!state||!Array.isArray(state.products)||!Array.isArray(state.sales)) state={products:[],sales:[],settings:{business:'SYSTEM PRO',shopPhone:'',shopAddress:'',thanks:'Merci pour votre confiance !',lastType:'detail'}};
+state.settings=Object.assign({business:'SYSTEM PRO',shopPhone:'',shopAddress:'',thanks:'Merci pour votre confiance !',lastType:'detail'},state.settings||{});
 if(state.settings.business==='BYJAY SYSTÈME PRO') state.settings.business='SYSTEM PRO';
 let cart=[];
 const money=n=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(n)||0)+' HTG';
@@ -150,12 +178,13 @@ function addToCart(id){let p=state.products.find(x=>x.id===id);if(!p)return;let 
 function lineUnitCount(l){let p=state.products.find(x=>x.id===l.productId);return l.mode==='gros'?p.perCase:1}
 function linePrice(l){let p=state.products.find(x=>x.id===l.productId);return l.mode==='gros'?p.casePrice:p.unitPrice}
 function lineTotal(l){return l.qty*linePrice(l)}
-function renderCart(){ $('cart').innerHTML=cart.map((l,i)=>{let p=state.products.find(x=>x.id===l.productId);if(!p)return'';return `<div class="cartline"><div class="line-name"><b>${esc(p.name)}</b><br><small>${l.mode==='gros'?'En gros — caisse':'En détail — unité'} • ${money(linePrice(l))} / ${l.mode==='gros'?'caisse':'unité'}</small></div><div><label>Quantité ${l.mode==='gros'?'(caisses)':'(unités)'}</label><input type="number" min="1" step="1" value="${l.qty}" data-qty="${i}"></div><div><label>Sous-total</label><b>${money(lineTotal(l))}</b></div><button class="danger" data-remove="${i}">Retirer</button></div>`}).join('')||'<p class="muted">Aucun produit sélectionné.</p>';updateTotals()}
-$('cart').addEventListener('input',e=>{let el=e.target.closest('[data-qty]');if(el){cart[+el.dataset.qty].qty=Math.max(1,Math.floor(+el.value||1));renderCart()}});
-$('cart').addEventListener('click',e=>{let el=e.target.closest('[data-remove]');if(el){cart.splice(+el.dataset.remove,1);renderCart()}});
+function renderCart(){ $('cart').innerHTML=cart.map((l,i)=>{let p=state.products.find(x=>x.id===l.productId);if(!p)return'';return `<div class="cartline"><div class="line-name"><b>${esc(p.name)}</b><br><small>${l.mode==='gros'?'En gros — caisse':'En détail — unité'} • ${money(linePrice(l))} / ${l.mode==='gros'?'caisse':'unité'}</small></div><div><label>Qté ${l.mode==='gros'?'(caisse)':'(unité)'}</label><div class="qty-row"><button type="button" data-qstep="-1" data-idx="${i}">−</button><input type="number" min="1" step="1" value="${l.qty}" data-qty="${i}"><button type="button" data-qstep="1" data-idx="${i}">+</button></div></div><div><label>Sous-total</label><b>${money(lineTotal(l))}</b></div><button class="danger" data-remove="${i}">Retirer</button></div>`}).join('')||'<p class="muted">Aucun produit sélectionné.</p>';updateTotals()}
+$('cart').addEventListener('input',e=>{let el=e.target.closest('[data-qty]');if(el){cart[+el.dataset.qty].qty=Math.max(1,Math.floor(+el.value||1));updateTotals()}});
+$('cart').addEventListener('click',e=>{let step=e.target.closest('[data-qstep]');if(step){let i=+step.dataset.idx,d=+step.dataset.qstep;if(cart[i]){cart[i].qty=Math.max(1,cart[i].qty+d);renderCart();}return;}let el=e.target.closest('[data-remove]');if(el){cart.splice(+el.dataset.remove,1);renderCart()}});
 function total(){return cart.reduce((a,l)=>a+lineTotal(l),0)}
 function updateTotals(){let t=total(),paid=+$('amountPaid').value||0;$('saleTotal').textContent=money(t);$('saleBalance').textContent=paid>=t?'À rendre : '+money(paid-t):'Reste dû : '+money(t-paid)}
 $('amountPaid').addEventListener('input',updateTotals);
+$('exactPaidBtn').addEventListener('click',()=>{$('amountPaid').value=total();updateTotals()});
 function finishSale(){
  if(!cart.length){alert('Sélectionnez au moins un produit.');return}
  for(let l of cart){let p=state.products.find(x=>x.id===l.productId),needed=l.qty*lineUnitCount(l);if(!p||needed>p.stock){alert('Stock insuffisant pour '+(p?.name||'un produit'));return}}
@@ -164,7 +193,44 @@ function finishSale(){
  let sale={id:uid(),number:'SP-'+Date.now().toString().slice(-8),createdAt:new Date().toISOString(),date:new Date().toLocaleString('fr-FR'),client:$('client').value.trim(),type:$('saleType').value,total:totalAmount,paid,balance:Math.max(0,totalAmount-paid),change:Math.max(0,paid-totalAmount),items};
  state.sales.unshift(sale);state.settings.lastType=$('saleType').value;localStorage.setItem(KEY,JSON.stringify(state));cart=[];$('client').value='';$('amountPaid').value=0;renderAll();$('receiptArea').innerHTML=receiptHTML(sale);page('sales');
 }
-function receiptHTML(s){return `<div id="receipt"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><img src="./icons/logo.png" alt="SYSTEM PRO" style="width:28px;height:28px;object-fit:contain"><h2 style="margin:0">${esc(state.settings.business)}</h2></div><p>Reçu : ${s.number}<br>Date : ${s.date}<br>Client : ${esc(s.client||'—')}<br>Type : ${s.type==='gros'?'En gros':'En détail'}</p><hr><table style="min-width:0;color:#111"><tr><th>Produit</th><th>Qté</th><th>Prix</th><th>Total</th></tr>${s.items.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.qty} ${i.unitLabel}</td><td>${money(i.price)}</td><td>${money(i.qty*i.price)}</td></tr>`).join('')}</table><hr><p><b>Total : ${money(s.total)}<br>Payé : ${money(s.paid)}<br>${s.balance?'Solde dû : '+money(s.balance):'Monnaie à rendre : '+money(s.change)}</b></p><p>${esc(state.settings.thanks)}</p></div><div class="actions"><button onclick="window.print()">Imprimer / Enregistrer PDF</button></div>`}
+function print58mmReceipt(){
+ document.body.classList.add('printing-receipt');
+ window.print();
+ window.setTimeout(()=>document.body.classList.remove('printing-receipt'),600);
+}
+window.addEventListener('afterprint',()=>document.body.classList.remove('printing-receipt'));
+function receiptHTML(s){
+ const biz=state.settings.business||'SYSTEM PRO';
+ const phone=(state.settings.shopPhone||'').trim();
+ const addr=(state.settings.shopAddress||'').trim();
+ const showBizSubtitle=biz.trim().toUpperCase()!=='SYSTEM PRO';
+ return `<div id="receipt" aria-label="Reçu thermique 58mm">
+  <div class="rcpt-head">
+   <img class="rcpt-logo" src="./icons/logo.png" alt="SYSTEM PRO">
+   <div class="rcpt-sys">SYSTEM PRO</div>
+   ${showBizSubtitle?`<div class="rcpt-shop">${esc(biz)}</div>`:''}
+   ${addr?`<div>${esc(addr)}</div>`:''}
+   ${phone?`<div>Tél : ${esc(phone)}</div>`:''}
+  </div>
+  <div class="rcpt-meta">
+   <div>N° Tx : <b>${esc(s.number)}</b></div>
+   <div>Date : ${esc(s.date)}</div>
+   <div>Mode : ${s.type==='gros'?'En gros':'En détail'}${s.client?` • Client : ${esc(s.client)}`:''}</div>
+  </div>
+  <table>
+   <thead><tr><th>Article</th><th class="rcpt-r">Qté</th><th class="rcpt-r">Total</th></tr></thead>
+   <tbody>${s.items.map(i=>`<tr><td>${esc(i.name)}<br><span style="font-size:9.5px">${money(i.price)} / ${esc(i.unitLabel)}</span></td><td class="rcpt-r">${i.qty}</td><td class="rcpt-r">${money(i.qty*i.price)}</td></tr>`).join('')}</tbody>
+  </table>
+  <div class="rcpt-totals">
+   <div class="rcpt-row rcpt-grand"><span>TOTAL</span><span>${money(s.total)}</span></div>
+   <div class="rcpt-row"><span>Payé</span><span>${money(s.paid)}</span></div>
+   <div class="rcpt-row"><b>${s.balance>0?'Solde dû':'Monnaie'}</b><b>${money(s.balance>0?s.balance:s.change)}</b></div>
+  </div>
+  <div class="rcpt-foot">${esc(state.settings.thanks||'Merci !')}</div>
+ </div>
+ <div class="actions"><button type="button" id="print58Btn">Imprimer reçu 58 mm</button></div>`;
+}
+$('receiptArea').addEventListener('click',e=>{if(e.target.closest('#print58Btn'))print58mmReceipt()});
 $('finishSale').addEventListener('click',finishSale);$('emptyCart').addEventListener('click',()=>{cart=[];renderCart()});
 function renderHistory(){$('historyTable').innerHTML=state.sales.map(s=>`<tr><td>${s.number}</td><td>${s.date}</td><td>${esc(s.client||'—')}</td><td>${s.type==='gros'?'En gros':'En détail'}</td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(s.balance)}</td><td><button data-receipt="${s.id}">Reçu</button></td></tr>`).join('')||'<tr><td colspan="8">Aucune vente.</td></tr>'}
 $('historyTable').addEventListener('click',e=>{let b=e.target.closest('[data-receipt]');if(!b)return;let s=state.sales.find(x=>x.id===b.dataset.receipt);if(s){page('sales');$('receiptArea').innerHTML=receiptHTML(s)}});
@@ -205,8 +271,8 @@ function printPDFReport(){
 }
 $('exportCsv').addEventListener('click',exportCSV);
 $('reportPdf').addEventListener('click',printPDFReport);
-function renderAll(){renderProducts();renderSaleProducts();renderCart();renderHistory();renderDashboard();$('businessName').value=state.settings.business;$('thanks').value=state.settings.thanks}
-$('saveSettings').addEventListener('click',()=>{state.settings.business=$('businessName').value||'SYSTEM PRO';state.settings.thanks=$('thanks').value;save();alert('Paramètres enregistrés.')});
+function renderAll(){renderProducts();renderSaleProducts();renderCart();renderHistory();renderDashboard();$('businessName').value=state.settings.business;$('shopPhone').value=state.settings.shopPhone||'';$('shopAddress').value=state.settings.shopAddress||'';$('thanks').value=state.settings.thanks}
+$('saveSettings').addEventListener('click',()=>{state.settings.business=$('businessName').value||'SYSTEM PRO';state.settings.shopPhone=$('shopPhone').value.trim();state.settings.shopAddress=$('shopAddress').value.trim();state.settings.thanks=$('thanks').value;save();alert('Paramètres enregistrés.')});
 $('exportData').addEventListener('click',()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='SYSTEM_PRO_SAUVEGARDE.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 $('importData').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.products)||!Array.isArray(x.sales))throw Error();state=x;save();alert('Sauvegarde importée.')}catch(_){alert('Fichier invalide.')}};r.readAsText(f)});
 renderAll();updateTotals();
