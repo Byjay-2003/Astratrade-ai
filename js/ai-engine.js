@@ -10,6 +10,7 @@
 import { getMarketSnapshot, getMarketFeedStatus, getServerNowMs } from "./market.js";
 import {
   calibrateConfidence,
+  clearAllPerformanceHistory,
   loadPerformanceLogs,
   recordNoTradeEvent,
   recordSignalEmission,
@@ -708,6 +709,14 @@ export function playSignalChime() {
   } catch {
     // Ignore autoplay restrictions silently
   }
+}
+
+export function clearClientPredictionHistory() {
+  clearAllPerformanceHistory();
+  Object.keys(lastVerificationByTf).forEach((k) => {
+    delete lastVerificationByTf[k];
+  });
+  candleCache.clear();
 }
 
 export function getSignalHistory(timeframe = "M1", marketFilter = "all", pairFilter = "all") {

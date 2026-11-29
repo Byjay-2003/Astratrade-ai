@@ -5,6 +5,7 @@
  */
 
 const PERF_STORAGE_KEY = "astratrade_signal_perf_v1";
+const SIGNALS_CLEARED_AT_KEY = "astratrade_signals_cleared_at_v1";
 const MAX_STORED_SIGNALS = 400;
 export const MIN_CALIBRATION_SAMPLES = 20;
 
@@ -43,6 +44,27 @@ function persistPerformanceLogs(logs) {
 export function clearMemoryPerformanceLogs() {
   memoryLogs = [];
   noTradeCounter = { total: 0, byReason: {} };
+}
+
+export function getSignalsClearedAtMs() {
+  if (!hasStorage()) return 0;
+  try {
+    const raw = Number(localStorage.getItem(SIGNALS_CLEARED_AT_KEY) || 0);
+    return Number.isFinite(raw) ? raw : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function clearAllPerformanceHistory() {
+  clearMemoryPerformanceLogs();
+  persistPerformanceLogs([]);
+  if (!hasStorage()) return;
+  try {
+    localStorage.setItem(SIGNALS_CLEARED_AT_KEY, String(Date.now()));
+  } catch {
+    // Ignore storage quota issues
+  }
 }
 
 export function recordNoTradeEvent(reasonCode = "FILTERED") {
@@ -131,10 +153,13 @@ export function settleSignalOutcome(recordKey, exitPrice, exitMissing = false) {
  */
 export function mergeRemoteSignalLogs(remoteRows = []) {
   if (!Array.isArray(remoteRows) || remoteRows.length === 0) return;
+  const clearedAt = getSignalsClearedAtMs();
   const logs = loadPerformanceLogs();
   const byKey = new Map(logs.map((item) => [item.key, item]));
 
   remoteRows.forEach((r) => {
+    const rowTimeMs = Number(r.candleStartMs) || Date.parse(r.emittedAt || 0) || 0;
+    if (clearedAt && rowTimeMs <= clearedAt) return;
     const key = `${r.marketKey}:${r.pairRaw}:${r.timeframeCode}:${r.candleStartMs}`;
     const existing = byKey.get(key);
     if (!existing || (existing.result === "PENDING" && r.result !== "PENDING")) {

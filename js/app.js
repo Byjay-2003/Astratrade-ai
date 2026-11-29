@@ -7,6 +7,7 @@ import {
   getPredictionTimingInfo,
   getSignalHistory,
   getLastVerification,
+  clearClientPredictionHistory,
   playSignalChime
 } from "./ai-engine.js";
 import { getPerformanceReport, mergeRemoteSignalLogs } from "./performance-engine.js";
@@ -328,11 +329,55 @@ function renderGlobalNotices(cfg) {
   }
 }
 
+const PLAN_CLEARED_AT_KEY = "astratrade_plan_history_cleared_v1";
+
+function getPlanClearedMap() {
+  try {
+    return JSON.parse(localStorage.getItem(PLAN_CLEARED_AT_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
+function getUserPlanClearedAt(user) {
+  if (!user) return 0;
+  const map = getPlanClearedMap();
+  const key = String(user.id || user.email || "guest").toLowerCase();
+  return Number(map[key] || 0);
+}
+
+function setUserPlanClearedAt(user, tsMs) {
+  if (!user) return;
+  try {
+    const map = getPlanClearedMap();
+    const key = String(user.id || user.email || "guest").toLowerCase();
+    map[key] = tsMs;
+    localStorage.setItem(PLAN_CLEARED_AT_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
 function renderHistory(user) {
   const tbody = document.getElementById("clientHistoryBody");
+  const clearBtn = document.getElementById("clientClearPlanHistoryBtn");
   if (!tbody) return;
 
-  if (!user || !Array.isArray(user.history) || user.history.length === 0) {
+  const clearedAt = getUserPlanClearedAt(user);
+  const visibleHistory =
+    user && Array.isArray(user.history)
+      ? user.history.filter((item) => {
+          if (!clearedAt) return true;
+          const ts = Date.parse(item.startedAt || 0) || 0;
+          return ts > clearedAt;
+        })
+      : [];
+
+  if (clearBtn) {
+    clearBtn.classList.toggle("hidden", visibleHistory.length === 0);
+  }
+
+  if (visibleHistory.length === 0) {
     const dict = translations[getLangKey()] || translations.fr;
     tbody.innerHTML = `<tr><td colspan="6" class="metric">${dict.noPlanHistory}</td></tr>`;
     return;
@@ -345,7 +390,7 @@ function renderHistory(user) {
     cut: "Coupé"
   };
 
-  tbody.innerHTML = user.history
+  tbody.innerHTML = visibleHistory
     .map(
       (item) => `
       <tr>
@@ -1004,6 +1049,39 @@ if (clientNotifBtn && clientNotifModal) {
 document.getElementById("clientRefreshSignalsBtn").addEventListener("click", () => {
   renderSignals(getCurrentUser(), getActiveConfig(), true);
 });
+
+const clearPlanHistBtn = document.getElementById("clientClearPlanHistoryBtn");
+if (clearPlanHistBtn) {
+  clearPlanHistBtn.addEventListener("click", () => {
+    const user = getCurrentUser();
+    if (!user) return;
+    if (!window.confirm("Effacer l’historique affiché de vos plans ? (Votre abonnement actif reste conservé.)")) return;
+    setUserPlanClearedAt(user, Date.now());
+    if (!usingSupabase) {
+      const localUser = state.users.find((u) => u.email.toLowerCase() === String(user.email || "").toLowerCase());
+      if (localUser) {
+        localUser.history = [];
+        saveState(state);
+      }
+    }
+    renderHistory(getCurrentUser());
+  });
+}
+
+const clearSignalHistBtn = document.getElementById("clientClearSignalHistoryBtn");
+if (clearSignalHistBtn) {
+  clearSignalHistBtn.addEventListener("click", () => {
+    if (!window.confirm("Effacer tout l’historique des prédictions et statistiques affichées ?")) return;
+    clearClientPredictionHistory();
+    renderVerificationNotif(
+      document.getElementById("clientLastVerifNotif"),
+      selectedSignalTf,
+      selectedMarketFilter,
+      selectedPairFilter
+    );
+    renderSignalHistory(selectedSignalTf);
+  });
+}
 
 const clientTfSelect = document.getElementById("clientTfSelect");
 if (clientTfSelect) {

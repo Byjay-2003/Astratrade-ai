@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -13,132 +14,172 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <link rel="stylesheet" href="./styles/main.css">
 </head>
+
 <body>
-<div class="app">
-  <aside class="sidebar">
-    <div class="brand"><strong>ASTRATRADE <span style="display:inline;color:var(--gold)">AI</span></strong><span>INTELLIGENCE. PRECISION. TRADING.</span></div>
-    <nav class="nav" id="nav">
-      <button class="active" data-page="client" data-i18n="navDashboard">◫ Dashboard</button>
-      <button data-page="signals" data-i18n="navSignals">⌁ Signal Center</button>
-      <button data-page="plans" data-i18n="navPlans">◇ Plans &amp; Payment</button>
-      <button data-page="account" data-i18n="navAccount">◎ My Account</button>
-    </nav>
-    <div class="side-bottom">Premium trading intelligence<br>© 2026 ASTRATRADE AI</div>
-  </aside>
-  <main class="main">
-    <header class="topbar">
-      <div><span class="eyebrow">TRADING INTELLIGENCE PLATFORM</span></div>
-      <div class="top-actions">
-        <span class="pill net-pill" id="netStatus" role="status" aria-live="polite">● Online</span>
-        <button class="pill notif-pill" id="clientNotifBtn" type="button" title="Notifications" aria-label="Notifications">
-          <span class="notif-icon-wrap" aria-hidden="true">
-            🔔
-            <span class="notif-dot hidden" id="clientNotifDot"></span>
-          </span>
-          <span data-i18n="notificationsBtn">Notifications</span>
-          <span class="notif-badge hidden" id="clientNotifBadge">0</span>
-        </button>
-        <button class="pill share-pill" id="sharePwaBtn" type="button" title="Partager le lien de la PWA" aria-label="Partager le lien de la PWA">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-          <span data-i18n="shareApp">Partager</span>
-        </button>
-        <button class="pill install-pill hidden" id="installBtn" type="button" data-i18n="installApp">Install app</button>
-        <select class="pill" id="language" aria-label="Language">
-          <option value="fr">Français</option>
-          <option value="ht">Kreyòl</option>
-          <option value="en">English</option>
-          <option value="es">Español</option>
-        </select>
-        <button class="pill" id="loginBtn">Sign in</button>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><strong>ASTRATRADE <span
+            style="display:inline;color:var(--gold)">AI</span></strong><span>INTELLIGENCE. PRECISION. TRADING.</span>
       </div>
-    </header>
-    <div class="content">
-      <div class="notice ios-install-banner hidden" id="iosInstallBanner">
-        <span data-i18n="iosInstallHint">iOS installation: tap Safari Share and select "Add to Home Screen".</span>
-        <button class="pill" id="iosInstallClose" type="button" data-i18n="closeLabel">Close</button>
-      </div>
-      <div class="notice hidden" id="globalClientNotice" style="margin-bottom:16px"></div>
-      <div class="notice hidden" id="maintenanceNotice" style="margin-bottom:16px" data-i18n="maintenanceBanner">La plateforme est actuellement en maintenance. Les signaux temps réel sont temporairement suspendus.</div>
-      <section id="page-client">
-        <div class="eyebrow" data-i18n="clientOverview">CLIENT SPACE</div>
-        <h1 class="heading" data-i18n="welcome">Welcome to your dashboard</h1>
-        <p class="sub" data-i18n="welcomeSub">Track your membership, discover signals and manage your subscription.</p>
-        <div class="grid">
-          <div class="card"><div class="metric" data-i18n="planStatus">Plan status</div><div class="value gold" id="clientPlanStatus" data-i18n="inactive">Inactive</div><div class="metric" id="clientPlanSub" data-i18n="activatePlan">Choose a plan to activate access</div></div>
-          <div class="card"><div class="metric" data-i18n="expiry">Access expires</div><div class="value mono" id="clientExpiryValue">—</div><div class="metric" id="clientExpirySub" data-i18n="afterPayment">After verified payment</div></div>
-          <div class="card"><div class="metric" data-i18n="availableSignals">Available signals</div><div class="value" id="clientSignalsCount">0</div><div class="metric" id="clientSignalsSub" data-i18n="premiumOnly">Premium members only</div></div>
-          <div class="card"><div class="metric" data-i18n="accountEmail">Account email</div><div class="value" id="clientEmailValue" style="font-size:16px">—</div><div class="metric" id="clientEmailSub" data-i18n="registerEmail">Register with your email</div></div>
+      <nav class="nav" id="nav">
+        <button class="active" data-page="client" data-i18n="navDashboard">◫ Dashboard</button>
+        <button data-page="signals" data-i18n="navSignals">⌁ Signal Center</button>
+        <button data-page="plans" data-i18n="navPlans">◇ Plans &amp; Payment</button>
+        <button data-page="account" data-i18n="navAccount">◎ My Account</button>
+      </nav>
+      <div class="side-bottom">Premium trading intelligence<br>© 2026 ASTRATRADE AI</div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><span class="eyebrow">TRADING INTELLIGENCE PLATFORM</span></div>
+        <div class="top-actions">
+          <span class="pill net-pill" id="netStatus" role="status" aria-live="polite">● Online</span>
+          <button class="pill notif-pill" id="clientNotifBtn" type="button" title="Notifications"
+            aria-label="Notifications">
+            <span class="notif-icon-wrap" aria-hidden="true">
+              🔔
+              <span class="notif-dot hidden" id="clientNotifDot"></span>
+            </span>
+            <span data-i18n="notificationsBtn">Notifications</span>
+            <span class="notif-badge hidden" id="clientNotifBadge">0</span>
+          </button>
+          <button class="pill share-pill" id="sharePwaBtn" type="button" title="Partager le lien de la PWA"
+            aria-label="Partager le lien de la PWA">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="18" cy="5" r="3" />
+              <circle cx="6" cy="12" r="3" />
+              <circle cx="18" cy="19" r="3" />
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+            </svg>
+            <span data-i18n="shareApp">Partager</span>
+          </button>
+          <button class="pill install-pill hidden" id="installBtn" type="button" data-i18n="installApp">Install
+            app</button>
+          <select class="pill" id="language" aria-label="Language">
+            <option value="fr">Français</option>
+            <option value="ht">Kreyòl</option>
+            <option value="en">English</option>
+            <option value="es">Español</option>
+          </select>
+          <button class="pill" id="loginBtn">Sign in</button>
         </div>
-        <div class="layout2">
-          <div class="card">
-            <div class="market-head">
-              <div>
-                <h3 class="section-title" style="margin-bottom:4px" data-i18n="marketWatch">Market watch</h3>
-                <div class="metric" id="marketAssetTag">Pocket Option · Forex</div>
-              </div>
-              <div class="market-price-row">
-                <strong class="mono" id="marketLivePrice">—</strong>
-                <span class="tag" id="marketLiveDelta">+0.00%</span>
-              </div>
+      </header>
+      <div class="content">
+        <div class="notice ios-install-banner hidden" id="iosInstallBanner">
+          <span data-i18n="iosInstallHint">iOS installation: tap Safari Share and select "Add to Home Screen".</span>
+          <button class="pill" id="iosInstallClose" type="button" data-i18n="closeLabel">Close</button>
+        </div>
+        <div class="notice hidden" id="globalClientNotice" style="margin-bottom:16px"></div>
+        <div class="notice hidden" id="maintenanceNotice" style="margin-bottom:16px" data-i18n="maintenanceBanner">La
+          plateforme est actuellement en maintenance. Les signaux temps réel sont temporairement suspendus.</div>
+        <section id="page-client">
+          <div class="eyebrow" data-i18n="clientOverview">CLIENT SPACE</div>
+          <h1 class="heading" data-i18n="welcome">Welcome to your dashboard</h1>
+          <p class="sub" data-i18n="welcomeSub">Track your membership, discover signals and manage your subscription.
+          </p>
+          <div class="grid">
+            <div class="card">
+              <div class="metric" data-i18n="planStatus">Plan status</div>
+              <div class="value gold" id="clientPlanStatus" data-i18n="inactive">Inactive</div>
+              <div class="metric" id="clientPlanSub" data-i18n="activatePlan">Choose a plan to activate access</div>
             </div>
-            <div class="market-controls">
-              <div class="filter-tabs" id="marketTabs">
-                <button class="pill chip-btn active" type="button" data-market-pair="EUR/USD">EUR/USD</button>
-                <button class="pill chip-btn" type="button" data-market-pair="GBP/USD">GBP/USD</button>
-                <button class="pill chip-btn" type="button" data-market-pair="USD/JPY">USD/JPY</button>
-                <button class="pill chip-btn" type="button" data-market-pair="GBP/JPY">GBP/JPY</button>
-                <button class="pill chip-btn" type="button" data-market-pair="XAU/USD">XAU/USD</button>
-                <button class="pill chip-btn" type="button" data-market-pair="BTC/USD">BTC/USD</button>
-                <button class="pill chip-btn" type="button" data-market-pair="ETH/USD">ETH/USD</button>
-                <button class="pill chip-btn" type="button" data-market-pair="SOL/USD">SOL/USD</button>
-                <button class="pill chip-btn" type="button" data-market-pair="LTC/USD">LTC/USD</button>
+            <div class="card">
+              <div class="metric" data-i18n="expiry">Access expires</div>
+              <div class="value mono" id="clientExpiryValue">—</div>
+              <div class="metric" id="clientExpirySub" data-i18n="afterPayment">After verified payment</div>
+            </div>
+            <div class="card">
+              <div class="metric" data-i18n="availableSignals">Available signals</div>
+              <div class="value" id="clientSignalsCount">0</div>
+              <div class="metric" id="clientSignalsSub" data-i18n="premiumOnly">Premium members only</div>
+            </div>
+            <div class="card">
+              <div class="metric" data-i18n="accountEmail">Account email</div>
+              <div class="value" id="clientEmailValue" style="font-size:16px">—</div>
+              <div class="metric" id="clientEmailSub" data-i18n="registerEmail">Register with your email</div>
+            </div>
+          </div>
+          <div class="layout2">
+            <div class="card">
+              <div class="market-head">
+                <div>
+                  <h3 class="section-title" style="margin-bottom:4px" data-i18n="marketWatch">Market watch</h3>
+                  <div class="metric" id="marketAssetTag">Pocket Option · Forex</div>
+                </div>
+                <div class="market-price-row">
+                  <strong class="mono" id="marketLivePrice">—</strong>
+                  <span class="tag" id="marketLiveDelta">+0.00%</span>
+                </div>
+              </div>
+              <div class="market-controls">
+                <div class="filter-tabs" id="marketTabs">
+                  <button class="pill chip-btn active" type="button" data-market-pair="EUR/USD">EUR/USD</button>
+                  <button class="pill chip-btn" type="button" data-market-pair="GBP/USD">GBP/USD</button>
+                  <button class="pill chip-btn" type="button" data-market-pair="USD/JPY">USD/JPY</button>
+                  <button class="pill chip-btn" type="button" data-market-pair="GBP/JPY">GBP/JPY</button>
+                  <button class="pill chip-btn" type="button" data-market-pair="XAU/USD">XAU/USD</button>
+                  <button class="pill chip-btn" type="button" data-market-pair="BTC/USD">BTC/USD</button>
+                  <button class="pill chip-btn" type="button" data-market-pair="ETH/USD">ETH/USD</button>
+                  <button class="pill chip-btn" type="button" data-market-pair="SOL/USD">SOL/USD</button>
+                  <button class="pill chip-btn" type="button" data-market-pair="LTC/USD">LTC/USD</button>
+                </div>
+                <div class="filter-tabs" id="marketTimeframes">
+                  <button class="pill chip-btn active" type="button" data-market-tf="1m">1m</button>
+                  <button class="pill chip-btn" type="button" data-market-tf="5m">5m</button>
+                  <button class="pill chip-btn" type="button" data-market-tf="15m">15m</button>
+                </div>
+              </div>
+              <div class="chart market-chart" id="clientMarketChart"></div>
+              <div class="market-stats">
+                <div><span class="metric">Plus haut :</span> <strong class="mono" id="marketHighVal">—</strong></div>
+                <div><span class="metric">Plus bas :</span> <strong class="mono" id="marketLowVal">—</strong></div>
+                <div><span class="metric">Tendance :</span> <strong id="marketTrendVal">—</strong></div>
+                <button class="btn secondary btn-sm" type="button" onclick="showPage('signals')"
+                  data-i18n="navSignals">⌁ Centre de signaux</button>
                 <button class="pill chip-btn" type="button" data-market-pair="XRP/USD">XRP/USD</button>
                 <button class="pill chip-btn" type="button" data-market-pair="DOGE/USD">DOGE/USD</button>
               </div>
-              <div class="filter-tabs" id="marketTimeframes">
-                <button class="pill chip-btn active" type="button" data-market-tf="1m">1m</button>
-                <button class="pill chip-btn" type="button" data-market-tf="5m">5m</button>
-                <button class="pill chip-btn" type="button" data-market-tf="15m">15m</button>
-              </div>
+              <p class="metric" style="margin-bottom:0" data-i18n="demoOnly">Illustrative interface — no live prices or
+                trading advice.</p>
             </div>
-            <div class="chart market-chart" id="clientMarketChart"></div>
-            <div class="market-stats">
-              <div><span class="metric">Plus haut :</span> <strong class="mono" id="marketHighVal">—</strong></div>
-              <div><span class="metric">Plus bas :</span> <strong class="mono" id="marketLowVal">—</strong></div>
-              <div><span class="metric">Tendance :</span> <strong id="marketTrendVal">—</strong></div>
-              <button class="btn secondary btn-sm" type="button" onclick="showPage('signals')" data-i18n="navSignals">⌁ Centre de signaux</button>
+            <div class="card">
+              <h3 class="section-title" data-i18n="membership">Membership</h3>
+              <p class="sub" data-i18n="membershipSub">Activate a subscription to unlock the Signal Center.</p>
+              <button class="btn full" onclick="showPage('plans')" data-i18n="viewPlans">View plans</button>
+              <div style="height:12px"></div>
+              <div class="notice" data-i18n="paymentNotice">Access is activated only after the payment provider or
+                administrator verifies the transaction.</div>
             </div>
-            <p class="metric" style="margin-bottom:0" data-i18n="demoOnly">Illustrative interface — no live prices or trading advice.</p>
           </div>
-          <div class="card">
-            <h3 class="section-title" data-i18n="membership">Membership</h3>
-            <p class="sub" data-i18n="membershipSub">Activate a subscription to unlock the Signal Center.</p>
-            <button class="btn full" onclick="showPage('plans')" data-i18n="viewPlans">View plans</button>
-            <div style="height:12px"></div>
-            <div class="notice" data-i18n="paymentNotice">Access is activated only after the payment provider or administrator verifies the transaction.</div>
+          <div class="card" style="margin-top:16px" id="clientPlanHistoryCard">
+            <div class="admin-toolbar" style="margin-bottom:12px">
+              <h3 class="section-title" style="margin:0" data-i18n="myPlanHistory">Historique de mes plans</h3>
+              <button class="btn secondary btn-sm hidden" id="clientClearPlanHistoryBtn" type="button">Effacer l’historique</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="plan">Plan</th>
+                    <th data-i18n="amountCol">Montant</th>
+                    <th data-i18n="method">Moyen de paiement</th>
+                    <th data-i18n="status">Statut</th>
+                    <th data-i18n="startDate">Début</th>
+                    <th data-i18n="expiry">Expiration</th>
+                  </tr>
+                </thead>
+                <tbody id="clientHistoryBody">
+                  <tr>
+                    <td colspan="6" class="metric" data-i18n="noPlanHistory">Connectez-vous ou souscrivez à un plan pour
+                      afficher votre historique personnel.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-        <div class="card" style="margin-top:16px" id="clientPlanHistoryCard">
-          <h3 class="section-title" data-i18n="myPlanHistory">Historique de mes plans</h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th data-i18n="plan">Plan</th>
-                  <th data-i18n="amountCol">Montant</th>
-                  <th data-i18n="method">Moyen de paiement</th>
-                  <th data-i18n="status">Statut</th>
-                  <th data-i18n="startDate">Début</th>
-                  <th data-i18n="expiry">Expiration</th>
-                </tr>
-              </thead>
-              <tbody id="clientHistoryBody">
-                <tr><td colspan="6" class="metric" data-i18n="noPlanHistory">Connectez-vous ou souscrivez à un plan pour afficher votre historique personnel.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
+        </section>
 
       <section id="page-signals" class="hidden">
         <div class="eyebrow">ASTRATRADE AI</div>
@@ -212,201 +253,292 @@
         <div class="card hidden" id="clientFocusedMarketPanel" style="margin-top:14px">
           <div class="admin-toolbar" style="margin-bottom:10px">
             <div class="inline-actions">
-              <strong id="clientFocusedTitle" style="font-size:15px">Marché Réel</strong>
-            </div>
-            <div class="market-price-row">
-              <strong class="mono" id="clientFocusedPrice">—</strong>
-              <span class="tag" id="clientFocusedDelta">—</span>
-            </div>
-          </div>
-          <div class="filter-tabs" id="clientFocusedPairs" style="margin-bottom:10px"></div>
-          <div class="chart market-chart" id="clientFocusedChart"></div>
-          <div class="focused-pred neutral" id="clientFocusedPrediction"></div>
-          <div class="telemetry-strip" id="clientFocusedTelemetry"></div>
-          <div class="metric" id="clientFocusedTag" style="margin-top:8px">—</div>
-        </div>
-        <div class="layout2" id="clientSignalsGrid">
-          <div class="card" id="clientPocketCard">
-            <h3 class="section-title">Pocket Option · <span id="clientPoTfBadge">M1</span></h3>
-            <div id="clientPocketSignals">
-              <div class="signal"><span>EUR/USD · M1</span><span class="status">LOCKED</span></div>
-              <div class="signal"><span>GBP/USD · M1</span><span class="status">LOCKED</span></div>
-              <div class="signal"><span>USD/JPY · M1</span><span class="status">LOCKED</span></div>
-            </div>
-          </div>
-          <div class="card" id="clientForexCard">
-            <h3 class="section-title">Forex · <span id="clientFxTfBadge">M1</span></h3>
-            <div id="clientForexSignals">
-              <div class="signal"><span>EUR/USD · BUY / SELL</span><span class="status">LOCKED</span></div>
-              <div class="signal"><span>GBP/JPY · BUY / SELL</span><span class="status">LOCKED</span></div>
-              <div class="signal"><span>XAU/USD · BUY / SELL</span><span class="status">LOCKED</span></div>
-            </div>
-          </div>
-        </div>
-        <div class="notice hidden" id="clientLastVerifNotif" style="margin-top:16px"></div>
-        <div class="card hidden" id="clientSignalHistoryCard" style="margin-top:16px">
-          <div class="admin-toolbar" style="margin-bottom:12px">
-            <h3 class="section-title" style="margin:0" data-i18n="recentSignalHistory">Signaux récents &amp; vérification</h3>
-            <span class="pill" id="clientVerifStats">—</span>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Bougie</th>
-                  <th>Marché</th>
-                  <th>Paire</th>
-                  <th>Signal</th>
-                  <th>Entrée</th>
-                  <th>Clôture</th>
-                  <th>Résultat</th>
-                </tr>
-              </thead>
-              <tbody id="clientSignalHistoryBody"></tbody>
-            </table>
-          </div>
-        </div>
-        <p class="footer" data-i18n="risk">Trading involves risk. Signals are analytical information, not guarantees or personalized financial advice.</p>
-      </section>
-
-      <section id="page-plans" class="hidden">
-        <div class="eyebrow">MEMBERSHIP</div>
-        <h1 class="heading" data-i18n="choosePlan">Choose your plan</h1>
-        <p class="sub" data-i18n="planSub">Select the plan and payment method available in your region.</p>
-        <div class="plans">
-          <div class="card plan">
-            <h3 data-i18n="firstMonth">First month</h3>
-            <div class="price">1,250 <small>HTG</small></div>
-            <div class="metric">Haïti · MonCash</div>
-            <ul>
-              <li data-i18n="fullSignalAccess">Access to Pocket Option + Forex signals</li>
-              <li data-i18n="oneMonth">30 days of access after verification</li>
-              <li data-i18n="webOnly">Website dashboard access</li>
-            </ul>
-            <button class="btn full" onclick="selectPlan('first')" data-i18n="choose">Choose plan</button>
-          </div>
-          <div class="card plan featured">
-            <span class="eyebrow" data-i18n="popular">ANNUAL OFFER</span>
-            <h3 data-i18n="annual">Annual plan</h3>
-            <div class="price">10,250 <small>HTG</small></div>
-            <div class="metric">Haïti · MonCash</div>
-            <ul>
-              <li data-i18n="fullSignalAccess">Access to Pocket Option + Forex signals</li>
-              <li data-i18n="oneYear">365 days of access after verification</li>
-              <li data-i18n="save">One annual payment</li>
-            </ul>
-            <button class="btn full" onclick="selectPlan('annual')" data-i18n="choose">Choose plan</button>
-          </div>
-          <div class="card plan">
-            <h3 data-i18n="renewal">Monthly renewal</h3>
-            <div class="price">1,000 <small>HTG</small></div>
-            <div class="metric">Haïti · MonCash</div>
-            <ul>
-              <li data-i18n="fullSignalAccess">Access to Pocket Option + Forex signals</li>
-              <li data-i18n="oneMonth">30 days of access after verification</li>
-              <li data-i18n="renewalOnly">For subsequent monthly renewals</li>
-            </ul>
-            <button class="btn full" onclick="selectPlan('renewal')" data-i18n="choose">Choose plan</button>
-          </div>
-        </div>
-        <div class="card" id="manualPaymentCard" style="margin-top:16px">
-          <h3 class="section-title" data-i18n="payment">Payment &amp; activation</h3>
-          <div class="formrow">
-            <div class="field"><label data-i18n="email">Email address</label><input id="paymentEmail" type="email" placeholder="you@example.com"></div>
-            <div class="field"><label data-i18n="country">Country / billing currency</label><select id="country"><option value="haiti">Haïti — Gourdes (HTG)</option></select></div>
-          </div>
-          <div class="formrow">
-            <div class="field"><label data-i18n="selectedPlan">Selected plan</label><input id="selectedPlan" value="Select a plan above" readonly></div>
-            <div class="field"><label data-i18n="method">Payment method</label><select id="paymentMethod"><option value="MonCash">MonCash · WhatsApp</option></select></div>
-          </div>
-          <div class="manual-pay-box">
-            <div class="manual-pay-row" style="border-bottom:0;padding-bottom:0">
-              <div class="inline-actions" style="gap:12px">
-                <span class="wa-logo-circle" aria-hidden="true">
-                  <svg viewBox="0 0 32 32" width="24" height="24" fill="currentColor">
-                    <path d="M16 3C8.82 3 3 8.82 3 16c0 2.3.6 4.54 1.74 6.5L3 29l6.68-1.71A12.94 12.94 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3zm0 23.6c-2.02 0-4-.54-5.73-1.56l-.41-.24-3.96 1.01 1.06-3.86-.27-.4A10.56 10.56 0 0 1 5.4 16c0-5.85 4.75-10.6 10.6-10.6 5.85 0 10.6 4.75 10.6 10.6 0 5.85-4.75 10.6-10.6 10.6zm5.82-7.95c-.32-.16-1.89-.93-2.18-1.04-.29-.11-.5-.16-.72.16-.21.32-.83 1.04-1.01 1.25-.19.21-.37.24-.69.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.9-1.78-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.73-.99-2.37-.26-.62-.53-.54-.72-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.12 1.09-1.12 2.66s1.15 3.09 1.31 3.3c.16.21 2.26 3.45 5.47 4.84.76.33 1.36.53 1.82.68.77.24 1.47.21 2.02.13.62-.09 1.89-.77 2.16-1.52.27-.75.27-1.39.19-1.52-.08-.13-.29-.21-.61-.37z"/>
-                  </svg>
-                </span>
-                <div>
-                  <div class="metric">WhatsApp</div>
-                  <strong class="mono manual-pay-val" id="displayWhatsappNumber">48325556</strong>
-                </div>
-              </div>
-              <div>
-                <div class="metric" data-i18n="amountToSendLabel">Montant du plan</div>
-                <strong class="gold mono" id="displayMoncashAmount">—</strong>
-              </div>
-            </div>
-            <p class="metric" style="margin:0;color:var(--text)" data-i18n="whatsappValidateNote">Contactez-nous pour que nous puissions valider votre demande.</p>
-          </div>
-          <div class="notice hidden" id="paymentFeedback" style="margin-top:12px"></div>
-          <div style="height:14px"></div>
-          <div class="inline-actions">
-            <button class="btn btn-whatsapp" id="whatsappProofBtn" type="button">
-              <svg viewBox="0 0 32 32" width="18" height="18" fill="currentColor" aria-hidden="true">
-                <path d="M16 3C8.82 3 3 8.82 3 16c0 2.3.6 4.54 1.74 6.5L3 29l6.68-1.71A12.94 12.94 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3zm0 23.6c-2.02 0-4-.54-5.73-1.56l-.41-.24-3.96 1.01 1.06-3.86-.27-.4A10.56 10.56 0 0 1 5.4 16c0-5.85 4.75-10.6 10.6-10.6 5.85 0 10.6 4.75 10.6 10.6 0 5.85-4.75 10.6-10.6 10.6zm5.82-7.95c-.32-.16-1.89-.93-2.18-1.04-.29-.11-.5-.16-.72.16-.21.32-.83 1.04-1.01 1.25-.19.21-.37.24-.69.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.9-1.78-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.73-.99-2.37-.26-.62-.53-.54-.72-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.12 1.09-1.12 2.66s1.15 3.09 1.31 3.3c.16.21 2.26 3.45 5.47 4.84.76.33 1.36.53 1.82.68.77.24 1.47.21 2.02.13.62-.09 1.89-.77 2.16-1.52.27-.75.27-1.39.19-1.52-.08-.13-.29-.21-.61-.37z"/>
-              </svg>
-              <span data-i18n="contactWhatsappBtn">Contacter sur WhatsApp (48325556)</span>
-            </button>
-            <button class="btn secondary" id="submitManualPaymentBtn" type="button" data-i18n="submitPendingTransfer">Enregistrer ma demande (En attente)</button>
-          </div>
-        </div>
-      </section>
-
-      <section id="page-account" class="hidden">
-        <div class="eyebrow">ACCOUNT</div>
-        <h1 class="heading" data-i18n="myAccount">My account</h1>
-        <p class="sub" data-i18n="unifiedAuthSub">Connectez-vous depuis cette page unique : les clients accèdent à leur espace personnel et les administrateurs sont redirigés vers le Portail Admin.</p>
-        <div class="card" style="max-width:650px">
-          <form id="accountAuthForm">
-            <div class="field"><label data-i18n="fullName">Full name</label><input id="accountName" placeholder="Your name"></div>
-            <div class="field"><label data-i18n="email">Email address</label><input id="accountEmail" type="email" placeholder="you@example.com" required></div>
-            <div class="field"><label data-i18n="password">Password</label><input id="accountPassword" type="password" placeholder="••••••••" required></div>
-            <div class="field">
-              <label for="accountPromoCode" data-i18n="promoCodeOptionalLabel">Code promo (optionnel — pour l’inscription)</label>
-              <div class="promo-input-wrap">
-                <input id="accountPromoCode" type="text" maxlength="32" placeholder="Ex : JEAN-4829" autocomplete="off">
-                <button class="pill btn-sm" id="accountPromoCheckBtn" type="button" data-i18n="verifyPromoBtn">Vérifier</button>
-              </div>
-              <div class="metric hidden" id="accountPromoStatus" style="margin-top:4px"></div>
+              <select class="pill" id="clientMarketFilter" aria-label="Plateforme">
+                <option value="pocket_option" selected>Pocket Option</option>
+                <option value="forex">Forex</option>
+              </select>
+              <select class="pill" id="clientPairFilter" aria-label="Marché">
+                <option value="EUR/USD">EUR/USD</option>
+                <option value="GBP/USD">GBP/USD</option>
+                <option value="USD/JPY">USD/JPY</option>
+                <option value="EUR/JPY">EUR/JPY</option>
+                <option value="GBP/JPY">GBP/JPY</option>
+                <option value="AUD/USD">AUD/USD</option>
+                <option value="USD/CAD">USD/CAD</option>
+                <option value="USD/CHF">USD/CHF</option>
+                <option value="EUR/GBP">EUR/GBP</option>
+                <option value="XAU/USD">XAU/USD</option>
+                <option value="BTC/USD" selected>BTC/USD (24/7)</option>
+                <option value="ETH/USD">ETH/USD (24/7)</option>
+                <option value="SOL/USD">SOL/USD (24/7)</option>
+                <option value="LTC/USD">LTC/USD (24/7)</option>
+              </select>
+              <select class="pill" id="clientTfSelect" aria-label="Minuteur / Timeframe">
+                <optgroup label="Secondes (Turbo)">
+                  <option value="S5">S5 · 5 sec</option>
+                  <option value="S10">S10 · 10 sec</option>
+                  <option value="S15">S15 · 15 sec</option>
+                  <option value="S30">S30 · 30 sec</option>
+                </optgroup>
+                <optgroup label="Minutes (Scalping / Intraday)">
+                  <option value="M1" selected>M1 · 1 min</option>
+                  <option value="M2">M2 · 2 min</option>
+                  <option value="M3">M3 · 3 min</option>
+                  <option value="M5">M5 · 5 min</option>
+                  <option value="M10">M10 · 10 min</option>
+                  <option value="M15">M15 · 15 min</option>
+                  <option value="M30">M30 · 30 min</option>
+                </optgroup>
+                <optgroup label="Heures / Jour (Swing)">
+                  <option value="H1">H1 · 1 h</option>
+                  <option value="H4">H4 · 4 h</option>
+                  <option value="D1">D1 · 1 jour</option>
+                </optgroup>
+              </select>
             </div>
             <div class="inline-actions">
-              <button class="btn" id="accountSaveBtn" type="submit" data-i18n="signInBtn">Se connecter</button>
-              <button class="btn secondary" id="accountRegisterBtn" type="button" data-i18n="signUpBtn">Créer un compte</button>
-              <button class="btn secondary hidden" id="accountSignOutBtn" type="button" data-i18n="signOutBtn">Déconnexion</button>
-            </div>
-          </form>
-          <div class="notice hidden" id="accountFeedback" style="margin-top:12px"></div>
-          <div id="demoAccountsWrap">
-            <div style="height:16px"></div>
-            <div class="metric" data-i18n="demoAccountsLabel">Comptes démo client (pour tester chaque état) :</div>
-            <div class="inline-actions" style="margin-top:8px">
-              <button class="pill btn-sm" type="button" data-demo-client="jean@example.com">Jean (Actif)</button>
-              <button class="pill btn-sm" type="button" data-demo-client="marie@example.com">Marie (En attente)</button>
-              <button class="pill btn-sm" type="button" data-demo-client="alex@example.com">Alex (Expiré)</button>
-              <button class="pill btn-sm" type="button" data-demo-client="marc@example.com">Marc (Coupé)</button>
+              <span class="pill mono" id="clientNextSignalTimer">Prochain M1 : —</span>
+              <span class="pill" id="clientSignalsUpdated">—</span>
+              <button class="pill chip-btn" id="clientPrecisionToggle" type="button"
+                title="Cliquez pour basculer entre Seuil ≥20%, Seuil >50% et Strict">⚡ Seuil ≥20%</button>
+              <button class="pill" id="clientAlertToggleBtn" type="button">🔕 Alerte : OFF</button>
+              <button class="btn btn-sm" id="clientRefreshSignalsBtn" type="button"
+                data-i18n="refreshSignals">Actualiser les prédictions IA</button>
             </div>
           </div>
-        </div>
-      </section>
+          <div class="filter-tabs hidden" id="clientMarketSwitchBar" style="margin-top:10px">
+            <button class="pill chip-btn active" type="button" data-client-market="pocket_option">Pocket Option (CALL /
+              PUT)</button>
+            <button class="pill chip-btn" type="button" data-client-market="forex">Forex (BUY / SELL)</button>
+          </div>
+          <div class="card hidden" id="clientFocusedMarketPanel" style="margin-top:14px">
+            <div class="admin-toolbar" style="margin-bottom:10px">
+              <div class="inline-actions">
+                <strong id="clientFocusedTitle" style="font-size:15px">Marché Réel</strong>
+              </div>
+              <div class="market-price-row">
+                <strong class="mono" id="clientFocusedPrice">—</strong>
+                <span class="tag" id="clientFocusedDelta">—</span>
+              </div>
+            </div>
+            <div class="filter-tabs" id="clientFocusedPairs" style="margin-bottom:10px"></div>
+            <div class="chart market-chart" id="clientFocusedChart"></div>
+            <div class="focused-pred neutral" id="clientFocusedPrediction"></div>
+            <div class="telemetry-strip" id="clientFocusedTelemetry"></div>
+            <div class="metric" id="clientFocusedTag" style="margin-top:8px">—</div>
+          </div>
+          <div class="layout2" id="clientSignalsGrid">
+            <div class="card" id="clientPocketCard">
+              <h3 class="section-title">Pocket Option · <span id="clientPoTfBadge">M1</span></h3>
+              <div id="clientPocketSignals">
+                <div class="signal"><span>EUR/USD · M1</span><span class="status">LOCKED</span></div>
+                <div class="signal"><span>GBP/USD · M1</span><span class="status">LOCKED</span></div>
+                <div class="signal"><span>USD/JPY · M1</span><span class="status">LOCKED</span></div>
+              </div>
+            </div>
+            <div class="card" id="clientForexCard">
+              <h3 class="section-title">Forex · <span id="clientFxTfBadge">M1</span></h3>
+              <div id="clientForexSignals">
+                <div class="signal"><span>EUR/USD · BUY / SELL</span><span class="status">LOCKED</span></div>
+                <div class="signal"><span>GBP/JPY · BUY / SELL</span><span class="status">LOCKED</span></div>
+                <div class="signal"><span>XAU/USD · BUY / SELL</span><span class="status">LOCKED</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="notice hidden" id="clientLastVerifNotif" style="margin-top:16px"></div>
+          <div class="card hidden" id="clientSignalHistoryCard" style="margin-top:16px">
+            <div class="admin-toolbar" style="margin-bottom:12px">
+              <h3 class="section-title" style="margin:0" data-i18n="recentSignalHistory">Signaux récents &amp;
+                vérification</h3>
+              <div class="inline-actions">
+                <span class="pill" id="clientVerifStats">—</span>
+                <button class="btn secondary btn-sm" id="clientClearSignalHistoryBtn" type="button">Effacer l’historique</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Bougie</th>
+                    <th>Marché</th>
+                    <th>Paire</th>
+                    <th>Signal</th>
+                    <th>Entrée</th>
+                    <th>Clôture</th>
+                    <th>Résultat</th>
+                  </tr>
+                </thead>
+                <tbody id="clientSignalHistoryBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <p class="footer" data-i18n="risk">Trading involves risk. Signals are analytical information, not guarantees
+            or personalized financial advice.</p>
+        </section>
 
-      <div class="footer">ASTRATRADE AI · Demo prototype · Trading involves substantial risk. No profit or accuracy is guaranteed.</div>
-    </div>
-  </main>
-</div>
-<div class="pwa-share-backdrop hidden" id="clientNotifModal" role="dialog" aria-modal="true" aria-labelledby="clientNotifModalTitle">
-  <div class="card pwa-share-dialog">
-    <div class="pwa-share-head">
-      <div>
-        <div class="eyebrow">ASTRATRADE AI · MESSAGES ADMIN</div>
-        <h3 class="section-title" id="clientNotifModalTitle" data-i18n="notifModalTitle" style="margin:4px 0 0">Notifications</h3>
+        <section id="page-plans" class="hidden">
+          <div class="eyebrow">MEMBERSHIP</div>
+          <h1 class="heading" data-i18n="choosePlan">Choose your plan</h1>
+          <p class="sub" data-i18n="planSub">Select the plan and payment method available in your region.</p>
+          <div class="plans">
+            <div class="card plan">
+              <h3 data-i18n="firstMonth">First month</h3>
+              <div class="price">1,250 <small>HTG</small></div>
+              <div class="metric">Haïti · MonCash</div>
+              <ul>
+                <li data-i18n="fullSignalAccess">Access to Pocket Option + Forex signals</li>
+                <li data-i18n="oneMonth">30 days of access after verification</li>
+                <li data-i18n="webOnly">Website dashboard access</li>
+              </ul>
+              <button class="btn full" onclick="selectPlan('first')" data-i18n="choose">Choose plan</button>
+            </div>
+            <div class="card plan featured">
+              <span class="eyebrow" data-i18n="popular">ANNUAL OFFER</span>
+              <h3 data-i18n="annual">Annual plan</h3>
+              <div class="price">10,250 <small>HTG</small></div>
+              <div class="metric">Haïti · MonCash</div>
+              <ul>
+                <li data-i18n="fullSignalAccess">Access to Pocket Option + Forex signals</li>
+                <li data-i18n="oneYear">365 days of access after verification</li>
+                <li data-i18n="save">One annual payment</li>
+              </ul>
+              <button class="btn full" onclick="selectPlan('annual')" data-i18n="choose">Choose plan</button>
+            </div>
+            <div class="card plan">
+              <h3 data-i18n="renewal">Monthly renewal</h3>
+              <div class="price">1,000 <small>HTG</small></div>
+              <div class="metric">Haïti · MonCash</div>
+              <ul>
+                <li data-i18n="fullSignalAccess">Access to Pocket Option + Forex signals</li>
+                <li data-i18n="oneMonth">30 days of access after verification</li>
+                <li data-i18n="renewalOnly">For subsequent monthly renewals</li>
+              </ul>
+              <button class="btn full" onclick="selectPlan('renewal')" data-i18n="choose">Choose plan</button>
+            </div>
+          </div>
+          <div class="card" id="manualPaymentCard" style="margin-top:16px">
+            <h3 class="section-title" data-i18n="payment">Payment &amp; activation</h3>
+            <div class="formrow">
+              <div class="field"><label data-i18n="email">Email address</label><input id="paymentEmail" type="email"
+                  placeholder="you@example.com"></div>
+              <div class="field"><label data-i18n="country">Country / billing currency</label><select id="country">
+                  <option value="haiti">Haïti — Gourdes (HTG)</option>
+                </select></div>
+            </div>
+            <div class="formrow">
+              <div class="field"><label data-i18n="selectedPlan">Selected plan</label><input id="selectedPlan"
+                  value="Select a plan above" readonly></div>
+              <div class="field"><label data-i18n="method">Payment method</label><select id="paymentMethod">
+                  <option value="MonCash">MonCash · WhatsApp</option>
+                </select></div>
+            </div>
+            <div class="manual-pay-box">
+              <div class="manual-pay-row" style="border-bottom:0;padding-bottom:0">
+                <div class="inline-actions" style="gap:12px">
+                  <span class="wa-logo-circle" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" width="24" height="24" fill="currentColor">
+                      <path
+                        d="M16 3C8.82 3 3 8.82 3 16c0 2.3.6 4.54 1.74 6.5L3 29l6.68-1.71A12.94 12.94 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3zm0 23.6c-2.02 0-4-.54-5.73-1.56l-.41-.24-3.96 1.01 1.06-3.86-.27-.4A10.56 10.56 0 0 1 5.4 16c0-5.85 4.75-10.6 10.6-10.6 5.85 0 10.6 4.75 10.6 10.6 0 5.85-4.75 10.6-10.6 10.6zm5.82-7.95c-.32-.16-1.89-.93-2.18-1.04-.29-.11-.5-.16-.72.16-.21.32-.83 1.04-1.01 1.25-.19.21-.37.24-.69.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.9-1.78-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.73-.99-2.37-.26-.62-.53-.54-.72-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.12 1.09-1.12 2.66s1.15 3.09 1.31 3.3c.16.21 2.26 3.45 5.47 4.84.76.33 1.36.53 1.82.68.77.24 1.47.21 2.02.13.62-.09 1.89-.77 2.16-1.52.27-.75.27-1.39.19-1.52-.08-.13-.29-.21-.61-.37z" />
+                    </svg>
+                  </span>
+                  <div>
+                    <div class="metric">WhatsApp</div>
+                    <strong class="mono manual-pay-val" id="displayWhatsappNumber">48325556</strong>
+                  </div>
+                </div>
+                <div>
+                  <div class="metric" data-i18n="amountToSendLabel">Montant du plan</div>
+                  <strong class="gold mono" id="displayMoncashAmount">—</strong>
+                </div>
+              </div>
+              <p class="metric" style="margin:0;color:var(--text)" data-i18n="whatsappValidateNote">Contactez-nous pour
+                que nous puissions valider votre demande.</p>
+            </div>
+            <div class="notice hidden" id="paymentFeedback" style="margin-top:12px"></div>
+            <div style="height:14px"></div>
+            <div class="inline-actions">
+              <button class="btn btn-whatsapp" id="whatsappProofBtn" type="button">
+                <svg viewBox="0 0 32 32" width="18" height="18" fill="currentColor" aria-hidden="true">
+                  <path
+                    d="M16 3C8.82 3 3 8.82 3 16c0 2.3.6 4.54 1.74 6.5L3 29l6.68-1.71A12.94 12.94 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3zm0 23.6c-2.02 0-4-.54-5.73-1.56l-.41-.24-3.96 1.01 1.06-3.86-.27-.4A10.56 10.56 0 0 1 5.4 16c0-5.85 4.75-10.6 10.6-10.6 5.85 0 10.6 4.75 10.6 10.6 0 5.85-4.75 10.6-10.6 10.6zm5.82-7.95c-.32-.16-1.89-.93-2.18-1.04-.29-.11-.5-.16-.72.16-.21.32-.83 1.04-1.01 1.25-.19.21-.37.24-.69.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.9-1.78-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.73-.99-2.37-.26-.62-.53-.54-.72-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.12 1.09-1.12 2.66s1.15 3.09 1.31 3.3c.16.21 2.26 3.45 5.47 4.84.76.33 1.36.53 1.82.68.77.24 1.47.21 2.02.13.62-.09 1.89-.77 2.16-1.52.27-.75.27-1.39.19-1.52-.08-.13-.29-.21-.61-.37z" />
+                </svg>
+                <span data-i18n="contactWhatsappBtn">Contacter sur WhatsApp (48325556)</span>
+              </button>
+              <button class="btn secondary" id="submitManualPaymentBtn" type="button"
+                data-i18n="submitPendingTransfer">Enregistrer ma demande (En attente)</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="page-account" class="hidden">
+          <div class="eyebrow">ACCOUNT</div>
+          <h1 class="heading" data-i18n="myAccount">My account</h1>
+          <p class="sub" data-i18n="unifiedAuthSub">Connectez-vous depuis cette page unique : les clients accèdent à
+            leur espace personnel et les administrateurs sont redirigés vers le Portail Admin.</p>
+          <div class="card" style="max-width:650px">
+            <form id="accountAuthForm">
+              <div class="field"><label data-i18n="fullName">Full name</label><input id="accountName"
+                  placeholder="Your name"></div>
+              <div class="field"><label data-i18n="email">Email address</label><input id="accountEmail" type="email"
+                  placeholder="you@example.com" required></div>
+              <div class="field"><label data-i18n="password">Password</label><input id="accountPassword" type="password"
+                  placeholder="••••••••" required></div>
+              <div class="field">
+                <label for="accountPromoCode" data-i18n="promoCodeOptionalLabel">Code promo (optionnel — pour
+                  l’inscription)</label>
+                <div class="promo-input-wrap">
+                  <input id="accountPromoCode" type="text" maxlength="32" placeholder="Ex : JEAN-4829"
+                    autocomplete="off">
+                  <button class="pill btn-sm" id="accountPromoCheckBtn" type="button"
+                    data-i18n="verifyPromoBtn">Vérifier</button>
+                </div>
+                <div class="metric hidden" id="accountPromoStatus" style="margin-top:4px"></div>
+              </div>
+              <div class="inline-actions">
+                <button class="btn" id="accountSaveBtn" type="submit" data-i18n="signInBtn">Se connecter</button>
+                <button class="btn secondary" id="accountRegisterBtn" type="button" data-i18n="signUpBtn">Créer un
+                  compte</button>
+                <button class="btn secondary hidden" id="accountSignOutBtn" type="button"
+                  data-i18n="signOutBtn">Déconnexion</button>
+              </div>
+            </form>
+            <div class="notice hidden" id="accountFeedback" style="margin-top:12px"></div>
+            <div id="demoAccountsWrap">
+              <div style="height:16px"></div>
+              <div class="metric" data-i18n="demoAccountsLabel">Comptes démo client (pour tester chaque état) :</div>
+              <div class="inline-actions" style="margin-top:8px">
+                <button class="pill btn-sm" type="button" data-demo-client="jean@example.com">Jean (Actif)</button>
+                <button class="pill btn-sm" type="button" data-demo-client="marie@example.com">Marie (En
+                  attente)</button>
+                <button class="pill btn-sm" type="button" data-demo-client="alex@example.com">Alex (Expiré)</button>
+                <button class="pill btn-sm" type="button" data-demo-client="marc@example.com">Marc (Coupé)</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="footer">ASTRATRADE AI · Demo prototype · Trading involves substantial risk. No profit or accuracy is
+          guaranteed.</div>
       </div>
-      <button class="pill btn-sm" id="clientNotifCloseBtn" type="button" data-i18n="closeLabel">Fermer</button>
-    </div>
-    <p class="sub" data-i18n="notifModalSub" style="margin:8px 0 12px">Messages officiels de l’administrateur — suppression automatique après 3 jours (72h).</p>
-    <div class="notes-list" id="clientNotifList"></div>
+    </main>
   </div>
-</div>
-<script type="module" src="./js/app.js"></script>
+  <div class="pwa-share-backdrop hidden" id="clientNotifModal" role="dialog" aria-modal="true"
+    aria-labelledby="clientNotifModalTitle">
+    <div class="card pwa-share-dialog">
+      <div class="pwa-share-head">
+        <div>
+          <div class="eyebrow">ASTRATRADE AI · MESSAGES ADMIN</div>
+          <h3 class="section-title" id="clientNotifModalTitle" data-i18n="notifModalTitle" style="margin:4px 0 0">
+            Notifications</h3>
+        </div>
+        <button class="pill btn-sm" id="clientNotifCloseBtn" type="button" data-i18n="closeLabel">Fermer</button>
+      </div>
+      <p class="sub" data-i18n="notifModalSub" style="margin:8px 0 12px">Messages officiels de l’administrateur —
+        suppression automatique après 3 jours (72h).</p>
+      <div class="notes-list" id="clientNotifList"></div>
+    </div>
+  </div>
+  <script type="module" src="./js/app.js"></script>
 </body>
+
 </html>
