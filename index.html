@@ -106,6 +106,8 @@ input{width:100%;padding:12px;border-radius:8px;border:1px solid #596170;backgro
       <input id="signupEmail" type="email" autocomplete="email" placeholder="exemple@commerce.ht" required>
       <label for="signupPass">Mot de passe (min. 6 caractères)</label>
       <input id="signupPass" type="password" autocomplete="new-password" minlength="6" placeholder="Créer un mot de passe" required>
+      <label for="signupPromo">Code promo (facultatif)</label>
+      <input id="signupPromo" type="text" autocomplete="off" placeholder="Ex. SP-JEAN24 (optionnel)" style="text-transform:uppercase">
       <div style="margin-top:14px">
         <button type="submit" id="signupBtn">Créer mon compte</button>
       </div>
@@ -121,7 +123,8 @@ input{width:100%;padding:12px;border-radius:8px;border:1px solid #596170;backgro
 import {
   getAuthContext,
   signInWithPassword,
-  signUpWithEmail
+  signUpWithEmail,
+  validatePromoCodeDb
 } from "./js/supabase-client.js";
 
 const CLIENT_CACHE_KEY = "system_pro_client_cache_v1";
@@ -235,10 +238,22 @@ $("signupForm").addEventListener("submit", async (e) => {
   btn.disabled = true;
   btn.textContent = "Création…";
   try {
+    const rawPromo = $("signupPromo").value.trim().toUpperCase();
+    let validPromo = "";
+    if (rawPromo) {
+      const check = await validatePromoCodeDb(rawPromo);
+      if (!check.valid) {
+        showMsg("Code promo invalide ou désactivé. Laissez vide ou saisissez un code actif.", "err");
+        return;
+      }
+      validPromo = check.promoCode || rawPromo;
+    }
+
     const res = await signUpWithEmail(
       $("signupName").value.trim(),
       $("signupEmail").value.trim(),
-      $("signupPass").value
+      $("signupPass").value,
+      validPromo
     );
     if (res.needsEmailConfirm) {
       showMsg("Compte créé ! Confirmez votre e-mail puis connectez-vous.", "ok");
@@ -252,6 +267,12 @@ $("signupForm").addEventListener("submit", async (e) => {
     btn.textContent = "Créer mon compte";
   }
 });
+
+const urlPromo = new URLSearchParams(window.location.search).get("promo");
+if (urlPromo) {
+  $("signupPromo").value = urlPromo.trim().toUpperCase();
+  $("tabSignup").click();
+}
 
 window.addEventListener("online", updateNetworkUI);
 window.addEventListener("offline", updateNetworkUI);

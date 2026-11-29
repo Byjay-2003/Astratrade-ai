@@ -139,12 +139,14 @@ th{color:var(--gold)}
       <div class="metric"><span>Abonnements actifs</span><strong id="mActive">0</strong></div>
       <div class="metric"><span>Demandes en attente</span><strong id="mPending">0</strong></div>
       <div class="metric"><span>Expirés / Suspendus</span><strong id="mExpired">0</strong></div>
+      <div class="metric"><span>Promoteurs existants</span><strong id="mPromoters">0</strong></div>
     </div>
 
     <div class="tabs">
       <button type="button" class="active" data-tab="users">Utilisateurs & Comptes</button>
       <button type="button" data-tab="payments">Demandes & Paiements</button>
       <button type="button" data-tab="subscriptions">Historique abonnements</button>
+      <button type="button" data-tab="promoters">Promoteurs & Codes Promo</button>
       <button type="button" data-tab="settings">Paramètres & Contacts</button>
     </div>
 
@@ -276,6 +278,62 @@ th{color:var(--gold)}
       </div>
     </div>
 
+    <!-- Onglet Promoteurs & Codes Promo -->
+    <div id="panel-promoters" class="panel hidden">
+      <h3 style="margin-top:0;color:var(--gold)">Ajouter un promoteur (code promo unique automatique)</h3>
+      <div class="formgrid" style="align-items:end;margin-bottom:14px">
+        <div>
+          <label for="promoterNameInput">Nom du promoteur</label>
+          <input id="promoterNameInput" placeholder="Ex. Jean Marc">
+        </div>
+        <div>
+          <button type="button" id="addPromoterBtn" style="width:100%">Ajouter & Générer code promo</button>
+        </div>
+      </div>
+      <div id="promoterMissingWarn" class="hint hidden">
+        Table des promoteurs non détectée dans Supabase : exécutez <code>supabase/migration_promoters.sql</code> dans Supabase → SQL Editor.
+      </div>
+      <p class="muted" id="promotersCountNote" style="margin:6px 0 12px">Promoteurs enregistrés : 0</p>
+      <div class="tablewrap" style="margin-bottom:18px">
+        <table>
+          <thead>
+            <tr>
+              <th>Promoteur</th>
+              <th>Code promo unique</th>
+              <th>Clients référés</th>
+              <th>Statut</th>
+              <th>Créé le</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminPromotersBody">
+            <tr><td colspan="6" class="muted">Aucun promoteur enregistré.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="color:var(--gold);margin-bottom:10px">Inscriptions enregistrées via code promo</h3>
+      <div class="actions" style="margin:0 0 12px">
+        <button type="button" class="danger sm" id="clearPromoHistoryBtn">Effacer l’historique des codes promo</button>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Code promo</th>
+              <th>Client</th>
+              <th>E-mail</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="adminRedemptionsBody">
+            <tr><td colspan="5" class="muted">Aucune inscription avec code promo.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Onglet Paramètres & Contacts (aucun numéro inventé) -->
     <div id="panel-settings" class="panel hidden">
       <h3 style="margin-top:0;color:var(--gold)">Coordonnées WhatsApp & Téléphonie (configurables)</h3>
@@ -341,6 +399,12 @@ import {
   adminClearInactiveSubscriptionsHistoryDb,
   adminClearSubscriptionsHistoryDb,
   adminDeleteUserAccountDb,
+  fetchPromotersBundleDb,
+  adminCreatePromoterDb,
+  adminTogglePromoterDb,
+  adminDeletePromoterDb,
+  adminDeletePromoRedemptionDb,
+  adminClearPromoRedemptionsDb,
   adminUpdatePwaConfigDb,
   adminUpdatePlanPricesDb
 } from "./js/supabase-client.js";
@@ -350,7 +414,28 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
 
 let bundleCache = { users: [], subscriptions: [], payments: [], pwaConfig: {} };
+let promotersCache = { missingTable: false, promoters: [], redemptions: [] };
 let currentAdminUserId = null;
+
+function generateUniquePromoCode(name, usedCodes = []) {
+  const used = new Set((usedCodes || []).map((c) => String(c || "").toUpperCase()));
+  const letters = String(name || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase();
+  const prefix = (letters.slice(0, 4) || "PRO").padEnd(3, "X");
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  for (let attempt = 0; attempt < 25; attempt++) {
+    let suffix = "";
+    for (let i = 0; i < 4; i++) {
+      suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
+    }
+    const candidate = `SP-${prefix}-${suffix}`;
+    if (!used.has(candidate)) return candidate;
+  }
+  return `SP-${prefix}-${Date.now().toString(36).toUpperCase().slice(-4)}`;
+}
 
 function statusMeta(rawStatus, expiresAt) {
   const s = String(rawStatus || "inactive").toLowerCase();
@@ -541,6 +626,48 @@ function renderAdminBundle(bundle, user) {
   renderSubscriptionsTable();
 }
 
+function renderPromotersPanel(pBundle) {
+  promotersCache = pBundle || { missingTable: false, promoters: [], redemptions: [] };
+  const list = promotersCache.promoters || [];
+  const reds = promotersCache.redemptions || [];
+  $("mPromoters").textContent = String(list.length);
+  $("promoterMissingWarn").classList.toggle("hidden", !promotersCache.missingTable);
+  $("promotersCountNote").textContent = `Promoteurs existants : ${list.length} • Inscriptions via code promo : ${reds.length}`;
+
+  $("adminPromotersBody").innerHTML = list.length
+    ? list.map((p) => {
+        const count = reds.filter((r) => r.promoterId === p.id).length;
+        const dt = p.createdAt ? new Date(p.createdAt).toLocaleDateString("fr-FR") : "—";
+        return `<tr>
+          <td><strong>${esc(p.name)}</strong></td>
+          <td><code>${esc(p.promoCode)}</code> <button type="button" class="sm secondary" data-copy-promo="${esc(p.promoCode)}">Copier</button></td>
+          <td><strong>${count}</strong></td>
+          <td><span class="status-badge ${p.isActive ? "st-active" : "st-cut"}">${p.isActive ? "Actif" : "Désactivé"}</span></td>
+          <td>${esc(dt)}</td>
+          <td>
+            <div class="row-actions">
+              <button type="button" class="sm secondary" data-promact="toggle" data-promid="${esc(p.id)}" data-active="${p.isActive ? "1" : "0"}">${p.isActive ? "Désactiver" : "Activer"}</button>
+              <button type="button" class="sm danger" data-promact="delete" data-promid="${esc(p.id)}" data-name="${esc(p.name)}">Supprimer</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join("")
+    : '<tr><td colspan="6" class="muted">Aucun promoteur enregistré.</td></tr>';
+
+  $("adminRedemptionsBody").innerHTML = reds.length
+    ? reds.map((r) => {
+        const dt = r.createdAt ? new Date(r.createdAt).toLocaleDateString("fr-FR") : "—";
+        return `<tr>
+          <td>${esc(dt)}</td>
+          <td><code>${esc(r.promoCode)}</code></td>
+          <td>${esc(r.userName || "—")}</td>
+          <td>${esc(r.userEmail)}</td>
+          <td><button type="button" class="sm danger" data-reddel="${esc(r.id)}">Supprimer</button></td>
+        </tr>`;
+      }).join("")
+    : '<tr><td colspan="5" class="muted">Aucune inscription avec code promo.</td></tr>';
+}
+
 async function bootAdmin() {
   updateNetworkUI();
   try {
@@ -564,8 +691,12 @@ async function bootAdmin() {
     $("adminDeniedCard").classList.add("hidden");
     $("adminWorkspace").classList.remove("hidden");
 
-    const bundle = await fetchAdminBundle();
+    const [bundle, promBundle] = await Promise.all([
+      fetchAdminBundle(),
+      fetchPromotersBundleDb().catch(() => ({ missingTable: true, promoters: [], redemptions: [] }))
+    ]);
     renderAdminBundle(bundle, ctx.user);
+    renderPromotersPanel(promBundle);
   } catch (err) {
     showAuthMsg(err?.message || "Erreur lors de la vérification administrateur.");
   }
@@ -592,10 +723,90 @@ document.querySelectorAll(".tabs button[data-tab]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const t = btn.dataset.tab;
     document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.classList.toggle("active", b === btn));
-    ["users", "payments", "subscriptions", "settings"].forEach((name) => {
+    ["users", "payments", "subscriptions", "promoters", "settings"].forEach((name) => {
       $(`panel-${name}`).classList.toggle("hidden", name !== t);
     });
   });
+});
+
+$("addPromoterBtn").addEventListener("click", async () => {
+  const name = $("promoterNameInput").value.trim();
+  if (!name) { showActionMsg("Entrez le nom du promoteur.", "err"); return; }
+  const btn = $("addPromoterBtn");
+  btn.disabled = true;
+  btn.textContent = "Création…";
+  try {
+    const created = await adminCreatePromoterDb(name, generateUniquePromoCode, currentAdminUserId);
+    $("promoterNameInput").value = "";
+    showActionMsg(`Promoteur "${created.name}" ajouté avec le code unique : ${created.promoCode}`);
+    await bootAdmin();
+  } catch (err) {
+    showActionMsg(err?.message || "Impossible d’ajouter le promoteur.", "err");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Ajouter & Générer code promo";
+  }
+});
+
+$("adminPromotersBody").addEventListener("click", async (e) => {
+  const copyBtn = e.target.closest("[data-copy-promo]");
+  if (copyBtn) {
+    const code = copyBtn.dataset.copyPromo;
+    if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
+    showActionMsg(`Code promo copié : ${code}`);
+    return;
+  }
+  const btn = e.target.closest("[data-promact]");
+  if (!btn) return;
+  const act = btn.dataset.promact;
+  if (act === "delete" && !confirm(`Supprimer le promoteur "${btn.dataset.name || ""}" et son code promo ?`)) return;
+  btn.disabled = true;
+  try {
+    if (act === "delete") {
+      await adminDeletePromoterDb(btn.dataset.promid);
+      showActionMsg("Promoteur supprimé.");
+    } else {
+      const nextActive = btn.dataset.active !== "1";
+      await adminTogglePromoterDb(btn.dataset.promid, nextActive);
+      showActionMsg(nextActive ? "Code promo activé." : "Code promo désactivé.");
+    }
+    await bootAdmin();
+  } catch (err) {
+    showActionMsg(err?.message || "Action promoteur impossible.", "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("adminRedemptionsBody").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-reddel]");
+  if (!btn) return;
+  if (!confirm("Supprimer cette entrée d’utilisation promo ?")) return;
+  btn.disabled = true;
+  try {
+    await adminDeletePromoRedemptionDb(btn.dataset.reddel);
+    showActionMsg("Entrée promo supprimée.");
+    await bootAdmin();
+  } catch (err) {
+    showActionMsg(err?.message || "Impossible de supprimer.", "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("clearPromoHistoryBtn").addEventListener("click", async () => {
+  if (!confirm("Effacer tout l’historique des inscriptions par code promo ?")) return;
+  const btn = $("clearPromoHistoryBtn");
+  btn.disabled = true;
+  try {
+    await adminClearPromoRedemptionsDb("all");
+    showActionMsg("Historique des codes promo effacé.");
+    await bootAdmin();
+  } catch (err) {
+    showActionMsg(err?.message || "Impossible d’effacer l’historique promo.", "err");
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 $("userSearchInput").addEventListener("input", renderUsersTable);
