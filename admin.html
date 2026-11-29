@@ -78,8 +78,7 @@ th{color:var(--gold)}
 
 <nav>
   <div class="nav-inner">
-    <a class="nav-btn" href="./">← Caisse POS</a>
-    <a class="nav-btn" href="./client.html">Espace Client</a>
+    <a class="nav-btn" href="./">← Portail Connexion</a>
     <a class="nav-btn active" href="./admin.html">Administration</a>
   </div>
 </nav>
@@ -134,10 +133,12 @@ th{color:var(--gold)}
     </div>
 
     <div class="grid">
-      <div class="metric"><span>Utilisateurs inscrits</span><strong id="mUsers">0</strong></div>
+      <div class="metric"><span>Personnes inscrites</span><strong id="mUsers">0</strong></div>
+      <div class="metric"><span>Nombre de plans payés</span><strong id="mPaidPlans">0</strong></div>
+      <div class="metric"><span>Total encaissé (payé)</span><strong id="mPaidRevenue">0 GDS</strong></div>
       <div class="metric"><span>Abonnements actifs</span><strong id="mActive">0</strong></div>
       <div class="metric"><span>Demandes en attente</span><strong id="mPending">0</strong></div>
-      <div class="metric"><span>Comptes expirés / coupés</span><strong id="mExpired">0</strong></div>
+      <div class="metric"><span>Expirés / Suspendus</span><strong id="mExpired">0</strong></div>
     </div>
 
     <div class="tabs">
@@ -171,16 +172,18 @@ th{color:var(--gold)}
         <table>
           <thead>
             <tr>
-              <th>Client</th>
+              <th>Client & ID</th>
               <th>E-mail</th>
-              <th>Offre</th>
+              <th>Inscription</th>
+              <th>Plans payés</th>
+              <th>Offre actuelle</th>
               <th>Statut</th>
-              <th>Expiration</th>
+              <th>Activation / Expiration</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody id="adminUsersBody">
-            <tr><td colspan="6" class="muted">Chargement…</td></tr>
+            <tr><td colspan="8" class="muted">Chargement…</td></tr>
           </tbody>
         </table>
       </div>
@@ -339,23 +342,31 @@ function renderUsersTable() {
   $("adminUsersBody").innerHTML = rows.length
     ? rows.map((u) => {
         const st = statusMeta(u.status, u.expiresAt);
+        const reg = u.createdAt ? new Date(u.createdAt).toLocaleDateString("fr-FR") : "—";
+        const start = u.startedAt ? new Date(u.startedAt).toLocaleDateString("fr-FR") : "—";
         const exp = u.expiresAt ? new Date(u.expiresAt).toLocaleDateString("fr-FR") : "—";
+        const paidCount = Number(u.paidCount) || 0;
+        const paidTotal = new Intl.NumberFormat("fr-FR").format(Number(u.paidTotalHtg) || 0);
         return `<tr>
           <td><strong>${esc(u.name)}</strong><br><small class="muted">${esc(u.id)}</small></td>
           <td>${esc(u.email)}</td>
-          <td>${esc(u.planLabel)}</td>
+          <td>${esc(reg)}</td>
+          <td><strong>${paidCount}</strong><br><small class="muted">${paidTotal} GDS</small></td>
+          <td>${esc(u.planLabel)}<br><small class="muted">${esc(u.method || "—")}</small></td>
           <td><span class="status-badge ${st.cls}">${esc(st.label)}</span></td>
-          <td>${esc(exp)}</td>
+          <td><small>Début : ${esc(start)}<br>Fin : ${esc(exp)}</small></td>
           <td>
             <div class="row-actions">
               <button type="button" class="sm" data-uact="activate30" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Activer 30j</button>
               <button type="button" class="sm secondary" data-uact="activate365" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Annuel</button>
-              <button type="button" class="sm danger" data-uact="cut" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Suspendre</button>
+              ${st.key === "cut"
+                ? `<button type="button" class="sm" data-uact="reactivate" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Réactiver</button>`
+                : `<button type="button" class="sm danger" data-uact="cut" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Suspendre</button>`}
             </div>
           </td>
         </tr>`;
       }).join("")
-    : '<tr><td colspan="6" class="muted">Aucun utilisateur trouvé.</td></tr>';
+    : '<tr><td colspan="8" class="muted">Aucun utilisateur trouvé.</td></tr>';
 }
 
 function renderPaymentsTable() {
@@ -387,12 +398,16 @@ function renderAdminBundle(bundle, user) {
   const users = bundleCache.users || [];
   const payments = bundleCache.payments || [];
 
+  const verifiedPayments = payments.filter((p) => p.status === "verified");
+  const paidRevenue = verifiedPayments.reduce((sum, p) => sum + (Number(p.htgValue) || 0), 0);
   const activeCount = users.filter((u) => statusMeta(u.status, u.expiresAt).key === "active").length;
   const expiredCount = users.filter((u) => ["expired", "cut"].includes(statusMeta(u.status, u.expiresAt).key)).length;
   const pendingCount = payments.filter((p) => p.status === "pending").length;
 
   $("adminWho").textContent = `Connecté : ${user.email} (Administrateur vérifié)`;
   $("mUsers").textContent = String(users.length);
+  $("mPaidPlans").textContent = String(verifiedPayments.length);
+  $("mPaidRevenue").textContent = `${new Intl.NumberFormat("fr-FR").format(paidRevenue)} GDS`;
   $("mActive").textContent = String(activeCount);
   $("mPending").textContent = String(pendingCount);
   $("mExpired").textContent = String(expiredCount);
@@ -518,7 +533,7 @@ $("saveAdminConfigBtn").addEventListener("click", async () => {
 });
 
 $("adminRefreshBtn").addEventListener("click", bootAdmin);
-const doLogout = async () => { await signOutUser(); await bootAdmin(); };
+const doLogout = async () => { await signOutUser(); window.location.replace("./"); };
 $("adminLogoutBtn").addEventListener("click", doLogout);
 $("deniedLogoutBtn").addEventListener("click", doLogout);
 

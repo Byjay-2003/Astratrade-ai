@@ -1,4 +1,4 @@
-const CACHE_NAME = "system-pro-shell-v40-4";
+const CACHE_NAME = "system-pro-shell-v40-5";
 
 const APP_SHELL = [
   "./",
@@ -61,17 +61,22 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
+    const pageKey = url.pathname.endsWith("/client.html")
+      ? "./client.html"
+      : url.pathname.endsWith("/admin.html")
+        ? "./admin.html"
+        : "./index.html";
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(pageKey, copy));
           }
           return response;
         })
         .catch(async () => {
-          const cached = await caches.match("./index.html");
+          const cached = (await caches.match(pageKey)) || (await caches.match(request)) || (await caches.match("./index.html"));
           return cached || caches.match("./offline.html");
         })
     );

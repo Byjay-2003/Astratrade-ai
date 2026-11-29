@@ -342,12 +342,20 @@ export async function fetchAdminBundle() {
 
   const users = profiles.map((p) => {
     const userSubs = subs.filter((s) => s.user_id === p.id);
+    const userVerifiedPayments = payments.filter((pay) => pay.user_id === p.id && pay.status === "verified");
+    const paidTotalHtg = userVerifiedPayments.reduce(
+      (sum, pay) => sum + Number(pay.amount_htg || String(pay.amount_label || "").replace(/[^\d]/g, "") || 0),
+      0
+    );
     const latest = userSubs[0] || null;
     return {
       id: p.id,
       latestSubscriptionId: latest?.id || null,
       name: p.full_name || p.email.split("@")[0],
       email: p.email,
+      createdAt: p.created_at || null,
+      paidCount: userVerifiedPayments.length,
+      paidTotalHtg,
       planKey: latest?.plan_key || null,
       planLabel: latest ? (latest.plans?.label || PLAN_META[latest.plan_key]?.label || latest.plan_key) : "Aucun plan",
       status: latest?.status || "inactive",
