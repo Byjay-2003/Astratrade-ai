@@ -1,17 +1,17 @@
 {
   "id": "./",
-  "name": "ASTRATRADE AI — Trading Intelligence",
-  "short_name": "ASTRATRADE AI",
-  "description": "Plateforme d’analyse Pocket Option et Forex — Espace Client et Administration.",
+  "name": "BYJAY SYSTÈME PRO",
+  "short_name": "BYJAY PRO",
+  "description": "Gestion commerciale • Monnaie : HTG",
   "start_url": "./",
   "scope": "./",
   "display_override": ["standalone", "minimal-ui"],
-  "display": "minimal-ui",
+  "display": "standalone",
   "orientation": "any",
-  "background_color": "#080d18",
-  "theme_color": "#080d18",
+  "background_color": "#101216",
+  "theme_color": "#101216",
   "lang": "fr",
-  "categories": ["finance", "business"],
+  "categories": ["business", "productivity", "finance"],
   "icons": [
     {
       "src": "./icons/icon-192.png",
@@ -36,22 +36,6 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
-    }
-  ],
-  "shortcuts": [
-    {
-      "name": "Centre de signaux",
-      "short_name": "Signaux",
-      "description": "Ouvrir le Centre de signaux Pocket Option et Forex",
-      "url": "./?page=signals",
-      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
-    },
-    {
-      "name": "Plans et paiement",
-      "short_name": "Plans",
-      "description": "Consulter les offres et moyens de paiement",
-      "url": "./?page=plans",
-      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

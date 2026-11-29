@@ -1,418 +1,212 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#080d18">
-  <meta name="description" content="ASTRATRADE AI — Plateforme d’analyse Pocket Option et Forex.">
-  <meta name="apple-mobile-web-app-title" content="ASTRATRADE AI">
-  <title>ASTRATRADE AI — Trading Intelligence</title>
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles/main.css">
-</head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101216">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BYJAY PRO">
+<title>BYJAY SYSTÈME PRO</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<style>
+:root{--bg:#101216;--panel:#1c2028;--panel2:#252b35;--gold:#f0c52e;--white:#f7f7f7;--muted:#b8bec9;--red:#e45858;--green:#55c78a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px system-ui,Arial,sans-serif}
+header{padding:18px 16px;border-bottom:1px solid #3b414d;background:#151920}h1{margin:0;color:var(--gold);font-size:clamp(20px,4vw,29px)}header small{color:var(--muted)}
+nav{display:flex;gap:8px;padding:12px;overflow-x:auto;background:#151920;position:sticky;top:0;z-index:5}
+button,.btn{border:0;border-radius:9px;padding:11px 14px;background:var(--gold);color:#171717;font-weight:750;cursor:pointer;touch-action:manipulation}
+nav button{background:#343b47;color:white;white-space:nowrap}nav button.active{background:var(--gold);color:#111}
+main{max-width:1250px;margin:auto;padding:16px}section{display:none}section.active{display:block}
+h2{font-size:20px;margin:6px 0 15px}.panel,.metric,.product-card{background:var(--panel);border:1px solid #3a414d;border-radius:13px;padding:15px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}.metric span{display:block;color:var(--muted);font-size:13px}.metric strong{display:block;color:var(--gold);font-size:23px;margin-top:5px}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,select,textarea{width:100%;padding:12px;border-radius:8px;border:1px solid #596170;background:#11151b;color:white;font:inherit;min-height:43px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}.secondary{background:#434b58;color:white}.danger{background:var(--red);color:white}
+.muted{color:var(--muted)}.hint{padding:10px;border-radius:8px;background:#302b18;color:#f4df91;margin:10px 0}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:10px;border-bottom:1px solid #39404b}th{color:var(--gold)}
+.product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:11px}
+.product-card{margin:0;text-align:left;min-height:125px;cursor:pointer;color:white;width:100%;touch-action:manipulation}
+.product-card.selected{outline:2px solid var(--gold)}.product-card strong{display:block;margin:7px 0}.product-card small{color:var(--muted)}
+.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#394150;color:#fff;font-size:12px}
+.cartline{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;border-bottom:1px solid #3b414d;padding:10px 0}
+.cartline button{padding:8px}.total{font-size:25px;color:var(--gold);font-weight:800}
+#receipt{background:white;color:#111;padding:20px;border-radius:8px;max-width:520px;margin:15px auto}#receipt h2{color:#111}
+@media(max-width:620px){main{padding:10px}.cartline{grid-template-columns:1fr 1fr}.cartline .line-name{grid-column:1/-1}.cartline button{grid-column:2}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}nav{padding:9px}}
+@media print{body *{visibility:hidden}#receipt,#receipt *{visibility:visible}#receipt{position:absolute;left:0;top:0;width:100%;box-shadow:none}}
+
+.week-bars{display:flex;align-items:flex-end;gap:10px;height:190px;padding:12px 4px 0;border-bottom:1px solid #596170}
+.daybar{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px}
+.daybar .bar{width:min(34px,75%);min-height:2px;background:var(--gold);border-radius:6px 6px 0 0}
+.daybar small{font-size:11px;color:var(--muted);text-align:center}
+.daybar b{font-size:10px;color:var(--white);font-weight:600}
+@media print{nav,header,.actions{display:none!important}body{background:white;color:#111}main{max-width:none}.metric,.panel{background:white;color:#111;border:1px solid #bbb;break-inside:avoid}.metric span,.muted{color:#444}.metric strong{color:#111}.week-bars{border-color:#888}.daybar small,.daybar b{color:#111}}
+</style></head>
 <body>
-<div class="app">
-  <aside class="sidebar">
-    <div class="brand"><strong>ASTRATRADE <span style="display:inline;color:var(--gold)">AI</span></strong><span>INTELLIGENCE. PRECISION. TRADING.</span></div>
-    <nav class="nav" id="nav">
-      <button class="active" data-page="client" data-i18n="navDashboard">◫ Dashboard</button>
-      <button data-page="signals" data-i18n="navSignals">⌁ Signal Center</button>
-      <button data-page="plans" data-i18n="navPlans">◇ Plans &amp; Payment</button>
-      <button data-page="account" data-i18n="navAccount">◎ My Account</button>
-    </nav>
-    <div class="side-bottom">Premium trading intelligence<br>© 2026 ASTRATRADE AI</div>
-  </aside>
-  <main class="main">
-    <header class="topbar">
-      <div><span class="eyebrow">TRADING INTELLIGENCE PLATFORM</span></div>
-      <div class="top-actions">
-        <span class="pill net-pill" id="netStatus" role="status" aria-live="polite">● Online</span>
-        <button class="pill notif-pill" id="clientNotifBtn" type="button" title="Notifications" aria-label="Notifications">
-          <span class="notif-icon-wrap" aria-hidden="true">
-            🔔
-            <span class="notif-dot hidden" id="clientNotifDot"></span>
-          </span>
-          <span data-i18n="notificationsBtn">Notifications</span>
-          <span class="notif-badge hidden" id="clientNotifBadge">0</span>
-        </button>
-        <button class="pill share-pill" id="sharePwaBtn" type="button" title="Partager le lien de la PWA" aria-label="Partager le lien de la PWA">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-          <span data-i18n="shareApp">Partager</span>
-        </button>
-        <button class="pill install-pill hidden" id="installBtn" type="button" data-i18n="installApp">Install app</button>
-        <select class="pill" id="language" aria-label="Language">
-          <option value="fr">Français</option>
-          <option value="ht">Kreyòl</option>
-          <option value="en">English</option>
-          <option value="es">Español</option>
-        </select>
-        <button class="pill" id="loginBtn">Sign in</button>
-      </div>
-    </header>
-    <div class="content">
-      <div class="notice ios-install-banner hidden" id="iosInstallBanner">
-        <span data-i18n="iosInstallHint">iOS installation: tap Safari Share and select "Add to Home Screen".</span>
-        <button class="pill" id="iosInstallClose" type="button" data-i18n="closeLabel">Close</button>
-      </div>
-      <div class="notice hidden" id="globalClientNotice" style="margin-bottom:16px"></div>
-      <div class="notice hidden" id="maintenanceNotice" style="margin-bottom:16px" data-i18n="maintenanceBanner">La plateforme est actuellement en maintenance. Les signaux temps réel sont temporairement suspendus.</div>
-      <section id="page-client">
-        <div class="eyebrow" data-i18n="clientOverview">CLIENT SPACE</div>
-        <h1 class="heading" data-i18n="welcome">Welcome to your dashboard</h1>
-        <p class="sub" data-i18n="welcomeSub">Track your membership, discover signals and manage your subscription.</p>
-        <div class="grid">
-          <div class="card"><div class="metric" data-i18n="planStatus">Plan status</div><div class="value gold" id="clientPlanStatus" data-i18n="inactive">Inactive</div><div class="metric" id="clientPlanSub" data-i18n="activatePlan">Choose a plan to activate access</div></div>
-          <div class="card"><div class="metric" data-i18n="expiry">Access expires</div><div class="value mono" id="clientExpiryValue">—</div><div class="metric" id="clientExpirySub" data-i18n="afterPayment">After verified payment</div></div>
-          <div class="card"><div class="metric" data-i18n="availableSignals">Available signals</div><div class="value" id="clientSignalsCount">0</div><div class="metric" id="clientSignalsSub" data-i18n="premiumOnly">Premium members only</div></div>
-          <div class="card"><div class="metric" data-i18n="accountEmail">Account email</div><div class="value" id="clientEmailValue" style="font-size:16px">—</div><div class="metric" id="clientEmailSub" data-i18n="registerEmail">Register with your email</div></div>
-        </div>
-        <div class="layout2">
-          <div class="card">
-            <div class="market-head">
-              <div>
-                <h3 class="section-title" style="margin-bottom:4px" data-i18n="marketWatch">Market watch</h3>
-                <div class="metric" id="marketAssetTag">Pocket Option · Forex</div>
-              </div>
-              <div class="market-price-row">
-                <strong class="mono" id="marketLivePrice">—</strong>
-                <span class="tag" id="marketLiveDelta">+0.00%</span>
-              </div>
-            </div>
-            <div class="market-controls">
-              <div class="filter-tabs" id="marketTabs">
-                <button class="pill chip-btn active" type="button" data-market-pair="EUR/USD">EUR/USD</button>
-                <button class="pill chip-btn" type="button" data-market-pair="GBP/USD">GBP/USD</button>
-                <button class="pill chip-btn" type="button" data-market-pair="USD/JPY">USD/JPY</button>
-                <button class="pill chip-btn" type="button" data-market-pair="GBP/JPY">GBP/JPY</button>
-                <button class="pill chip-btn" type="button" data-market-pair="XAU/USD">XAU/USD</button>
-                <button class="pill chip-btn" type="button" data-market-pair="BTC/USD">BTC/USD</button>
-                <button class="pill chip-btn" type="button" data-market-pair="ETH/USD">ETH/USD</button>
-                <button class="pill chip-btn" type="button" data-market-pair="SOL/USD">SOL/USD</button>
-                <button class="pill chip-btn" type="button" data-market-pair="LTC/USD">LTC/USD</button>
-                <button class="pill chip-btn" type="button" data-market-pair="XRP/USD">XRP/USD</button>
-                <button class="pill chip-btn" type="button" data-market-pair="DOGE/USD">DOGE/USD</button>
-              </div>
-              <div class="filter-tabs" id="marketTimeframes">
-                <button class="pill chip-btn active" type="button" data-market-tf="1m">1m</button>
-                <button class="pill chip-btn" type="button" data-market-tf="5m">5m</button>
-                <button class="pill chip-btn" type="button" data-market-tf="15m">15m</button>
-              </div>
-            </div>
-            <div class="chart market-chart" id="clientMarketChart"></div>
-            <div class="market-stats">
-              <div><span class="metric">Plus haut :</span> <strong class="mono" id="marketHighVal">—</strong></div>
-              <div><span class="metric">Plus bas :</span> <strong class="mono" id="marketLowVal">—</strong></div>
-              <div><span class="metric">Tendance :</span> <strong id="marketTrendVal">—</strong></div>
-              <button class="btn secondary btn-sm" type="button" onclick="showPage('signals')" data-i18n="navSignals">⌁ Centre de signaux</button>
-            </div>
-            <p class="metric" style="margin-bottom:0" data-i18n="demoOnly">Illustrative interface — no live prices or trading advice.</p>
-          </div>
-          <div class="card">
-            <h3 class="section-title" data-i18n="membership">Membership</h3>
-            <p class="sub" data-i18n="membershipSub">Activate a subscription to unlock the Signal Center.</p>
-            <button class="btn full" onclick="showPage('plans')" data-i18n="viewPlans">View plans</button>
-            <div style="height:12px"></div>
-            <div class="notice" data-i18n="paymentNotice">Access is activated only after the payment provider or administrator verifies the transaction.</div>
-          </div>
-        </div>
-        <div class="card" style="margin-top:16px" id="clientPlanHistoryCard">
-          <div class="admin-toolbar" style="margin-bottom:12px">
-            <h3 class="section-title" style="margin:0" data-i18n="myPlanHistory">Historique de mes plans</h3>
-            <button class="btn secondary btn-sm hidden" id="clientClearPlanHistoryBtn" type="button">Effacer l’historique</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th data-i18n="plan">Plan</th>
-                  <th data-i18n="amountCol">Montant</th>
-                  <th data-i18n="method">Moyen de paiement</th>
-                  <th data-i18n="status">Statut</th>
-                  <th data-i18n="startDate">Début</th>
-                  <th data-i18n="expiry">Expiration</th>
-                </tr>
-              </thead>
-              <tbody id="clientHistoryBody">
-                <tr><td colspan="6" class="metric" data-i18n="noPlanHistory">Connectez-vous ou souscrivez à un plan pour afficher votre historique personnel.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section id="page-signals" class="hidden">
-        <div class="eyebrow">ASTRATRADE AI</div>
-        <h1 class="heading" data-i18n="signalCenter">Signal Center</h1>
-        <p class="sub" data-i18n="signalSub">Pocket Option and Forex analysis signals for active members.</p>
-        <div class="notice hidden" id="signalsOfflineNotice" style="margin-bottom:12px" data-i18n="onlineRequired">Connexion internet requise : les prédictions IA en temps réel ne sont pas disponibles hors ligne.</div>
-        <div class="notice" id="signalsLockedNotice" data-i18n="lockedNotice">Your plan is not active. Subscribe to unlock signals. Signal examples are not live recommendations.</div>
-        <div class="admin-toolbar hidden" id="signalsLiveBar" style="margin-top:14px">
-          <div class="inline-actions">
-            <select class="pill" id="clientMarketFilter" aria-label="Plateforme">
-              <option value="pocket_option" selected>Pocket Option</option>
-              <option value="forex">Forex</option>
-            </select>
-            <select class="pill" id="clientPairFilter" aria-label="Marché">
-              <option value="EUR/USD">EUR/USD</option>
-              <option value="GBP/USD">GBP/USD</option>
-              <option value="USD/JPY">USD/JPY</option>
-              <option value="EUR/JPY">EUR/JPY</option>
-              <option value="GBP/JPY">GBP/JPY</option>
-              <option value="AUD/USD">AUD/USD</option>
-              <option value="USD/CAD">USD/CAD</option>
-              <option value="USD/CHF">USD/CHF</option>
-              <option value="EUR/GBP">EUR/GBP</option>
-              <option value="XAU/USD">XAU/USD</option>
-              <option value="BTC/USD" selected>BTC/USD (24/7)</option>
-              <option value="ETH/USD">ETH/USD (24/7)</option>
-              <option value="SOL/USD">SOL/USD (24/7)</option>
-              <option value="LTC/USD">LTC/USD (24/7)</option>
-              <option value="XRP/USD">XRP/USD (24/7)</option>
-              <option value="ADA/USD">ADA/USD (24/7)</option>
-              <option value="AVAX/USD">AVAX/USD (24/7)</option>
-              <option value="LINK/USD">LINK/USD (24/7)</option>
-              <option value="DOT/USD">DOT/USD (24/7)</option>
-              <option value="DOGE/USD">DOGE/USD (24/7)</option>
-            </select>
-            <select class="pill" id="clientTfSelect" aria-label="Minuteur / Timeframe">
-              <optgroup label="Secondes (Turbo)">
-                <option value="S5">S5 · 5 sec</option>
-                <option value="S10">S10 · 10 sec</option>
-                <option value="S15">S15 · 15 sec</option>
-                <option value="S30">S30 · 30 sec</option>
-              </optgroup>
-              <optgroup label="Minutes (Scalping / Intraday)">
-                <option value="M1" selected>M1 · 1 min</option>
-                <option value="M2">M2 · 2 min</option>
-                <option value="M3">M3 · 3 min</option>
-                <option value="M5">M5 · 5 min</option>
-                <option value="M10">M10 · 10 min</option>
-                <option value="M15">M15 · 15 min</option>
-                <option value="M30">M30 · 30 min</option>
-              </optgroup>
-              <optgroup label="Heures / Jour (Swing)">
-                <option value="H1">H1 · 1 h</option>
-                <option value="H4">H4 · 4 h</option>
-                <option value="D1">D1 · 1 jour</option>
-              </optgroup>
-            </select>
-          </div>
-          <div class="inline-actions">
-            <span class="pill mono" id="clientNextSignalTimer">Prochain M1 : —</span>
-            <span class="pill" id="clientSignalsUpdated">—</span>
-            <button class="pill chip-btn" id="clientPrecisionToggle" type="button" title="Cliquez pour basculer entre Seuil ≥20%, Seuil >50% et Strict">⚡ Seuil ≥20%</button>
-            <button class="pill" id="clientAlertToggleBtn" type="button">🔕 Alerte : OFF</button>
-            <button class="btn btn-sm" id="clientRefreshSignalsBtn" type="button" data-i18n="refreshSignals">Actualiser les prédictions IA</button>
-          </div>
-        </div>
-        <div class="filter-tabs hidden" id="clientMarketSwitchBar" style="margin-top:10px">
-          <button class="pill chip-btn active" type="button" data-client-market="pocket_option">Pocket Option (CALL / PUT)</button>
-          <button class="pill chip-btn" type="button" data-client-market="forex">Forex (BUY / SELL)</button>
-        </div>
-        <div class="card hidden" id="clientFocusedMarketPanel" style="margin-top:14px">
-          <div class="admin-toolbar" style="margin-bottom:10px">
-            <div class="inline-actions">
-              <strong id="clientFocusedTitle" style="font-size:15px">Marché Réel</strong>
-            </div>
-            <div class="market-price-row">
-              <strong class="mono" id="clientFocusedPrice">—</strong>
-              <span class="tag" id="clientFocusedDelta">—</span>
-            </div>
-          </div>
-          <div class="filter-tabs" id="clientFocusedPairs" style="margin-bottom:10px"></div>
-          <div class="chart market-chart" id="clientFocusedChart"></div>
-          <div class="focused-pred neutral" id="clientFocusedPrediction"></div>
-          <div class="telemetry-strip" id="clientFocusedTelemetry"></div>
-          <div class="metric" id="clientFocusedTag" style="margin-top:8px">—</div>
-        </div>
-        <div class="layout2" id="clientSignalsGrid">
-          <div class="card" id="clientPocketCard">
-            <h3 class="section-title">Pocket Option · <span id="clientPoTfBadge">M1</span></h3>
-            <div id="clientPocketSignals">
-              <div class="signal"><span>EUR/USD · M1</span><span class="status">LOCKED</span></div>
-              <div class="signal"><span>GBP/USD · M1</span><span class="status">LOCKED</span></div>
-              <div class="signal"><span>USD/JPY · M1</span><span class="status">LOCKED</span></div>
-            </div>
-          </div>
-          <div class="card" id="clientForexCard">
-            <h3 class="section-title">Forex · <span id="clientFxTfBadge">M1</span></h3>
-            <div id="clientForexSignals">
-              <div class="signal"><span>EUR/USD · BUY / SELL</span><span class="status">LOCKED</span></div>
-              <div class="signal"><span>GBP/JPY · BUY / SELL</span><span class="status">LOCKED</span></div>
-              <div class="signal"><span>XAU/USD · BUY / SELL</span><span class="status">LOCKED</span></div>
-            </div>
-          </div>
-        </div>
-        <div class="notice hidden" id="clientLastVerifNotif" style="margin-top:16px"></div>
-        <div class="card hidden" id="clientSignalHistoryCard" style="margin-top:16px">
-          <div class="admin-toolbar" style="margin-bottom:12px">
-            <h3 class="section-title" style="margin:0" data-i18n="recentSignalHistory">Signaux récents &amp; vérification</h3>
-            <div class="inline-actions">
-              <span class="pill" id="clientVerifStats">—</span>
-              <button class="btn secondary btn-sm" id="clientClearSignalHistoryBtn" type="button">Effacer l’historique</button>
-            </div>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Bougie</th>
-                  <th>Marché</th>
-                  <th>Paire</th>
-                  <th>Signal</th>
-                  <th>Entrée</th>
-                  <th>Clôture</th>
-                  <th>Résultat</th>
-                </tr>
-              </thead>
-              <tbody id="clientSignalHistoryBody"></tbody>
-            </table>
-          </div>
-        </div>
-        <p class="footer" data-i18n="risk">Trading involves risk. Signals are analytical information, not guarantees or personalized financial advice.</p>
-      </section>
-
-      <section id="page-plans" class="hidden">
-        <div class="eyebrow">MEMBERSHIP</div>
-        <h1 class="heading" data-i18n="choosePlan">Choose your plan</h1>
-        <p class="sub" data-i18n="planSub">Select the plan and payment method available in your region.</p>
-        <div class="plans">
-          <div class="card plan">
-            <h3 data-i18n="firstMonth">First month</h3>
-            <div class="price">1,250 <small>HTG</small></div>
-            <div class="metric">Haïti · MonCash</div>
-            <ul>
-              <li data-i18n="fullSignalAccess">Access to Pocket Option + Forex signals</li>
-              <li data-i18n="oneMonth">30 days of access after verification</li>
-              <li data-i18n="webOnly">Website dashboard access</li>
-            </ul>
-            <button class="btn full" onclick="selectPlan('first')" data-i18n="choose">Choose plan</button>
-          </div>
-          <div class="card plan featured">
-            <span class="eyebrow" data-i18n="popular">ANNUAL OFFER</span>
-            <h3 data-i18n="annual">Annual plan</h3>
-            <div class="price">10,250 <small>HTG</small></div>
-            <div class="metric">Haïti · MonCash</div>
-            <ul>
-              <li data-i18n="fullSignalAccess">Access to Pocket Option + Forex signals</li>
-              <li data-i18n="oneYear">365 days of access after verification</li>
-              <li data-i18n="save">One annual payment</li>
-            </ul>
-            <button class="btn full" onclick="selectPlan('annual')" data-i18n="choose">Choose plan</button>
-          </div>
-          <div class="card plan">
-            <h3 data-i18n="renewal">Monthly renewal</h3>
-            <div class="price">1,000 <small>HTG</small></div>
-            <div class="metric">Haïti · MonCash</div>
-            <ul>
-              <li data-i18n="fullSignalAccess">Access to Pocket Option + Forex signals</li>
-              <li data-i18n="oneMonth">30 days of access after verification</li>
-              <li data-i18n="renewalOnly">For subsequent monthly renewals</li>
-            </ul>
-            <button class="btn full" onclick="selectPlan('renewal')" data-i18n="choose">Choose plan</button>
-          </div>
-        </div>
-        <div class="card" id="manualPaymentCard" style="margin-top:16px">
-          <h3 class="section-title" data-i18n="payment">Payment &amp; activation</h3>
-          <div class="formrow">
-            <div class="field"><label data-i18n="email">Email address</label><input id="paymentEmail" type="email" placeholder="you@example.com"></div>
-            <div class="field"><label data-i18n="country">Country / billing currency</label><select id="country"><option value="haiti">Haïti — Gourdes (HTG)</option></select></div>
-          </div>
-          <div class="formrow">
-            <div class="field"><label data-i18n="selectedPlan">Selected plan</label><input id="selectedPlan" value="Select a plan above" readonly></div>
-            <div class="field"><label data-i18n="method">Payment method</label><select id="paymentMethod"><option value="MonCash">MonCash · WhatsApp</option></select></div>
-          </div>
-          <div class="manual-pay-box">
-            <div class="manual-pay-row" style="border-bottom:0;padding-bottom:0">
-              <div class="inline-actions" style="gap:12px">
-                <span class="wa-logo-circle" aria-hidden="true">
-                  <svg viewBox="0 0 32 32" width="24" height="24" fill="currentColor">
-                    <path d="M16 3C8.82 3 3 8.82 3 16c0 2.3.6 4.54 1.74 6.5L3 29l6.68-1.71A12.94 12.94 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3zm0 23.6c-2.02 0-4-.54-5.73-1.56l-.41-.24-3.96 1.01 1.06-3.86-.27-.4A10.56 10.56 0 0 1 5.4 16c0-5.85 4.75-10.6 10.6-10.6 5.85 0 10.6 4.75 10.6 10.6 0 5.85-4.75 10.6-10.6 10.6zm5.82-7.95c-.32-.16-1.89-.93-2.18-1.04-.29-.11-.5-.16-.72.16-.21.32-.83 1.04-1.01 1.25-.19.21-.37.24-.69.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.9-1.78-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.73-.99-2.37-.26-.62-.53-.54-.72-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.12 1.09-1.12 2.66s1.15 3.09 1.31 3.3c.16.21 2.26 3.45 5.47 4.84.76.33 1.36.53 1.82.68.77.24 1.47.21 2.02.13.62-.09 1.89-.77 2.16-1.52.27-.75.27-1.39.19-1.52-.08-.13-.29-.21-.61-.37z"/>
-                  </svg>
-                </span>
-                <div>
-                  <div class="metric">WhatsApp</div>
-                  <strong class="mono manual-pay-val" id="displayWhatsappNumber">48325556</strong>
-                </div>
-              </div>
-              <div>
-                <div class="metric" data-i18n="amountToSendLabel">Montant du plan</div>
-                <strong class="gold mono" id="displayMoncashAmount">—</strong>
-              </div>
-            </div>
-            <p class="metric" style="margin:0;color:var(--text)" data-i18n="whatsappValidateNote">Contactez-nous pour que nous puissions valider votre demande.</p>
-          </div>
-          <div class="notice hidden" id="paymentFeedback" style="margin-top:12px"></div>
-          <div style="height:14px"></div>
-          <div class="inline-actions">
-            <button class="btn btn-whatsapp" id="whatsappProofBtn" type="button">
-              <svg viewBox="0 0 32 32" width="18" height="18" fill="currentColor" aria-hidden="true">
-                <path d="M16 3C8.82 3 3 8.82 3 16c0 2.3.6 4.54 1.74 6.5L3 29l6.68-1.71A12.94 12.94 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3zm0 23.6c-2.02 0-4-.54-5.73-1.56l-.41-.24-3.96 1.01 1.06-3.86-.27-.4A10.56 10.56 0 0 1 5.4 16c0-5.85 4.75-10.6 10.6-10.6 5.85 0 10.6 4.75 10.6 10.6 0 5.85-4.75 10.6-10.6 10.6zm5.82-7.95c-.32-.16-1.89-.93-2.18-1.04-.29-.11-.5-.16-.72.16-.21.32-.83 1.04-1.01 1.25-.19.21-.37.24-.69.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.9-1.78-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.73-.99-2.37-.26-.62-.53-.54-.72-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.12 1.09-1.12 2.66s1.15 3.09 1.31 3.3c.16.21 2.26 3.45 5.47 4.84.76.33 1.36.53 1.82.68.77.24 1.47.21 2.02.13.62-.09 1.89-.77 2.16-1.52.27-.75.27-1.39.19-1.52-.08-.13-.29-.21-.61-.37z"/>
-              </svg>
-              <span data-i18n="contactWhatsappBtn">Contacter sur WhatsApp (48325556)</span>
-            </button>
-            <button class="btn secondary" id="submitManualPaymentBtn" type="button" data-i18n="submitPendingTransfer">Enregistrer ma demande (En attente)</button>
-          </div>
-        </div>
-      </section>
-
-      <section id="page-account" class="hidden">
-        <div class="eyebrow">ACCOUNT</div>
-        <h1 class="heading" data-i18n="myAccount">My account</h1>
-        <p class="sub" data-i18n="unifiedAuthSub">Connectez-vous depuis cette page unique : les clients accèdent à leur espace personnel et les administrateurs sont redirigés vers le Portail Admin.</p>
-        <div class="card" style="max-width:650px">
-          <form id="accountAuthForm">
-            <div class="field"><label data-i18n="fullName">Full name</label><input id="accountName" placeholder="Your name"></div>
-            <div class="field"><label data-i18n="email">Email address</label><input id="accountEmail" type="email" placeholder="you@example.com" required></div>
-            <div class="field"><label data-i18n="password">Password</label><input id="accountPassword" type="password" placeholder="••••••••" required></div>
-            <div class="field">
-              <label for="accountPromoCode" data-i18n="promoCodeOptionalLabel">Code promo (optionnel — pour l’inscription)</label>
-              <div class="promo-input-wrap">
-                <input id="accountPromoCode" type="text" maxlength="32" placeholder="Ex : JEAN-4829" autocomplete="off">
-                <button class="pill btn-sm" id="accountPromoCheckBtn" type="button" data-i18n="verifyPromoBtn">Vérifier</button>
-              </div>
-              <div class="metric hidden" id="accountPromoStatus" style="margin-top:4px"></div>
-            </div>
-            <div class="inline-actions">
-              <button class="btn" id="accountSaveBtn" type="submit" data-i18n="signInBtn">Se connecter</button>
-              <button class="btn secondary" id="accountRegisterBtn" type="button" data-i18n="signUpBtn">Créer un compte</button>
-              <button class="btn secondary hidden" id="accountSignOutBtn" type="button" data-i18n="signOutBtn">Déconnexion</button>
-            </div>
-          </form>
-          <div class="notice hidden" id="accountFeedback" style="margin-top:12px"></div>
-          <div id="demoAccountsWrap">
-            <div style="height:16px"></div>
-            <div class="metric" data-i18n="demoAccountsLabel">Comptes démo client (pour tester chaque état) :</div>
-            <div class="inline-actions" style="margin-top:8px">
-              <button class="pill btn-sm" type="button" data-demo-client="jean@example.com">Jean (Actif)</button>
-              <button class="pill btn-sm" type="button" data-demo-client="marie@example.com">Marie (En attente)</button>
-              <button class="pill btn-sm" type="button" data-demo-client="alex@example.com">Alex (Expiré)</button>
-              <button class="pill btn-sm" type="button" data-demo-client="marc@example.com">Marc (Coupé)</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div class="footer">ASTRATRADE AI · Demo prototype · Trading involves substantial risk. No profit or accuracy is guaranteed.</div>
-    </div>
-  </main>
+<header><h1>BYJAY SYSTÈME PRO</h1><small>Gestion commerciale • Monnaie : HTG</small></header>
+<nav>
+<button class="active" data-page="dashboard">Tableau de bord</button>
+<button data-page="products">Produits</button>
+<button data-page="sales">Ventes / Reçus</button>
+<button data-page="history">Historique</button>
+<button data-page="backup">Sauvegarde</button>
+</nav>
+<main>
+<section id="dashboard" class="active">
+<h2>Tableau de bord</h2><div class="grid">
+<div class="metric"><span>Chiffre d'affaires</span><strong id="dRevenue">0 HTG</strong></div>
+<div class="metric"><span>Bénéfice réalisé estimé</span><strong id="dProfit">0 HTG</strong></div>
+<div class="metric"><span>Valeur du stock au prix d'achat</span><strong id="dStock">0 HTG</strong></div>
+<div class="metric"><span>Articles disponibles</span><strong id="dQty">0</strong></div>
+<div class="metric"><span>Total achats marchandises</span><strong id="dPurchases">0 HTG</strong></div>
+<div class="metric"><span>Rentabilité / capital</span><strong id="dRoi">0 %</strong></div>
+<div class="metric"><span>Revenu du jour</span><strong id="dToday">0 HTG</strong></div>
 </div>
-<div class="pwa-share-backdrop hidden" id="clientNotifModal" role="dialog" aria-modal="true" aria-labelledby="clientNotifModalTitle">
-  <div class="card pwa-share-dialog">
-    <div class="pwa-share-head">
-      <div>
-        <div class="eyebrow">ASTRATRADE AI · MESSAGES ADMIN</div>
-        <h3 class="section-title" id="clientNotifModalTitle" data-i18n="notifModalTitle" style="margin:4px 0 0">Notifications</h3>
-      </div>
-      <button class="pill btn-sm" id="clientNotifCloseBtn" type="button" data-i18n="closeLabel">Fermer</button>
-    </div>
-    <p class="sub" data-i18n="notifModalSub" style="margin:8px 0 12px">Messages officiels de l’administrateur — suppression automatique après 3 jours (72h).</p>
-    <div class="notes-list" id="clientNotifList"></div>
-  </div>
+<div class="panel"><h2>Aperçu des 7 derniers jours</h2><div id="weekBars" class="week-bars"></div></div>
+<div class="actions"><button id="exportCsv">Exporter CSV</button><button id="reportPdf">Rapport PDF</button></div>
+<p class="hint">Les données sont enregistrées dans le navigateur de cet appareil. Utilisez Sauvegarde pour transférer vos données manuellement.</p>
+</section>
+
+<section id="products">
+<h2>Ajouter un produit</h2><div class="panel">
+<input type="hidden" id="pId">
+<div class="formgrid">
+<div><label>Nom du produit</label><input id="pName" placeholder="Ex. Coca-Cola"></div>
+<div><label>Code automatique</label><input id="pCode" placeholder="Généré automatiquement" readonly></div>
+<div><label>Catégorie</label><select id="pCategory"><option value="">Choisir une catégorie</option><option>Produits alimentaires</option><option>Cosmétiques</option><option>Boissons</option><option>Produits mécaniques</option><option>Produits électroniques</option></select></div>
+<div><label>Prix d'achat d'une caisse (HTG)</label><input id="pCaseCost" type="number" min="0" step="any"></div>
+<div><label>Unités dans une caisse</label><input id="pPerCase" type="number" min="1" step="1" placeholder="Ex. 12"></div>
+<div><label>Prix de vente d'une caisse (HTG)</label><input id="pCasePrice" type="number" min="0" step="any"></div>
+<div><label>Prix de vente d'une unité (HTG)</label><input id="pUnitPrice" type="number" min="0" step="any"></div>
+<div><label>Nombre de caisses achetées</label><input id="pCases" type="number" min="0" step="1" value="0"></div>
+<div><label>Seuil d'alerte (unités)</label><input id="pMin" type="number" min="0" step="1" value="2"></div>
 </div>
-<script type="module" src="./js/app.js"></script>
-</body>
-</html>
+<p class="muted" id="unitCostPreview">Prix d'achat par unité : —</p>
+<div class="actions"><button id="saveProduct">Enregistrer le produit</button><button class="secondary" id="clearProduct">Effacer</button></div>
+</div>
+<h2>Inventaire</h2><input id="searchProduct" placeholder="Rechercher un produit ou un code"><div class="tablewrap"><table><thead><tr><th>Produit / Catégorie</th><th>Code</th><th>Achat caisse</th><th>Vente caisse</th><th>Vente unité</th><th>Stock unités</th><th>Actions</th></tr></thead><tbody id="productTable"></tbody></table></div>
+</section>
+
+<section id="sales">
+<h2>Nouvelle vente</h2><div class="panel">
+<div class="formgrid"><div><label>Type de vente</label><select id="saleType"><option value="detail">En détail</option><option value="gros">En gros</option></select></div><div><label>Client (facultatif)</label><input id="client" placeholder="Nom du client"></div></div>
+<p class="muted">Le système mémorise le type choisi lors de la dernière vente. Vous pouvez le changer à tout moment.</p>
+<label>Choisir les produits — touchez une carte pour l'ajouter au panier</label><div class="product-grid" id="saleProducts"></div>
+<h2 style="margin-top:20px">Produits sélectionnés</h2><div id="cart"></div>
+<div class="formgrid"><div><label>Montant payé (HTG)</label><input id="amountPaid" type="number" min="0" step="any" value="0"></div><div><label>Total à payer</label><div class="total" id="saleTotal">0 HTG</div></div><div><label>Monnaie à rendre / solde dû</label><div class="total" id="saleBalance">0 HTG</div></div></div>
+<div class="actions"><button id="finishSale">Valider et créer le reçu</button><button class="secondary" id="emptyCart">Vider le panier</button></div>
+<div id="receiptArea"></div>
+</div>
+</section>
+
+<section id="history">
+<h2>Historique des ventes</h2><div class="tablewrap"><table><thead><tr><th>Reçu</th><th>Date</th><th>Client</th><th>Type</th><th>Total</th><th>Payé</th><th>Solde dû</th><th>Action</th></tr></thead><tbody id="historyTable"></tbody></table></div>
+</section>
+
+<section id="backup">
+<h2>Sauvegarde et paramètres</h2><div class="panel"><label>Nom de l'entreprise sur le reçu</label><input id="businessName" value="BYJAY SYSTÈME PRO"><label>Message de remerciement</label><input id="thanks" value="Merci pour votre confiance !"><div class="actions"><button id="saveSettings">Enregistrer les paramètres</button><button id="exportData">Exporter les données</button><label class="btn secondary" style="display:inline-flex;align-items:center">Importer une sauvegarde<input id="importData" type="file" accept="application/json" hidden></label></div><p class="muted">Important : faites une sauvegarde régulière. Les données ne se synchronisent pas automatiquement entre appareils.</p></div>
+</section>
+</main>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id), KEY='byjay_systeme_pro_v3';
+let state;
+try{state=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){state=null}
+if(!state||!Array.isArray(state.products)||!Array.isArray(state.sales)) state={products:[],sales:[],settings:{business:'BYJAY SYSTÈME PRO',thanks:'Merci pour votre confiance !',lastType:'detail'}};
+state.settings=Object.assign({business:'BYJAY SYSTÈME PRO',thanks:'Merci pour votre confiance !',lastType:'detail'},state.settings||{});
+let cart=[];
+const money=n=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(n)||0)+' HTG';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function save(){localStorage.setItem(KEY,JSON.stringify(state));renderAll()}
+function page(name){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('active',s.id===name));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));if(name==='sales')renderSaleProducts()}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));
+function genCode(){return 'BJP-'+Date.now().toString().slice(-7)}
+function unitCost(p){return p.caseCost/Math.max(1,p.perCase)}
+function previewCost(){let c=+$('pCaseCost').value||0,n=+$('pPerCase').value||0;$('unitCostPreview').textContent=n>0?'Prix d’achat par unité : '+money(c/n):'Prix d’achat par unité : —'}
+['pCaseCost','pPerCase'].forEach(id=>$(id).addEventListener('input',previewCost));
+function clearProduct(){['pId','pName','pCode','pCategory','pCaseCost','pPerCase','pCasePrice','pUnitPrice'].forEach(id=>$(id).value='');$('pCases').value=0;$('pMin').value=2;previewCost()}
+function saveProduct(){
+ let name=$('pName').value.trim(),per=+$('pPerCase').value,cost=+$('pCaseCost').value,casePrice=+$('pCasePrice').value,unitPrice=+$('pUnitPrice').value,cases=+$('pCases').value;
+ if(!name||!$('pCategory').value||per<1||cost<0||casePrice<0||unitPrice<0||!$('pPerCase').value||!$('pCaseCost').value||!$('pCasePrice').value||!$('pUnitPrice').value){alert('Remplissez le nom, la catégorie, les prix et le nombre d’unités par caisse.');return}
+ let old=state.products.find(p=>p.id===$('pId').value);
+ let p={id:old?.id||uid(),name,code:old?.code||genCode(),category:$('pCategory').value,caseCost:cost,perCase:per,casePrice,unitPrice,stock:old?old.stock+cases*per:cases*per,min:+$('pMin').value||0};
+ if(old)state.products=state.products.map(x=>x.id===p.id?p:x);else state.products.push(p);
+ clearProduct();save();alert('Produit enregistré. Code : '+p.code);
+}
+function editProduct(id){let p=state.products.find(x=>x.id===id);if(!p)return;$('pId').value=p.id;$('pName').value=p.name;$('pCode').value=p.code;$('pCategory').value=p.category;$('pCaseCost').value=p.caseCost;$('pPerCase').value=p.perCase;$('pCasePrice').value=p.casePrice;$('pUnitPrice').value=p.unitPrice;$('pCases').value=0;$('pMin').value=p.min;previewCost();page('products');window.scrollTo(0,0)}
+function deleteProduct(id){if(!confirm('Supprimer ce produit ?'))return;state.products=state.products.filter(p=>p.id!==id);save()}
+function renderProducts(){let q=$('searchProduct').value.toLowerCase();$('productTable').innerHTML=state.products.filter(p=>(p.name+' '+p.code+' '+p.category).toLowerCase().includes(q)).map(p=>`<tr><td>${esc(p.name)}<br><small>${esc(p.category)}</small></td><td>${esc(p.code)}</td><td>${money(p.caseCost)}</td><td>${money(p.casePrice)}</td><td>${money(p.unitPrice)}</td><td>${p.stock}${p.stock<=p.min?' ⚠️':''}</td><td><button data-edit="${p.id}">Modifier</button> <button class="danger" data-delete="${p.id}">Supprimer</button></td></tr>`).join('')||'<tr><td colspan="7">Aucun produit enregistré.</td></tr>'}
+$('productTable').addEventListener('click',e=>{let ed=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');if(ed)editProduct(ed.dataset.edit);if(del)deleteProduct(del.dataset.delete)});
+$('saveProduct').addEventListener('click',saveProduct);$('clearProduct').addEventListener('click',clearProduct);$('searchProduct').addEventListener('input',renderProducts);
+function renderSaleProducts(){let type=$('saleType').value;$('saleProducts').innerHTML=state.products.map(p=>`<button class="product-card" data-add="${p.id}" ${p.stock<=0?'disabled':''}><span class="pill">${esc(p.category)}</span><strong>${esc(p.name)}</strong><small>${type==='gros'?'Caisse : '+money(p.casePrice)+' ('+p.perCase+' unités)':'Unité : '+money(p.unitPrice)}</small><br><small>Stock : ${p.stock} unités</small></button>`).join('')||'<p class="muted">Ajoutez d’abord des produits dans l’inventaire.</p>'}
+$('saleProducts').addEventListener('click',e=>{let b=e.target.closest('[data-add]');if(b)addToCart(b.dataset.add)});
+$('saleType').value=state.settings.lastType;$('saleType').addEventListener('change',()=>{state.settings.lastType=$('saleType').value;localStorage.setItem(KEY,JSON.stringify(state));renderSaleProducts();renderCart()});
+function addToCart(id){let p=state.products.find(x=>x.id===id);if(!p)return;let line=cart.find(x=>x.productId===id);if(!line){line={productId:id,qty:1,mode:$('saleType').value};cart.push(line)}else line.qty++;renderCart()}
+function lineUnitCount(l){let p=state.products.find(x=>x.id===l.productId);return l.mode==='gros'?p.perCase:1}
+function linePrice(l){let p=state.products.find(x=>x.id===l.productId);return l.mode==='gros'?p.casePrice:p.unitPrice}
+function lineTotal(l){return l.qty*linePrice(l)}
+function renderCart(){ $('cart').innerHTML=cart.map((l,i)=>{let p=state.products.find(x=>x.id===l.productId);if(!p)return'';return `<div class="cartline"><div class="line-name"><b>${esc(p.name)}</b><br><small>${l.mode==='gros'?'En gros — caisse':'En détail — unité'} • ${money(linePrice(l))} / ${l.mode==='gros'?'caisse':'unité'}</small></div><div><label>Quantité ${l.mode==='gros'?'(caisses)':'(unités)'}</label><input type="number" min="1" step="1" value="${l.qty}" data-qty="${i}"></div><div><label>Sous-total</label><b>${money(lineTotal(l))}</b></div><button class="danger" data-remove="${i}">Retirer</button></div>`}).join('')||'<p class="muted">Aucun produit sélectionné.</p>';updateTotals()}
+$('cart').addEventListener('input',e=>{let el=e.target.closest('[data-qty]');if(el){cart[+el.dataset.qty].qty=Math.max(1,Math.floor(+el.value||1));renderCart()}});
+$('cart').addEventListener('click',e=>{let el=e.target.closest('[data-remove]');if(el){cart.splice(+el.dataset.remove,1);renderCart()}});
+function total(){return cart.reduce((a,l)=>a+lineTotal(l),0)}
+function updateTotals(){let t=total(),paid=+$('amountPaid').value||0;$('saleTotal').textContent=money(t);$('saleBalance').textContent=paid>=t?'À rendre : '+money(paid-t):'Reste dû : '+money(t-paid)}
+$('amountPaid').addEventListener('input',updateTotals);
+function finishSale(){
+ if(!cart.length){alert('Sélectionnez au moins un produit.');return}
+ for(let l of cart){let p=state.products.find(x=>x.id===l.productId),needed=l.qty*lineUnitCount(l);if(!p||needed>p.stock){alert('Stock insuffisant pour '+(p?.name||'un produit'));return}}
+ let totalAmount=total(),paid=+$('amountPaid').value||0;
+ let items=cart.map(l=>{let p=state.products.find(x=>x.id===l.productId),units=l.qty*lineUnitCount(l);p.stock-=units;return {name:p.name,qty:l.qty,unitLabel:l.mode==='gros'?'caisse(s)':'unité(s)',units,price:linePrice(l),cost:l.mode==='gros'?p.caseCost:unitCost(p),mode:l.mode}});
+ let sale={id:uid(),number:'BJP-'+Date.now().toString().slice(-8),createdAt:new Date().toISOString(),date:new Date().toLocaleString('fr-FR'),client:$('client').value.trim(),type:$('saleType').value,total:totalAmount,paid,balance:Math.max(0,totalAmount-paid),change:Math.max(0,paid-totalAmount),items};
+ state.sales.unshift(sale);state.settings.lastType=$('saleType').value;localStorage.setItem(KEY,JSON.stringify(state));cart=[];$('client').value='';$('amountPaid').value=0;renderAll();$('receiptArea').innerHTML=receiptHTML(sale);page('sales');
+}
+function receiptHTML(s){return `<div id="receipt"><h2>${esc(state.settings.business)}</h2><p>Reçu : ${s.number}<br>Date : ${s.date}<br>Client : ${esc(s.client||'—')}<br>Type : ${s.type==='gros'?'En gros':'En détail'}</p><hr><table style="min-width:0;color:#111"><tr><th>Produit</th><th>Qté</th><th>Prix</th><th>Total</th></tr>${s.items.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.qty} ${i.unitLabel}</td><td>${money(i.price)}</td><td>${money(i.qty*i.price)}</td></tr>`).join('')}</table><hr><p><b>Total : ${money(s.total)}<br>Payé : ${money(s.paid)}<br>${s.balance?'Solde dû : '+money(s.balance):'Monnaie à rendre : '+money(s.change)}</b></p><p>${esc(state.settings.thanks)}</p></div><div class="actions"><button onclick="window.print()">Imprimer / Enregistrer PDF</button></div>`}
+$('finishSale').addEventListener('click',finishSale);$('emptyCart').addEventListener('click',()=>{cart=[];renderCart()});
+function renderHistory(){$('historyTable').innerHTML=state.sales.map(s=>`<tr><td>${s.number}</td><td>${s.date}</td><td>${esc(s.client||'—')}</td><td>${s.type==='gros'?'En gros':'En détail'}</td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(s.balance)}</td><td><button data-receipt="${s.id}">Reçu</button></td></tr>`).join('')||'<tr><td colspan="8">Aucune vente.</td></tr>'}
+$('historyTable').addEventListener('click',e=>{let b=e.target.closest('[data-receipt]');if(!b)return;let s=state.sales.find(x=>x.id===b.dataset.receipt);if(s){page('sales');$('receiptArea').innerHTML=receiptHTML(s)}});
+function saleDate(s){if(s.createdAt){let d=new Date(s.createdAt);if(!isNaN(d))return d}return new Date()}
+function renderDashboard(){
+ let rev=state.sales.reduce((a,s)=>a+s.total,0);
+ let profit=state.sales.reduce((a,s)=>a+s.items.reduce((b,i)=>b+(i.price-i.cost)*i.qty,0),0);
+ let stock=state.products.reduce((a,p)=>a+unitCost(p)*p.stock,0);
+ let qty=state.products.reduce((a,p)=>a+p.stock,0);
+ let soldCost=state.sales.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.cost*i.qty,0),0);
+ let purchases=stock+soldCost;
+ let todayKey=new Date().toLocaleDateString('en-CA');
+ let today=state.sales.filter(s=>saleDate(s).toLocaleDateString('en-CA')===todayKey).reduce((a,s)=>a+s.total,0);
+ $('dRevenue').textContent=money(rev);$('dProfit').textContent=money(profit);$('dStock').textContent=money(stock);$('dQty').textContent=qty;
+ $('dPurchases').textContent=money(purchases);$('dRoi').textContent=(purchases>0?(profit/purchases*100):0).toFixed(1)+' %';$('dToday').textContent=money(today);
+ let days=[];for(let n=6;n>=0;n--){let d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-n);let key=d.toLocaleDateString('en-CA');let value=state.sales.filter(s=>saleDate(s).toLocaleDateString('en-CA')===key).reduce((a,s)=>a+s.total,0);days.push({label:d.toLocaleDateString('fr-FR',{weekday:'short'}),value})}
+ let max=Math.max(1,...days.map(x=>x.value));
+ $('weekBars').innerHTML=days.map(x=>`<div class="daybar"><b>${x.value?money(x.value):'0'}</b><div class="bar" style="height:${Math.max(2,x.value/max*115)}px"></div><small>${x.label}</small></div>`).join('');
+}
+
+function exportCSV(){
+ const rows=[['Numero reçu','Date','Client','Type','Produit','Quantité','Unité','Prix unitaire','Total ligne','Montant payé','Solde dû']];
+ state.sales.forEach(s=>s.items.forEach(i=>rows.push([s.number,s.date,s.client,s.type==='gros'?'En gros':'En détail',i.name,i.qty,i.unitLabel,i.price,i.qty*i.price,s.paid,s.balance])));
+ const csv='\uFEFF'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='BYJAY_RAPPORT_VENTES.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function printPDFReport(){
+ renderDashboard();
+ const original=document.title;document.title='BYJAY - Rapport de gestion';
+ const report=`<div id="pdfReport" style="background:white;color:#111;padding:24px;font-family:Arial">
+ <h1>${esc(state.settings.business)}</h1><h2>Rapport de gestion</h2><p>Généré le ${new Date().toLocaleString('fr-FR')}</p>
+ <h3>Indicateurs</h3><p>Chiffre d'affaires : ${$('dRevenue').textContent}<br>Bénéfice réalisé estimé : ${$('dProfit').textContent}<br>Total achats marchandises : ${$('dPurchases').textContent}<br>Rentabilité / capital : ${$('dRoi').textContent}<br>Revenu du jour : ${$('dToday').textContent}<br>Valeur du stock : ${$('dStock').textContent}</p>
+ <h3>Ventes enregistrées</h3><table style="width:100%;border-collapse:collapse;color:#111"><tr><th>Reçu</th><th>Date</th><th>Client</th><th>Total</th><th>Payé</th><th>Solde</th></tr>
+ ${state.sales.map(s=>`<tr><td>${esc(s.number)}</td><td>${esc(s.date)}</td><td>${esc(s.client||'—')}</td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(s.balance)}</td></tr>`).join('')}</table>
+ <p style="margin-top:24px">Aperçu des 7 derniers jours : ${Array.from($('weekBars').children).map((el,i)=>`${el.querySelector('small').textContent}: ${el.querySelector('b').textContent}`).join(' | ')}</p></div>`;
+ const win=window.open('','_blank');if(!win){alert('Autorisez les fenêtres contextuelles pour créer le rapport PDF.');return}
+ win.document.write('<html><head><title>Rapport BYJAY</title><style>body{font:14px Arial;padding:20px}table{border-collapse:collapse}td,th{border:1px solid #aaa;padding:6px;text-align:left}h1{color:#9a7710}@media print{button{display:none}}</style></head><body>'+report+'<script>window.onload=()=>window.print();<\/script></body></html>');win.document.close();document.title=original;
+}
+$('exportCsv').addEventListener('click',exportCSV);
+$('reportPdf').addEventListener('click',printPDFReport);
+function renderAll(){renderProducts();renderSaleProducts();renderCart();renderHistory();renderDashboard();$('businessName').value=state.settings.business;$('thanks').value=state.settings.thanks}
+$('saveSettings').addEventListener('click',()=>{state.settings.business=$('businessName').value||'BYJAY SYSTÈME PRO';state.settings.thanks=$('thanks').value;save();alert('Paramètres enregistrés.')});
+$('exportData').addEventListener('click',()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='BYJAY_SAUVEGARDE.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+$('importData').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.products)||!Array.isArray(x.sales))throw Error();state=x;save();alert('Sauvegarde importée.')}catch(_){alert('Fichier invalide.')}};r.readAsText(f)});
+renderAll();updateTotals();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+})();
+</script></body></html>
