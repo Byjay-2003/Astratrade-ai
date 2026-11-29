@@ -871,7 +871,8 @@ function startRealtimeSignalLoop() {
 
       const candleChanged = lastAdminCandleMs !== null && win.candleStartMs !== lastAdminCandleMs;
       const minuteChanged = lastAdminMinuteBucket !== null && timing.cycleStartMs !== lastAdminMinuteBucket;
-      if ((candleChanged || minuteChanged) && !isAdminSignalsRefreshing) {
+      const periodicLiveSync = timing.elapsedSec === 4 && lastAdminMinuteBucket !== null;
+      if ((candleChanged || minuteChanged || periodicLiveSync) && !isAdminSignalsRefreshing) {
         isAdminSignalsRefreshing = true;
         renderUsersTable();
         renderSignals(true).finally(() => {

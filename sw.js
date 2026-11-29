@@ -1,4 +1,4 @@
-const CACHE_NAME = "astratrade-shell-v38";
+const CACHE_NAME = "astratrade-shell-v39";
 
 const APP_SHELL = [
   "./",

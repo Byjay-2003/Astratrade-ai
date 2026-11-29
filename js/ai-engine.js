@@ -732,25 +732,43 @@ export function getLastVerification(timeframe = "M1", marketFilter = "all", pair
   return lastVerificationByTf[tf] || null;
 }
 
-function verifyClosedPredictions(tfCode, currentCandleStartMs, snap, onSettle = null) {
+function verifyClosedPredictions(tfCode, currentCandleStartMs, snap, onSettle = null, nowMs = getServerNowMs()) {
   const pending = loadPerformanceLogs().filter(
-    (item) => item.timeframeCode === tfCode && item.result === "PENDING" && item.candleStartMs < currentCandleStartMs
+    (item) =>
+      item.timeframeCode === tfCode &&
+      item.result === "PENDING" &&
+      nowMs >= item.candleStartMs + item.expirationSec * 1000
   );
   let latestClosed = null;
 
   pending.forEach((item) => {
     const asset = snap[item.pairRaw];
     const bars = asset?.bars || [];
-    const exactExitBar = bars.find(
-      (b) => b.time >= item.candleStartMs + item.expirationSec * 1000
-    ) || (asset?.lastTimeMs >= item.candleStartMs + item.expirationSec * 1000 ? { close: asset.lastPrice } : null);
+    const targetExitMs = item.candleStartMs + item.expirationSec * 1000;
+    const exactExitBar = bars.find((b) => b.time >= targetExitMs);
+    const prevClosedBar = bars.find((b) => b.time === item.candleStartMs);
+    let exitPrice = null;
 
-    const isMissing = !exactExitBar || !Number.isFinite(exactExitBar.close);
-    const settled = settleSignalOutcome(
-      item.key,
-      isMissing ? null : exactExitBar.close,
-      isMissing
-    );
+    if (exactExitBar && exactExitBar.time === targetExitMs && Number.isFinite(exactExitBar.open)) {
+      exitPrice = exactExitBar.open;
+    } else if (exactExitBar && Number.isFinite(exactExitBar.close)) {
+      exitPrice = exactExitBar.close;
+    } else if (prevClosedBar && asset?.lastTimeMs > targetExitMs && Number.isFinite(prevClosedBar.close)) {
+      exitPrice = prevClosedBar.close;
+    }
+
+    if (exitPrice === null) {
+      // Wait up to 3 minutes for delayed bar before marking INCONCLUSIVE
+      if (nowMs <= targetExitMs + 180_000) return;
+      const settled = settleSignalOutcome(item.key, null, true);
+      if (settled) {
+        if (!latestClosed) latestClosed = settled;
+        if (typeof onSettle === "function") onSettle(settled);
+      }
+      return;
+    }
+
+    const settled = settleSignalOutcome(item.key, exitPrice, false);
     if (settled) {
       if (!latestClosed) latestClosed = settled;
       if (typeof onSettle === "function") onSettle(settled);
@@ -773,9 +791,10 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
   const timing = getPredictionTimingInfo();
   const feedStatus = getMarketFeedStatus();
   const snap = getMarketSnapshot(win.tf);
+  const nowMs = getServerNowMs();
 
   if (feedStatus.dataReliable) {
-    verifyClosedPredictions(win.tf, win.candleStartMs, snap, hooks.onSignalSettled);
+    verifyClosedPredictions(win.tf, win.candleStartMs, snap, hooks.onSignalSettled, nowMs);
   }
 
   const onlyMarket =
@@ -809,7 +828,6 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
   ];
   const poPairs = onlyMarket === "forex" ? [] : onlyPair ? [onlyPair] : allRealPairs;
   const fxPairs = onlyMarket === "pocket_option" ? [] : onlyPair ? [onlyPair] : allRealPairs;
-  const nowMs = getServerNowMs();
 
   const evaluatePair = (symbol, marketKey, isOtc = false) => {
     const fallbackDec =

@@ -19,31 +19,31 @@ const SYMBOLS = [
   { pair: "USD/CHF", yahoo: "USDCHF=X" },
   { pair: "EUR/GBP", yahoo: "EURGBP=X" },
   { pair: "XAU/USD", yahoo: "GC=F" },
-  { pair: "BTC/USD", yahoo: "BTC-USD", coinbase: "BTC-USD" },
-  { pair: "ETH/USD", yahoo: "ETH-USD", coinbase: "ETH-USD" },
-  { pair: "SOL/USD", yahoo: "SOL-USD", coinbase: "SOL-USD" },
-  { pair: "LTC/USD", yahoo: "LTC-USD", coinbase: "LTC-USD" }
+  { pair: "BTC/USD", yahoo: "BTC-USD", kraken: "XXBTZUSD" },
+  { pair: "ETH/USD", yahoo: "ETH-USD", kraken: "XETHZUSD" },
+  { pair: "SOL/USD", yahoo: "SOL-USD", kraken: "SOLUSD" },
+  { pair: "LTC/USD", yahoo: "LTC-USD", kraken: "XLTCZUSD" }
 ];
 
 const TF_CONFIG = {
-  S5: { tdInterval: "1min", yfInterval: "1m", yfRange: "1d", cbGranularity: 60, aggFactor: 1, htfKey: "M5", seconds: 5, subMinute: true },
-  S10: { tdInterval: "1min", yfInterval: "1m", yfRange: "1d", cbGranularity: 60, aggFactor: 1, htfKey: "M5", seconds: 10, subMinute: true },
-  S15: { tdInterval: "1min", yfInterval: "1m", yfRange: "1d", cbGranularity: 60, aggFactor: 1, htfKey: "M5", seconds: 15, subMinute: true },
-  S30: { tdInterval: "1min", yfInterval: "1m", yfRange: "1d", cbGranularity: 60, aggFactor: 1, htfKey: "M5", seconds: 30, subMinute: true },
-  M1: { tdInterval: "1min", yfInterval: "1m", yfRange: "1d", cbGranularity: 60, aggFactor: 1, htfKey: "M5", seconds: 60 },
-  M2: { tdInterval: "1min", yfInterval: "1m", yfRange: "1d", cbGranularity: 60, aggFactor: 2, htfKey: "M15", seconds: 120 },
-  M3: { tdInterval: "1min", yfInterval: "1m", yfRange: "1d", cbGranularity: 60, aggFactor: 3, htfKey: "M15", seconds: 180 },
-  M5: { tdInterval: "5min", yfInterval: "5m", yfRange: "5d", cbGranularity: 300, aggFactor: 1, htfKey: "M15", seconds: 300 },
-  M10: { tdInterval: "5min", yfInterval: "5m", yfRange: "5d", cbGranularity: 300, aggFactor: 2, htfKey: "M30", seconds: 600 },
-  M15: { tdInterval: "15min", yfInterval: "15m", yfRange: "5d", cbGranularity: 900, aggFactor: 1, htfKey: "H1", seconds: 900 },
-  M30: { tdInterval: "30min", yfInterval: "30m", yfRange: "1mo", cbGranularity: 900, aggFactor: 2, htfKey: "H4", seconds: 1800 },
-  H1: { tdInterval: "1h", yfInterval: "1h", yfRange: "1mo", cbGranularity: 3600, aggFactor: 1, htfKey: "H4", seconds: 3600 },
-  H4: { tdInterval: "4h", yfInterval: "1h", yfRange: "3mo", cbGranularity: 3600, aggFactor: 4, htfKey: "D1", seconds: 14400 },
-  D1: { tdInterval: "1day", yfInterval: "1d", yfRange: "6mo", cbGranularity: 86400, aggFactor: 1, htfKey: "D1", seconds: 86400 }
+  S5: { tdInterval: "1min", yfInterval: "1m", yfRange: "1d", krInterval: 1, aggFactor: 1, htfKey: "M5", seconds: 5, subMinute: true },
+  S10: { tdInterval: "1min", yfInterval: "1m", yfRange: "1d", krInterval: 1, aggFactor: 1, htfKey: "M5", seconds: 10, subMinute: true },
+  S15: { tdInterval: "1min", yfInterval: "1m", yfRange: "1d", krInterval: 1, aggFactor: 1, htfKey: "M5", seconds: 15, subMinute: true },
+  S30: { tdInterval: "1min", yfInterval: "1m", yfRange: "1d", krInterval: 1, aggFactor: 1, htfKey: "M5", seconds: 30, subMinute: true },
+  M1: { tdInterval: "1min", yfInterval: "1m", yfRange: "1d", krInterval: 1, aggFactor: 1, htfKey: "M5", seconds: 60 },
+  M2: { tdInterval: "1min", yfInterval: "1m", yfRange: "1d", krInterval: 1, aggFactor: 2, htfKey: "M15", seconds: 120 },
+  M3: { tdInterval: "1min", yfInterval: "1m", yfRange: "1d", krInterval: 1, aggFactor: 3, htfKey: "M15", seconds: 180 },
+  M5: { tdInterval: "5min", yfInterval: "5m", yfRange: "5d", krInterval: 5, aggFactor: 1, htfKey: "M15", seconds: 300 },
+  M10: { tdInterval: "5min", yfInterval: "5m", yfRange: "5d", krInterval: 5, aggFactor: 2, htfKey: "M30", seconds: 600 },
+  M15: { tdInterval: "15min", yfInterval: "15m", yfRange: "5d", krInterval: 15, aggFactor: 1, htfKey: "H1", seconds: 900 },
+  M30: { tdInterval: "30min", yfInterval: "30m", yfRange: "1mo", krInterval: 30, aggFactor: 1, htfKey: "H4", seconds: 1800 },
+  H1: { tdInterval: "1h", yfInterval: "1h", yfRange: "1mo", krInterval: 60, aggFactor: 1, htfKey: "H4", seconds: 3600 },
+  H4: { tdInterval: "4h", yfInterval: "1h", yfRange: "3mo", krInterval: 60, aggFactor: 4, htfKey: "D1", seconds: 14400 },
+  D1: { tdInterval: "1day", yfInterval: "1d", yfRange: "6mo", krInterval: 1440, aggFactor: 1, htfKey: "D1", seconds: 86400 }
 };
 
 const feedCache = new Map();
-const CACHE_TTL_MS = 20_000;
+const CACHE_TTL_MS = 3_000;
 
 function aggregateBars(bars, factor) {
   if (factor <= 1) return bars;
@@ -175,8 +175,8 @@ async function fetchYahooInterval(yfInterval, yfRange) {
   return { barsBySymbol };
 }
 
-async function fetchCoinbaseCrypto(cbGranularity) {
-  const cacheKey = `cb:${cbGranularity}`;
+async function fetchKrakenCrypto(krInterval) {
+  const cacheKey = `kr:${krInterval}`;
   const cached = feedCache.get(cacheKey);
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
     return cached.data;
@@ -184,21 +184,22 @@ async function fetchCoinbaseCrypto(cbGranularity) {
 
   const barsBySymbol = {};
   await Promise.all(
-    SYMBOLS.filter((s) => s.coinbase).map(async (s) => {
+    SYMBOLS.filter((s) => s.kraken).map(async (s) => {
       try {
-        const url = `https://api.exchange.coinbase.com/products/${encodeURIComponent(s.coinbase)}/candles?granularity=${cbGranularity}`;
-        const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
+        const url = `https://api.kraken.com/0/public/OHLC?pair=${encodeURIComponent(s.kraken)}&interval=${krInterval}`;
+        const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" }, cache: "no-store" });
         if (!r.ok) return;
-        const rows = await r.json();
+        const json = await r.json();
+        const key = Object.keys(json?.result || {}).find((k) => k !== "last");
+        const rows = key ? json.result[key] : [];
         if (!Array.isArray(rows) || !rows.length) return;
         const bars = [];
-        for (let i = rows.length - 1; i >= 0; i--) {
-          const row = rows[i];
+        for (const row of rows) {
           if (!Array.isArray(row) || row.length < 5) continue;
           const time = Number(row[0]) * 1000;
-          const low = Number(row[1]);
+          const open = Number(row[1]);
           const high = Number(row[2]);
-          const open = Number(row[3]);
+          const low = Number(row[3]);
           const close = Number(row[4]);
           if ([time, open, high, low, close].every(Number.isFinite)) {
             bars.push({ time, open, high, low, close });
@@ -206,7 +207,7 @@ async function fetchCoinbaseCrypto(cbGranularity) {
         }
         if (bars.length) barsBySymbol[s.pair] = bars;
       } catch {
-        // Fallback to Yahoo cleanly if Coinbase is unavailable
+        // Fallback to Yahoo cleanly if Kraken is unavailable
       }
     })
   );
@@ -233,36 +234,36 @@ function stripTrailingFlatCloseGhostBars(bars) {
 }
 
 async function loadRealInterval(spec, twelvedataKey, limitBars = 120) {
-  const cbCrypto = await fetchCoinbaseCrypto(spec.cbGranularity || 60);
+  const krCrypto = await fetchKrakenCrypto(spec.krInterval || 1);
 
   if (twelvedataKey) {
     const td = await fetchTwelveDataInterval(twelvedataKey, spec.tdInterval, Math.min(240, limitBars * spec.aggFactor));
     if (!td.error && Object.keys(td.barsBySymbol).length > 0) {
       const out = {};
       for (const s of SYMBOLS) {
-        const raw = cbCrypto[s.pair] || td.barsBySymbol[s.pair] || [];
+        const raw = krCrypto[s.pair] || td.barsBySymbol[s.pair] || [];
         out[s.pair] = aggregateBars(raw, spec.aggFactor).slice(-limitBars);
       }
-      return { source: Object.keys(cbCrypto).length ? "twelvedata+coinbase" : "twelvedata", barsBySymbol: out };
+      return { source: Object.keys(krCrypto).length ? "twelvedata+kraken" : "twelvedata", barsBySymbol: out };
     }
   }
 
   const yf = await fetchYahooInterval(spec.yfInterval, spec.yfRange);
-  if (yf.error && !Object.keys(cbCrypto).length) {
+  if (yf.error && !Object.keys(krCrypto).length) {
     return { source: "none", barsBySymbol: {}, error: yf.error };
   }
 
   const out = {};
   for (const s of SYMBOLS) {
-    if (cbCrypto[s.pair] && cbCrypto[s.pair].length) {
-      out[s.pair] = aggregateBars(cbCrypto[s.pair], spec.aggFactor).slice(-limitBars);
+    if (krCrypto[s.pair] && krCrypto[s.pair].length) {
+      out[s.pair] = aggregateBars(krCrypto[s.pair], spec.aggFactor).slice(-limitBars);
     } else {
       const raw = stripTrailingFlatCloseGhostBars(yf.barsBySymbol[s.pair] || []);
       out[s.pair] = aggregateBars(raw, spec.aggFactor).slice(-limitBars);
     }
   }
   return {
-    source: Object.keys(cbCrypto).length ? "coinbase+yahoo_ohlc" : "yahoo_ohlc",
+    source: Object.keys(krCrypto).length ? "kraken+yahoo_ohlc" : "yahoo_ohlc",
     barsBySymbol: out
   };
 }

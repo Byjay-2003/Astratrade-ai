@@ -882,7 +882,8 @@ function startLoops() {
 
       const candleChanged = lastClientCandleMs !== null && win.candleStartMs !== lastClientCandleMs;
       const minuteChanged = lastClientMinuteBucket !== null && timing.cycleStartMs !== lastClientMinuteBucket;
-      if ((candleChanged || minuteChanged) && !isClientSignalsRefreshing) {
+      const periodicLiveSync = timing.elapsedSec === 4 && lastClientMinuteBucket !== null;
+      if ((candleChanged || minuteChanged || periodicLiveSync) && !isClientSignalsRefreshing) {
         isClientSignalsRefreshing = true;
         renderSignals(user, getActiveConfig(), true).finally(() => {
           isClientSignalsRefreshing = false;

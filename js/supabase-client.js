@@ -919,9 +919,10 @@ export async function fetchRealtimeMarketBundle(timeframe = "M1") {
   const timeout = window.setTimeout(() => controller.abort(), 8500);
   try {
     const res = await fetch(
-      `./api/realtime-signals?tf=${encodeURIComponent(timeframe)}`,
+      `./api/realtime-signals?tf=${encodeURIComponent(timeframe)}&_ts=${Date.now()}`,
       {
         method: "GET",
+        cache: "no-store",
         headers: {
           Authorization: `Bearer ${accessToken}`
         },
