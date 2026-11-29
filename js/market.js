@@ -345,6 +345,42 @@ export function renderRealChartInto(chartBox, symbol, tfKey, els = {}) {
   attachChartHover(chartBox, bars, cfg);
 }
 
+const ALL_REAL_PAIRS = [
+  "EUR/USD",
+  "GBP/USD",
+  "USD/JPY",
+  "EUR/JPY",
+  "GBP/JPY",
+  "AUD/USD",
+  "USD/CAD",
+  "USD/CHF",
+  "EUR/GBP",
+  "XAU/USD",
+  "BTC/USD",
+  "ETH/USD",
+  "SOL/USD",
+  "LTC/USD"
+];
+
+/**
+ * Return all real pairs sorted with live open markets first, or pick the active single pair.
+ */
+export function getSortedRealPairs() {
+  return [...ALL_REAL_PAIRS].sort((a, b) => {
+    const aLive = feedStatus.marketOpenBySymbol && feedStatus.marketOpenBySymbol[a] ? 1 : 0;
+    const bLive = feedStatus.marketOpenBySymbol && feedStatus.marketOpenBySymbol[b] ? 1 : 0;
+    return bLive - aLive;
+  });
+}
+
+export function resolveActivePair(preferredPair = "") {
+  const sorted = getSortedRealPairs();
+  if (preferredPair && ALL_REAL_PAIRS.includes(preferredPair)) {
+    return preferredPair;
+  }
+  return sorted[0];
+}
+
 /**
  * Render the dedicated Pocket Option or Forex real-market analysis panel, prediction banner & telemetry.
  */
@@ -353,6 +389,7 @@ export function renderFocusedMarketView({
   gridEl,
   switchBarEl,
   marketSelectEl,
+  pairSelectEl,
   titleEl,
   pairsEl,
   chartEl,
@@ -385,32 +422,11 @@ export function renderFocusedMarketView({
   panelEl.classList.toggle("hidden", !isFocused);
   if (!isFocused) return activePair;
 
-  const allRealPairs = [
-    "EUR/USD",
-    "GBP/USD",
-    "USD/JPY",
-    "EUR/JPY",
-    "GBP/JPY",
-    "AUD/USD",
-    "USD/CAD",
-    "USD/CHF",
-    "EUR/GBP",
-    "XAU/USD",
-    "BTC/USD",
-    "ETH/USD",
-    "SOL/USD",
-    "LTC/USD"
-  ];
-  const marketPairs = [...allRealPairs].sort((a, b) => {
-    const aLive = feedStatus.marketOpenBySymbol && feedStatus.marketOpenBySymbol[a] ? 1 : 0;
-    const bLive = feedStatus.marketOpenBySymbol && feedStatus.marketOpenBySymbol[b] ? 1 : 0;
-    return bLive - aLive;
-  });
-
-  const liveFallback =
-    marketPairs.find((sym) => feedStatus.marketOpenBySymbol && feedStatus.marketOpenBySymbol[sym]) ||
-    marketPairs[0];
-  const chosenPair = activePair && marketPairs.includes(activePair) ? activePair : liveFallback;
+  const marketPairs = getSortedRealPairs();
+  const chosenPair = resolveActivePair(activePair);
+  if (pairSelectEl && pairSelectEl.value !== chosenPair) {
+    pairSelectEl.value = chosenPair;
+  }
 
   if (titleEl) {
     titleEl.textContent =

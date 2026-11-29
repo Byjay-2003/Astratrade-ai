@@ -15,7 +15,7 @@ import {
   buildPromoterStats,
   calculatePromoterPayouts
 } from "./store.js";
-import { initMarketWatch, renderMarketWatch, setRealMarketFeed, getMarketFeedStatus, renderFocusedMarketView } from "./market.js";
+import { initMarketWatch, renderMarketWatch, setRealMarketFeed, getMarketFeedStatus, renderFocusedMarketView, resolveActivePair } from "./market.js";
 import { generateAutonomousSignals, getCandleWindowInfo, getPredictionTimingInfo, getLastVerification } from "./ai-engine.js";
 import { getPerformanceReport, mergeRemoteSignalLogs } from "./performance-engine.js";
 import {
@@ -62,10 +62,10 @@ let currentAdminUserId = null;
 let userFilter = "all";
 let searchQuery = "";
 let selectedAdminTf = "M1";
-let selectedAdminMarket = "all";
-let selectedAdminPair = "all";
+let selectedAdminMarket = "pocket_option";
+let selectedAdminPair = "";
 let focusedAdminPair = "";
-let adminStrictMode = true;
+let adminSelectivityMode = "permissive20";
 let lastAdminCandleMs = null;
 let lastAdminMinuteBucket = null;
 let isAdminSignalsRefreshing = false;
@@ -333,8 +333,14 @@ async function renderSignals(forceRefresh = false) {
     await syncAdminMarketFeed(selectedAdminTf, forceRefresh || isNewCandle || isNewMinute);
   }
 
+  const resolvedPair = resolveActivePair(focusedAdminPair || selectedAdminPair);
+  focusedAdminPair = resolvedPair;
+  selectedAdminPair = resolvedPair;
+
   const data = generateAutonomousSignals(cfg, selectedAdminTf, forceRefresh || isNewMinute, {
-    strictMode: adminStrictMode,
+    selectivityMode: adminSelectivityMode,
+    marketFilter: selectedAdminMarket,
+    pairFilter: resolvedPair,
     onSignalEmitted: usingSupabase ? (entry) => upsertSignalLogDb(entry) : null,
     onSignalSettled: usingSupabase ? (entry) => upsertSignalLogDb(entry) : null
   });
@@ -369,6 +375,7 @@ async function renderSignals(forceRefresh = false) {
     gridEl: document.getElementById("adminSignalsGrid"),
     switchBarEl: document.getElementById("adminMarketSwitchBar"),
     marketSelectEl: document.getElementById("adminMarketFilter"),
+    pairSelectEl: document.getElementById("adminPairFilter"),
     titleEl: document.getElementById("adminFocusedTitle"),
     pairsEl: document.getElementById("adminFocusedPairs"),
     chartEl: document.getElementById("adminFocusedChart"),
@@ -1109,20 +1116,13 @@ if (adminSwitchBarEl) {
   });
 }
 
-const adminFocusedBackBtn = document.getElementById("adminFocusedBackBtn");
-if (adminFocusedBackBtn) {
-  adminFocusedBackBtn.addEventListener("click", () => {
-    selectedAdminMarket = "all";
-    renderSignals(false);
-  });
-}
-
 const adminFocusedPairsEl = document.getElementById("adminFocusedPairs");
 if (adminFocusedPairsEl) {
   adminFocusedPairsEl.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-focused-pair]");
     if (!btn) return;
     focusedAdminPair = btn.dataset.focusedPair;
+    selectedAdminPair = focusedAdminPair;
     renderSignals(false);
   });
 }
@@ -1130,9 +1130,19 @@ if (adminFocusedPairsEl) {
 const adminPrecisionBtn = document.getElementById("adminPrecisionToggle");
 if (adminPrecisionBtn) {
   adminPrecisionBtn.addEventListener("click", () => {
-    adminStrictMode = !adminStrictMode;
-    adminPrecisionBtn.textContent = adminStrictMode ? "🎯 Strict : ON" : "⚡ Seuil >50%";
-    adminPrecisionBtn.classList.toggle("active", adminStrictMode);
+    adminSelectivityMode =
+      adminSelectivityMode === "permissive20"
+        ? "active50"
+        : adminSelectivityMode === "active50"
+          ? "strict"
+          : "permissive20";
+    adminPrecisionBtn.textContent =
+      adminSelectivityMode === "strict"
+        ? "🎯 Strict : ON"
+        : adminSelectivityMode === "active50"
+          ? "⚡ Seuil >50%"
+          : "⚡ Seuil ≥20%";
+    adminPrecisionBtn.classList.toggle("active", adminSelectivityMode === "strict");
     renderSignals(true);
   });
 }
@@ -1141,6 +1151,7 @@ const adminPairFilterEl = document.getElementById("adminPairFilter");
 if (adminPairFilterEl) {
   adminPairFilterEl.addEventListener("change", (event) => {
     selectedAdminPair = event.target.value;
+    focusedAdminPair = selectedAdminPair;
     renderSignals(false);
   });
 }
@@ -1150,7 +1161,12 @@ if (syncAiBtn) {
   syncAiBtn.addEventListener("click", async () => {
     if (!usingSupabase) return;
     const cfg = getActiveAdminData().pwaConfig;
-    const snapshot = generateAutonomousSignals(cfg, selectedAdminTf, false);
+    const resolvedPair = resolveActivePair(focusedAdminPair || selectedAdminPair);
+    const snapshot = generateAutonomousSignals(cfg, selectedAdminTf, false, {
+      selectivityMode: adminSelectivityMode,
+      marketFilter: selectedAdminMarket,
+      pairFilter: resolvedPair
+    });
     if (!snapshot) {
       showAdminNotice("Connexion internet requise pour analyser le marché.");
       return;

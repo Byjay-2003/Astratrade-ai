@@ -239,8 +239,18 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
     isOtc = false,
     otcSynchronized = false,
     strictMode = true,
+    selectivityMode = null,
     historicalLogs = null
   } = opts;
+
+  const mode =
+    selectivityMode === "permissive20" || selectivityMode === "active50" || selectivityMode === "strict"
+      ? selectivityMode
+      : strictMode
+        ? "strict"
+        : "active50";
+  const isStrict = mode === "strict";
+  const isPermissive20 = mode === "permissive20";
 
   const tfDef = TIMEFRAMES[tfCode] || TIMEFRAMES.M1;
 
@@ -347,8 +357,8 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
 
   // Filter 1: Excessive volatility spike or anomalous candle
   const lastRange = lastBar.high - lastBar.low;
-  const maxAtrSpike = strictMode ? 1.85 : 2.2;
-  if (atrRatio > maxAtrSpike || lastRange > atr * 2.5) {
+  const maxAtrSpike = isPermissive20 ? 2.8 : isStrict ? 1.85 : 2.2;
+  if (atrRatio > maxAtrSpike || lastRange > atr * (isPermissive20 ? 3.5 : 2.5)) {
     return makeNoTradeResult(
       symbol,
       decimals,
@@ -360,12 +370,13 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
     );
   }
 
-  // Filter 2: Consolidation / tight range (flat EMAs + compressed Bollinger bandwidth)
+  // Filter 2: Consolidation / tight range (skipped in permissive >=20% mode so live signals still appear)
   const emaSpreadAtr = Math.abs(ema9 - ema21) / atr;
   const flatThreshold = Math.max(0.00018, (atr / lastBar.close) * 0.9);
   if (
-    (bb.bandwidth < flatThreshold && emaSpreadAtr < 0.22) ||
-    (bb.bandwidth < flatThreshold * 1.25 && emaSpreadAtr < 0.12)
+    !isPermissive20 &&
+    ((bb.bandwidth < flatThreshold && emaSpreadAtr < 0.22) ||
+      (bb.bandwidth < flatThreshold * 1.25 && emaSpreadAtr < 0.12))
   ) {
     return makeNoTradeResult(
       symbol,
@@ -378,14 +389,14 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
     );
   }
 
-  // Multi-factor scoring: Strict requires active EMA slope + full momentum; Standard allows gentle pullbacks
+  // Multi-factor scoring: Strict requires active EMA slope + full momentum; active50 allows gentle pullbacks; permissive20 gives >=20% bias
   const emaCrossUp = prevEma9 <= prevEma21 && ema9 > ema21;
   const emaCrossDown = prevEma9 >= prevEma21 && ema9 < ema21;
   const emaBullActive = ema9 > ema21 && ema9 >= prevEma9 && ema21 >= prevEma21 * 0.99999;
   const emaBearActive = ema9 < ema21 && ema9 <= prevEma9 && ema21 <= prevEma21 * 1.00001;
 
-  const emaBullPts = emaCrossUp ? 28 : emaBullActive ? 26 : !strictMode && ema9 > ema21 ? 18 : 0;
-  const emaBearPts = emaCrossDown ? 28 : emaBearActive ? 26 : !strictMode && ema9 < ema21 ? 18 : 0;
+  const emaBullPts = emaCrossUp ? 28 : emaBullActive ? 26 : !isStrict && ema9 > ema21 ? 18 : 0;
+  const emaBearPts = emaCrossDown ? 28 : emaBearActive ? 26 : !isStrict && ema9 < ema21 ? 18 : 0;
 
   const macdBullPts =
     macd.macdLine > macd.signalLine && macd.histogram > 0 && macd.histogram >= macd.prevHistogram * 0.9
@@ -394,7 +405,9 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
         ? 14
         : macd.histogram > 0
           ? 8
-          : 0;
+          : isPermissive20 && macd.histogram >= macd.prevHistogram
+            ? 6
+            : 0;
   const macdBearPts =
     macd.macdLine < macd.signalLine && macd.histogram < 0 && macd.histogram <= macd.prevHistogram * 0.9
       ? 22
@@ -402,23 +415,43 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
         ? 14
         : macd.histogram < 0
           ? 8
-          : 0;
+          : isPermissive20 && macd.histogram <= macd.prevHistogram
+            ? 6
+            : 0;
 
   const rsiBullPts =
     rsi >= 51 && rsi <= 67 && rsi >= prevRsi - 1.5
       ? 18
-      : !strictMode && rsi >= 48 && rsi <= 69
+      : !isStrict && rsi >= 48 && rsi <= 69
         ? 12
-        : 0;
+        : isPermissive20 && rsi > 50
+          ? 8
+          : 0;
   const rsiBearPts =
     rsi <= 49 && rsi >= 33 && rsi <= prevRsi + 1.5
       ? 18
-      : !strictMode && rsi <= 52 && rsi >= 31
+      : !isStrict && rsi <= 52 && rsi >= 31
         ? 12
-        : 0;
+        : isPermissive20 && rsi < 50
+          ? 8
+          : 0;
 
-  const priceBullPts = lastBar.close > ema21 && lastBar.close >= prevBar.close ? 14 : !strictMode && lastBar.close > ema21 ? 8 : 0;
-  const priceBearPts = lastBar.close < ema21 && lastBar.close <= prevBar.close ? 14 : !strictMode && lastBar.close < ema21 ? 8 : 0;
+  const priceBullPts =
+    lastBar.close > ema21 && lastBar.close >= prevBar.close
+      ? 14
+      : !isStrict && lastBar.close > ema21
+        ? 8
+        : isPermissive20 && lastBar.close > ema9
+          ? 6
+          : 0;
+  const priceBearPts =
+    lastBar.close < ema21 && lastBar.close <= prevBar.close
+      ? 14
+      : !isStrict && lastBar.close < ema21
+        ? 8
+        : isPermissive20 && lastBar.close < ema9
+          ? 6
+          : 0;
 
   const bullScoreParts = [
     emaBullPts,
@@ -437,14 +470,19 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
 
   const bullScore = bullScoreParts.reduce((a, b) => a + b, 0);
   const bearScore = bearScoreParts.reduce((a, b) => a + b, 0);
-  const isBullish = bullScore > bearScore;
+  const isBullish =
+    bullScore !== bearScore
+      ? bullScore > bearScore
+      : lastBar.close !== lastBar.open
+        ? lastBar.close > lastBar.open
+        : ema9 >= ema21;
   const htfOpposes =
     htf.available &&
     ((isBullish && htf.bias === "bearish") || (!isBullish && htf.bias === "bullish"));
   const htfAligned = htf.available && htf.bias === (isBullish ? "bullish" : "bearish");
 
-  // Filter 3: Multi-timeframe consistency (never trade against higher timeframe)
-  if (htfOpposes) {
+  // Filter 3: Multi-timeframe consistency (enforced in strict & active50)
+  if (!isPermissive20 && htfOpposes) {
     return makeNoTradeResult(
       symbol,
       decimals,
@@ -456,10 +494,11 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
     );
   }
 
-  const minRequiredScore = strictMode ? (htfAligned ? 76 : 82) : 52;
-  const minSpread = strictMode ? 26 : 12;
+  const minRequiredScore = isPermissive20 ? 20 : isStrict ? (htfAligned ? 76 : 82) : 52;
+  const minSpread = isPermissive20 ? 2 : isStrict ? 26 : 12;
+  const topScore = isBullish ? bullScore : bearScore;
 
-  if (Math.abs(bullScore - bearScore) < minSpread || Math.max(bullScore, bearScore) < minRequiredScore) {
+  if (topScore < minRequiredScore || (!isPermissive20 && Math.abs(bullScore - bearScore) < minSpread)) {
     return makeNoTradeResult(
       symbol,
       decimals,
@@ -471,10 +510,10 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
     );
   }
 
-  const technicalScore = Math.min(100, isBullish ? bullScore : bearScore);
+  const technicalScore = Math.min(100, topScore);
 
-  // Filter 4: Fake breakout rejection
-  if ((isBullish && traps.bullTrap) || (!isBullish && traps.bearTrap)) {
+  // Filter 4: Fake breakout rejection (enforced in strict & active50)
+  if (!isPermissive20 && ((isBullish && traps.bullTrap) || (!isBullish && traps.bearTrap))) {
     return makeNoTradeResult(
       symbol,
       decimals,
@@ -486,12 +525,13 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
     );
   }
 
-  // Filter 5: Late entry & Support/Resistance proximity check
+  // Filter 5: Late entry & Support/Resistance proximity check (enforced in strict & active50)
   const distFromEma9Atr = Math.abs(lastBar.close - ema9) / atr;
   if (
-    distFromEma9Atr > 1.9 ||
-    (isBullish && (rsi > 71 || (bb.bbPos > 0.97 && distFromEma9Atr > 1.4))) ||
-    (!isBullish && (rsi < 29 || (bb.bbPos < 0.03 && distFromEma9Atr > 1.4)))
+    !isPermissive20 &&
+    (distFromEma9Atr > 1.9 ||
+      (isBullish && (rsi > 71 || (bb.bbPos > 0.97 && distFromEma9Atr > 1.4))) ||
+      (!isBullish && (rsi < 29 || (bb.bbPos < 0.03 && distFromEma9Atr > 1.4))))
   ) {
     return makeNoTradeResult(
       symbol,
@@ -504,26 +544,26 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
     );
   }
 
-  const minSrDist = strictMode ? atr * 0.65 : atr * 0.45;
-  if (isBullish && sr.resistance && sr.resistance - lastBar.close < minSrDist && lastBar.close < sr.resistance) {
+  const minSrDist = isStrict ? atr * 0.65 : atr * 0.45;
+  if (!isPermissive20 && isBullish && sr.resistance && sr.resistance - lastBar.close < minSrDist && lastBar.close < sr.resistance) {
     return makeNoTradeResult(
       symbol,
       decimals,
       marketKey,
       tfCode,
       "RESISTANCE_PROXIMITY",
-      `NO TRADE · Prix bloqué juste sous une résistance majeure (< ${strictMode ? "0.65" : "0.45"}×ATR).`,
+      `NO TRADE · Prix bloqué juste sous une résistance majeure (< ${isStrict ? "0.65" : "0.45"}×ATR).`,
       telemetry
     );
   }
-  if (!isBullish && sr.support && lastBar.close - sr.support < minSrDist && lastBar.close > sr.support) {
+  if (!isPermissive20 && !isBullish && sr.support && lastBar.close - sr.support < minSrDist && lastBar.close > sr.support) {
     return makeNoTradeResult(
       symbol,
       decimals,
       marketKey,
       tfCode,
       "SUPPORT_PROXIMITY",
-      `NO TRADE · Prix bloqué juste au-dessus d’un support majeur (< ${strictMode ? "0.65" : "0.45"}×ATR).`,
+      `NO TRADE · Prix bloqué juste au-dessus d’un support majeur (< ${isStrict ? "0.65" : "0.45"}×ATR).`,
       telemetry
     );
   }
@@ -549,7 +589,8 @@ export function analyzeOhlcCandles(primaryBars, htfBars, opts = {}) {
   const sl = isBullish ? entry - slDist : entry + slDist;
 
   const mtfTag = htf.available ? `MTF ${htf.bias}` : "MTF n/a";
-  const reason = `EMA9${isBullish ? ">" : "<"}EMA21 · MACD · RSI ${Math.round(rsi)} · ${mtfTag} · ${calibration.label}`;
+  const strengthNote = technicalScore < 52 ? " · ⚠ Confluence faible (prudence)" : "";
+  const reason = `EMA9${isBullish ? ">" : "<"}EMA21 · MACD · RSI ${Math.round(rsi)} · ${mtfTag} · ${calibration.label}${strengthNote}`;
 
   return {
     symbol,
@@ -737,7 +778,15 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
     verifyClosedPredictions(win.tf, win.candleStartMs, snap, hooks.onSignalSettled);
   }
 
-  const cacheKey = `${win.tf}:${win.candleStartMs}:${timing.cycleStartMs}:${Boolean(pwaConfig.pocketOptionEnabled)}:${Boolean(pwaConfig.forexEnabled)}:${Boolean(hooks.strictMode !== false)}:${feedStatus.fetchedAt || "none"}`;
+  const onlyMarket =
+    hooks.marketFilter === "pocket_option" || hooks.marketFilter === "forex"
+      ? hooks.marketFilter
+      : null;
+  const onlyPair = hooks.pairFilter && hooks.pairFilter !== "all" ? hooks.pairFilter : null;
+  const selectivityMode =
+    hooks.selectivityMode || (hooks.strictMode === false ? "active50" : "strict");
+
+  const cacheKey = `${win.tf}:${win.candleStartMs}:${timing.cycleStartMs}:${onlyMarket || "all"}:${onlyPair || "all"}:${Boolean(pwaConfig.pocketOptionEnabled)}:${Boolean(pwaConfig.forexEnabled)}:${selectivityMode}:${feedStatus.fetchedAt || "none"}`;
   if (!forceRefresh && candleCache.has(cacheKey)) {
     return candleCache.get(cacheKey);
   }
@@ -758,10 +807,9 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
     "SOL/USD",
     "LTC/USD"
   ];
-  const poPairs = allRealPairs;
-  const fxPairs = allRealPairs;
+  const poPairs = onlyMarket === "forex" ? [] : onlyPair ? [onlyPair] : allRealPairs;
+  const fxPairs = onlyMarket === "pocket_option" ? [] : onlyPair ? [onlyPair] : allRealPairs;
   const nowMs = getServerNowMs();
-  const strictMode = hooks.strictMode !== false;
 
   const evaluatePair = (symbol, marketKey, isOtc = false) => {
     const fallbackDec =
@@ -797,7 +845,8 @@ export function generateAutonomousSignals(pwaConfig, timeframe = "M1", forceRefr
       nowMs,
       checkFreshness: true,
       isOtc,
-      strictMode,
+      strictMode: selectivityMode === "strict",
+      selectivityMode,
       otcSynchronized: Boolean(feedStatus.otcAvailable)
     });
 

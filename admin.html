@@ -176,13 +176,11 @@
         <div class="notice hidden" id="adminSignalsOffline" data-i18n="onlineRequired">Connexion internet requise : les prédictions IA en temps réel sont désactivées hors ligne.</div>
         <div class="admin-toolbar" style="margin-bottom:16px">
           <div class="inline-actions">
-            <select class="pill" id="adminMarketFilter" aria-label="Marché">
-              <option value="all">Tous les marchés</option>
-              <option value="pocket_option">Pocket Option</option>
+            <select class="pill" id="adminMarketFilter" aria-label="Plateforme">
+              <option value="pocket_option" selected>Pocket Option</option>
               <option value="forex">Forex</option>
             </select>
-            <select class="pill" id="adminPairFilter" aria-label="Paire">
-              <option value="all">Toutes les paires</option>
+            <select class="pill" id="adminPairFilter" aria-label="Marché">
               <option value="EUR/USD">EUR/USD</option>
               <option value="GBP/USD">GBP/USD</option>
               <option value="USD/JPY">USD/JPY</option>
@@ -193,7 +191,7 @@
               <option value="USD/CHF">USD/CHF</option>
               <option value="EUR/GBP">EUR/GBP</option>
               <option value="XAU/USD">XAU/USD</option>
-              <option value="BTC/USD">BTC/USD (24/7)</option>
+              <option value="BTC/USD" selected>BTC/USD (24/7)</option>
               <option value="ETH/USD">ETH/USD (24/7)</option>
               <option value="SOL/USD">SOL/USD (24/7)</option>
               <option value="LTC/USD">LTC/USD (24/7)</option>
@@ -224,20 +222,18 @@
           <div class="inline-actions">
             <span class="pill mono" id="adminNextSignalTimer">Prochain M1 : —</span>
             <span class="pill" id="adminSignalsUpdated">Analyse IA autonome en attente…</span>
-            <button class="pill chip-btn active" id="adminPrecisionToggle" type="button" title="Cliquez pour basculer entre Strict (haute sélectivité) et Seuil >50%">🎯 Strict : ON</button>
+            <button class="pill chip-btn" id="adminPrecisionToggle" type="button" title="Cliquez pour basculer entre Seuil ≥20%, Seuil >50% et Strict">⚡ Seuil ≥20%</button>
             <button class="btn btn-sm" id="refreshSignalsBtn" type="button" data-i18n="refreshSignals">Actualiser l’analyse IA</button>
             <button class="btn secondary btn-sm hidden" id="syncAiToDbBtn" type="button">Sauvegarder snapshot IA</button>
           </div>
         </div>
         <div class="filter-tabs" id="adminMarketSwitchBar" style="margin-bottom:12px">
-          <button class="pill chip-btn active" type="button" data-admin-market="all">Tous les marchés</button>
-          <button class="pill chip-btn" type="button" data-admin-market="pocket_option">Pocket Option (CALL / PUT)</button>
+          <button class="pill chip-btn active" type="button" data-admin-market="pocket_option">Pocket Option (CALL / PUT)</button>
           <button class="pill chip-btn" type="button" data-admin-market="forex">Forex (BUY / SELL)</button>
         </div>
         <div class="card hidden" id="adminFocusedMarketPanel" style="margin-bottom:14px">
           <div class="admin-toolbar" style="margin-bottom:10px">
             <div class="inline-actions">
-              <button class="btn secondary btn-sm" id="adminFocusedBackBtn" type="button">← Tous les marchés</button>
               <strong id="adminFocusedTitle" style="font-size:15px">Marché Réel</strong>
             </div>
             <div class="market-price-row">

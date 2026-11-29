@@ -1,6 +1,6 @@
 import { setLang, initSavedLang, translations } from "./i18n.js";
 import { initPWA, updateNetworkStatus } from "./pwa.js";
-import { initMarketWatch, renderMarketWatch, setRealMarketFeed, getMarketFeedStatus, renderFocusedMarketView } from "./market.js";
+import { initMarketWatch, renderMarketWatch, setRealMarketFeed, getMarketFeedStatus, renderFocusedMarketView, resolveActivePair } from "./market.js";
 import {
   generateAutonomousSignals,
   getCandleWindowInfo,
@@ -47,10 +47,10 @@ let activeAdminNotes = [];
 let selectedPlanKey = null;
 let returnToPlansAfterAuth = false;
 let selectedSignalTf = "M1";
-let selectedMarketFilter = "all";
-let selectedPairFilter = "all";
+let selectedMarketFilter = "pocket_option";
+let selectedPairFilter = "";
 let focusedClientPair = "";
-let clientStrictMode = true;
+let clientSelectivityMode = "permissive20";
 let lastClientCandleMs = null;
 let lastClientMinuteBucket = null;
 let isClientSignalsRefreshing = false;
@@ -399,9 +399,7 @@ function renderDashboard(user, cfg) {
       expirySubEl.textContent = `Expire le ${formatDate(user.expiresAt)}`;
 
       const feedOk = navigator.onLine && !cfg.maintenanceMode && getMarketFeedStatus().dataReliable;
-      const count =
-        (cfg.pocketOptionEnabled ? 14 : 0) +
-        (cfg.forexEnabled ? 14 : 0);
+      const count = cfg.pocketOptionEnabled || cfg.forexEnabled ? 1 : 0;
       signalsCountEl.textContent = feedOk ? String(count) : "0";
       signalsSubEl.textContent = !navigator.onLine
         ? "Connexion internet requise"
@@ -648,8 +646,14 @@ async function renderSignals(user, cfg, forceRefresh = false) {
     await syncRealMarketFeed(selectedSignalTf, forceRefresh || isNewCandle || isNewMinute);
   }
 
+  const resolvedPair = resolveActivePair(focusedClientPair || selectedPairFilter);
+  focusedClientPair = resolvedPair;
+  selectedPairFilter = resolvedPair;
+
   const data = generateAutonomousSignals(cfg, selectedSignalTf, forceRefresh || isNewMinute, {
-    strictMode: clientStrictMode
+    selectivityMode: clientSelectivityMode,
+    marketFilter: selectedMarketFilter,
+    pairFilter: resolvedPair
   });
 
   if (!data) {
@@ -687,6 +691,7 @@ async function renderSignals(user, cfg, forceRefresh = false) {
     gridEl: document.getElementById("clientSignalsGrid"),
     switchBarEl: switchBar,
     marketSelectEl: document.getElementById("clientMarketFilter"),
+    pairSelectEl: document.getElementById("clientPairFilter"),
     titleEl: document.getElementById("clientFocusedTitle"),
     pairsEl: document.getElementById("clientFocusedPairs"),
     chartEl: document.getElementById("clientFocusedChart"),
@@ -1006,20 +1011,13 @@ if (clientSwitchBarEl) {
   });
 }
 
-const clientFocusedBackBtn = document.getElementById("clientFocusedBackBtn");
-if (clientFocusedBackBtn) {
-  clientFocusedBackBtn.addEventListener("click", () => {
-    selectedMarketFilter = "all";
-    renderSignals(getCurrentUser(), getActiveConfig(), false);
-  });
-}
-
 const clientFocusedPairsEl = document.getElementById("clientFocusedPairs");
 if (clientFocusedPairsEl) {
   clientFocusedPairsEl.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-focused-pair]");
     if (!btn) return;
     focusedClientPair = btn.dataset.focusedPair;
+    selectedPairFilter = focusedClientPair;
     renderSignals(getCurrentUser(), getActiveConfig(), false);
   });
 }
@@ -1027,9 +1025,19 @@ if (clientFocusedPairsEl) {
 const clientPrecisionBtn = document.getElementById("clientPrecisionToggle");
 if (clientPrecisionBtn) {
   clientPrecisionBtn.addEventListener("click", () => {
-    clientStrictMode = !clientStrictMode;
-    clientPrecisionBtn.textContent = clientStrictMode ? "🎯 Strict : ON" : "⚡ Seuil >50%";
-    clientPrecisionBtn.classList.toggle("active", clientStrictMode);
+    clientSelectivityMode =
+      clientSelectivityMode === "permissive20"
+        ? "active50"
+        : clientSelectivityMode === "active50"
+          ? "strict"
+          : "permissive20";
+    clientPrecisionBtn.textContent =
+      clientSelectivityMode === "strict"
+        ? "🎯 Strict : ON"
+        : clientSelectivityMode === "active50"
+          ? "⚡ Seuil >50%"
+          : "⚡ Seuil ≥20%";
+    clientPrecisionBtn.classList.toggle("active", clientSelectivityMode === "strict");
     renderSignals(getCurrentUser(), getActiveConfig(), true);
   });
 }
@@ -1038,6 +1046,7 @@ const clientPairFilterEl = document.getElementById("clientPairFilter");
 if (clientPairFilterEl) {
   clientPairFilterEl.addEventListener("change", (event) => {
     selectedPairFilter = event.target.value;
+    focusedClientPair = selectedPairFilter;
     renderSignals(getCurrentUser(), getActiveConfig(), false);
   });
 }
