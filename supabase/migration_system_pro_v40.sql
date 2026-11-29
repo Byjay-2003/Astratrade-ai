@@ -9,7 +9,7 @@
 insert into public.plans (key, label, duration_days, price_htg, is_active)
 values
   ('first', 'Première souscription', 30, 1250, true),
-  ('renewal', 'Renouvellement mensuel', 30, 750, true),
+  ('renewal', 'Renouvellement mensuel', 30, 1000, true),
   ('annual', 'Abonnement annuel', 365, 10000, true)
 on conflict (key) do update
 set
@@ -35,7 +35,13 @@ alter table public.payments
   add constraint payments_provider_check
   check (provider in ('MonCash', 'WhatsApp'));
 
--- 4. Ajouter les champs configurables WhatsApp & Téléphone dans pwa_config (sans numéro inventé)
+-- 4. Ajouter les champs configurables WhatsApp & Téléphone dans pwa_config
 alter table public.pwa_config
-  add column if not exists whatsapp_number text not null default '',
-  add column if not exists support_phone text not null default '';
+  add column if not exists whatsapp_number text not null default '+50948325556',
+  add column if not exists support_phone text not null default '+50948325556';
+
+update public.pwa_config
+set
+  whatsapp_number = case when coalesce(trim(whatsapp_number), '') = '' then '+50948325556' else whatsapp_number end,
+  support_phone = case when coalesce(trim(support_phone), '') = '' then '+50948325556' else support_phone end
+where id = 1;

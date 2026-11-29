@@ -193,7 +193,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 <button type="button" class="plan-card" data-plan="renewal">
 <span class="plan-tag" style="background:#3b4960">PLAN 2 • RENOUVELLEMENT</span>
 <strong style="font-size:17px">Renouvellement mensuel</strong>
-<div class="plan-price" id="priceLabelRenewal">750 GDS</div>
+<div class="plan-price" id="priceLabelRenewal">1 000 GDS</div>
 <small class="muted" id="renewalSubNote">Renouvellement tous les 30 jours</small>
 <ul class="plan-perks">
 <li>Prolonge votre accès complet pendant 30 jours</li>
@@ -450,6 +450,7 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').cat
 })();
 </script>
 <script type="module">
+import { PAYMENT_CONTACT } from "./js/config.js";
 import {
   getAuthContext,
   fetchClientBundle,
@@ -487,7 +488,7 @@ function getLivePlans(bundle) {
   const src = bundle?.plans || {};
   return {
     first: src.first || { key: "first", label: "Première souscription", durationDays: 30, htg: 1250 },
-    renewal: src.renewal || { key: "renewal", label: "Renouvellement mensuel", durationDays: 30, htg: 750 },
+    renewal: src.renewal || { key: "renewal", label: "Renouvellement mensuel", durationDays: 30, htg: 1000 },
     annual: src.annual || { key: "annual", label: "Abonnement annuel", durationDays: 365, htg: 10000 }
   };
 }
@@ -495,10 +496,13 @@ function getLivePlans(bundle) {
 function getConfiguredContacts(bundle) {
   let localCfg = {};
   try { localCfg = JSON.parse(localStorage.getItem(ADMIN_CFG_KEY) || "null") || {}; } catch (_) {}
-  const waRaw = String(bundle?.pwaConfig?.whatsappNumber || localCfg.whatsappNumber || "").trim();
-  const supRaw = String(bundle?.pwaConfig?.supportPhone || localCfg.supportPhone || "").trim();
+  const defaultWa = PAYMENT_CONTACT?.whatsappLinkNumber || "50948325556";
+  const waRaw = String(bundle?.pwaConfig?.whatsappNumber || localCfg.whatsappNumber || defaultWa).trim();
+  const supRaw = String(bundle?.pwaConfig?.supportPhone || localCfg.supportPhone || PAYMENT_CONTACT?.whatsappDisplay || "+50948325556").trim();
+  const waDigits = waRaw.replace(/[^\d]/g, "");
   return {
-    waDigits: waRaw.replace(/[^\d]/g, ""),
+    waDigits,
+    waDisplay: waRaw.startsWith("+") ? waRaw : (waDigits ? `+${waDigits}` : ""),
     supportPhone: supRaw
   };
 }
@@ -537,7 +541,7 @@ function renderWhatsappCta(bundle, rec, planKey, amountText) {
   const plans = getLivePlans(bundle);
   const plan = plans[planKey] || plans.first;
   const amount = amountText || `${Number(plan.htg).toLocaleString("fr-FR")} GDS`;
-  const { waDigits, supportPhone } = getConfiguredContacts(bundle);
+  const { waDigits, waDisplay, supportPhone } = getConfiguredContacts(bundle);
 
   const msg = [
     "Bonjour Administrateur SYSTEM PRO,",
@@ -554,6 +558,7 @@ function renderWhatsappCta(bundle, rec, planKey, amountText) {
 
   if (waDigits) {
     $("whatsappPayLink").href = `https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}`;
+    $("whatsappPayLink").textContent = `Contacter l'administrateur sur WhatsApp (${waDisplay || '+' + waDigits})`;
     $("whatsappPayLink").classList.remove("hidden");
     $("whatsappUnconfiguredMsg").classList.add("hidden");
   } else {
@@ -643,8 +648,10 @@ function renderClientAccount(bundle, user) {
   updatePlanCards(bundle);
 
   if (st.key === "pending" || st.key === "verified") {
-    renderWhatsappCta(bundle, rec, rec.planKey || "first", rec.amountLabel);
-  } else if (st.key === "active") {
+    renderWhatsappCta(bundle, rec, rec.planKey || selectedPlanKey, rec.amountLabel);
+  } else if (st.key !== "active") {
+    renderWhatsappCta(bundle, rec, selectedPlanKey);
+  } else {
     $("whatsappBox").classList.add("hidden");
   }
 
@@ -713,6 +720,9 @@ $("plansGrid").addEventListener("click", (e) => {
   if (!card || card.disabled) return;
   selectedPlanKey = card.dataset.plan;
   updatePlanCards(currentBundle);
+  if (currentBundle?.clientRecord && statusMeta(currentBundle.clientRecord.status, currentBundle.clientRecord.expiresAt).key !== "active") {
+    renderWhatsappCta(currentBundle, currentBundle.clientRecord, selectedPlanKey);
+  }
 });
 
 $("requestSubBtn").addEventListener("click", async () => {
@@ -750,7 +760,8 @@ $("requestSubBtn").addEventListener("click", async () => {
     $("subRefInput").value = "";
     await verifyClientSession();
     renderWhatsappCta(currentBundle, rec, chosen, res.amountLabel);
-    showSubMsg("Demande enregistrée (En attente). Cliquez sur le bouton WhatsApp ci-dessous pour contacter l’administrateur.", "ok");
+    showSubMsg("Demande enregistrée (En attente). Cliquez sur le bouton WhatsApp ci-dessous pour contacter l’administrateur (+50948325556).", "ok");
+    $("whatsappBox").scrollIntoView({ behavior: "smooth", block: "center" });
   } catch (err) {
     showSubMsg(err?.message || "Impossible d’enregistrer la demande.", "err");
   } finally {

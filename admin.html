@@ -219,11 +219,11 @@ th{color:var(--gold)}
       <div class="formgrid">
         <div>
           <label for="cfgWhatsappNumber">Numéro WhatsApp Administrateur (format international)</label>
-          <input id="cfgWhatsappNumber" placeholder="À configurer par l'administrateur (sans +)">
+          <input id="cfgWhatsappNumber" value="+50948325556" placeholder="Ex. +50948325556">
         </div>
         <div>
           <label for="cfgSupportPhone">Numéro de téléphone affiché</label>
-          <input id="cfgSupportPhone" placeholder="À configurer par l'administrateur">
+          <input id="cfgSupportPhone" value="+50948325556" placeholder="Ex. +50948325556">
         </div>
       </div>
 
@@ -235,7 +235,7 @@ th{color:var(--gold)}
         </div>
         <div>
           <label for="cfgPriceRenewal">Renouvellement mensuel 30 jours (GDS)</label>
-          <input id="cfgPriceRenewal" type="number" min="0" step="1" value="750">
+          <input id="cfgPriceRenewal" type="number" min="0" step="1" value="1000">
         </div>
         <div>
           <label for="cfgPriceAnnual">Abonnement annuel 12 mois (GDS)</label>
@@ -326,10 +326,10 @@ function loadAdminSettings(bundle) {
   try { saved = JSON.parse(localStorage.getItem(ADMIN_CFG_KEY) || "null") || {}; } catch (_) {}
   const cfg = bundle?.pwaConfig || {};
   const plans = bundle?.plans || {};
-  $("cfgWhatsappNumber").value = cfg.whatsappNumber || saved.whatsappNumber || "";
-  $("cfgSupportPhone").value = cfg.supportPhone || saved.supportPhone || "";
+  $("cfgWhatsappNumber").value = cfg.whatsappNumber || saved.whatsappNumber || "+50948325556";
+  $("cfgSupportPhone").value = cfg.supportPhone || saved.supportPhone || "+50948325556";
   $("cfgPriceFirst").value = plans.first?.htg ?? saved.priceFirst ?? 1250;
-  $("cfgPriceRenewal").value = plans.renewal?.htg ?? saved.priceRenewal ?? 750;
+  $("cfgPriceRenewal").value = plans.renewal?.htg ?? saved.priceRenewal ?? 1000;
   $("cfgPriceAnnual").value = plans.annual?.htg ?? saved.priceAnnual ?? 10000;
 }
 
@@ -530,7 +530,7 @@ $("saveAdminConfigBtn").addEventListener("click", async () => {
       whatsappNumber: $("cfgWhatsappNumber").value.trim(),
       supportPhone: $("cfgSupportPhone").value.trim(),
       priceFirst: Math.max(1, Number($("cfgPriceFirst").value) || 1250),
-      priceRenewal: Math.max(1, Number($("cfgPriceRenewal").value) || 750),
+      priceRenewal: Math.max(1, Number($("cfgPriceRenewal").value) || 1000),
       priceAnnual: Math.max(1, Number($("cfgPriceAnnual").value) || 10000),
       updatedAt: new Date().toISOString()
     };

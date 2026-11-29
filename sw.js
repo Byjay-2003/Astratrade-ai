@@ -1,4 +1,4 @@
-const CACHE_NAME = "system-pro-shell-v40-6";
+const CACHE_NAME = "system-pro-shell-v40-7";
 
 const APP_SHELL = [
   "./",

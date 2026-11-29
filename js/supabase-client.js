@@ -1,8 +1,8 @@
-import { APP_CONFIG, isSupabaseConfigured } from "./config.js";
+import { APP_CONFIG, PAYMENT_CONTACT, isSupabaseConfigured } from "./config.js";
 
 const PLAN_META = {
   first: { key: "first", label: "Première souscription", durationDays: 30, htg: 1250 },
-  renewal: { key: "renewal", label: "Renouvellement mensuel", durationDays: 30, htg: 750 },
+  renewal: { key: "renewal", label: "Renouvellement mensuel", durationDays: 30, htg: 1000 },
   annual: { key: "annual", label: "Abonnement annuel", durationDays: 365, htg: 10000 }
 };
 
@@ -126,8 +126,8 @@ export async function fetchPwaConfigDb() {
     pocketOptionEnabled: Boolean(data.pocket_option_enabled),
     forexEnabled: Boolean(data.forex_enabled),
     globalNotice: data.global_notice || "",
-    whatsappNumber: String(data.whatsapp_number || "").trim(),
-    supportPhone: String(data.support_phone || "").trim(),
+    whatsappNumber: String(data.whatsapp_number || PAYMENT_CONTACT.whatsappDisplay || "+50948325556").trim(),
+    supportPhone: String(data.support_phone || PAYMENT_CONTACT.whatsappDisplay || "+50948325556").trim(),
     swVersion: data.sw_version || "system-pro-shell-v40",
     revenueResetAt: data.revenue_reset_at || getLocalRevenueResetFallback(),
     updatedAt: data.updated_at
@@ -232,8 +232,8 @@ export async function fetchClientBundle(user) {
       pocketOptionEnabled: true,
       forexEnabled: true,
       globalNotice: "",
-      whatsappNumber: "",
-      supportPhone: "",
+      whatsappNumber: PAYMENT_CONTACT.whatsappDisplay || "+50948325556",
+      supportPhone: PAYMENT_CONTACT.whatsappDisplay || "+50948325556",
       swVersion: "system-pro-shell-v40"
     }
   };
@@ -468,8 +468,8 @@ export async function fetchAdminBundle() {
       pocketOptionEnabled: true,
       forexEnabled: true,
       globalNotice: "",
-      whatsappNumber: "",
-      supportPhone: "",
+      whatsappNumber: PAYMENT_CONTACT.whatsappDisplay || "+50948325556",
+      supportPhone: PAYMENT_CONTACT.whatsappDisplay || "+50948325556",
       swVersion: "system-pro-shell-v40"
     },
     rawSignals: signalsData.data || []
@@ -568,7 +568,7 @@ export async function adminUpdatePlanPricesDb({ priceFirst, priceRenewal, priceA
   if (!sb) return;
   const rows = [
     { key: "first", label: "Première souscription", duration_days: 30, price_htg: Math.max(1, Math.round(Number(priceFirst) || 1250)), is_active: true },
-    { key: "renewal", label: "Renouvellement mensuel", duration_days: 30, price_htg: Math.max(1, Math.round(Number(priceRenewal) || 750)), is_active: true },
+    { key: "renewal", label: "Renouvellement mensuel", duration_days: 30, price_htg: Math.max(1, Math.round(Number(priceRenewal) || 1000)), is_active: true },
     { key: "annual", label: "Abonnement annuel", duration_days: 365, price_htg: Math.max(1, Math.round(Number(priceAnnual) || 10000)), is_active: true }
   ];
   const { error } = await sb.from("plans").upsert(rows, { onConflict: "key" });

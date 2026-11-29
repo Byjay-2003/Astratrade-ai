@@ -13,7 +13,7 @@ export const APP_CONFIG = {
  * Coordonnées WhatsApp affichées aux clients pour la validation des demandes.
  */
 export const PAYMENT_CONTACT = {
-  whatsappDisplay: "48325556",
+  whatsappDisplay: "+50948325556",
   whatsappLinkNumber: "50948325556"
 };
 
