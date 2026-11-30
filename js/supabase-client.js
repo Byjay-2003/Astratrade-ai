@@ -888,6 +888,13 @@ export async function validatePromoCodeDb(rawCode) {
 /**
  * Admin: fetch all promoters and promo redemptions for 30-day historicity.
  */
+const PROMOTER_PAYOUT_FALLBACK_KEY = "system_pro_promoter_payouts_v1";
+
+function readPromoterPayoutFallback() {
+  try { return JSON.parse(localStorage.getItem(PROMOTER_PAYOUT_FALLBACK_KEY) || "null") || {}; }
+  catch { return {}; }
+}
+
 export async function fetchPromotersBundleDb() {
   const sb = await getSupabaseClient();
   if (!sb) return { missingTable: false, promoters: [], redemptions: [] };
@@ -905,15 +912,23 @@ export async function fetchPromotersBundleDb() {
     throw err;
   }
 
+  const fbMap = readPromoterPayoutFallback();
   return {
     missingTable: false,
-    promoters: (promRes.data || []).map((p) => ({
-      id: p.id,
-      name: p.name,
-      promoCode: p.promo_code,
-      isActive: Boolean(p.is_active),
-      createdAt: p.created_at
-    })),
+    promoters: (promRes.data || []).map((p) => {
+      const fb = fbMap[p.id] || {};
+      return {
+        id: p.id,
+        name: p.name,
+        promoCode: p.promo_code,
+        isActive: Boolean(p.is_active),
+        commissionResetAt: p.commission_reset_at || fb.commissionResetAt || null,
+        totalPaidGds: Number(p.total_paid_gds ?? fb.totalPaidGds ?? 0),
+        payoutCount: Number(p.payout_count ?? fb.payoutCount ?? 0),
+        lastPaidAt: p.last_paid_at || fb.lastPaidAt || null,
+        createdAt: p.created_at
+      };
+    }),
     redemptions: (redRes.data || []).map((r) => ({
       id: r.id,
       promoterId: r.promoter_id,
@@ -984,6 +999,42 @@ export async function adminTogglePromoterDb(promoterId, isActive) {
     .update({ is_active: Boolean(isActive) })
     .eq("id", promoterId);
   if (error) throw error;
+}
+
+export async function adminValidatePromoterPayoutDb(promoter, paidAmountGds = 0) {
+  const sb = await getSupabaseClient();
+  if (!sb || !promoter?.id) return { syncedToDb: false };
+  const nowIso = new Date().toISOString();
+  const nextTotal = (Number(promoter.totalPaidGds) || 0) + Math.max(0, Math.round(Number(paidAmountGds) || 0));
+  const nextCount = (Number(promoter.payoutCount) || 0) + 1;
+
+  const fbMap = readPromoterPayoutFallback();
+  fbMap[promoter.id] = {
+    commissionResetAt: nowIso,
+    totalPaidGds: nextTotal,
+    payoutCount: nextCount,
+    lastPaidAt: nowIso
+  };
+  try { localStorage.setItem(PROMOTER_PAYOUT_FALLBACK_KEY, JSON.stringify(fbMap)); } catch {}
+
+  const { error } = await sb
+    .from("promoters")
+    .update({
+      commission_reset_at: nowIso,
+      total_paid_gds: nextTotal,
+      payout_count: nextCount,
+      last_paid_at: nowIso
+    })
+    .eq("id", promoter.id);
+
+  if (error) {
+    const msg = String(error.message || "").toLowerCase();
+    if (error.code === "42703" || error.code === "PGRST204" || msg.includes("commission_reset_at") || msg.includes("total_paid_gds")) {
+      return { syncedToDb: false, resetAt: nowIso, totalPaidGds: nextTotal };
+    }
+    throw error;
+  }
+  return { syncedToDb: true, resetAt: nowIso, totalPaidGds: nextTotal };
 }
 
 export async function adminDeletePromoterDb(promoterId) {

@@ -140,6 +140,7 @@ th{color:var(--gold)}
       <div class="metric"><span>Demandes en attente</span><strong id="mPending">0</strong></div>
       <div class="metric"><span>Expirés / Suspendus</span><strong id="mExpired">0</strong></div>
       <div class="metric"><span>Promoteurs existants</span><strong id="mPromoters">0</strong></div>
+      <div class="metric"><span>Commissions à payer</span><strong id="mPromoterDue">0 GDS</strong></div>
     </div>
 
     <div class="tabs">
@@ -300,14 +301,17 @@ th{color:var(--gold)}
             <tr>
               <th>Promoteur</th>
               <th>Code promo unique</th>
-              <th>Clients référés</th>
+              <th>Clients invités</th>
+              <th>1ers plans (250 GDS)</th>
+              <th>Renouvellements (200 GDS)</th>
+              <th>À payer</th>
+              <th>Déjà versé</th>
               <th>Statut</th>
-              <th>Créé le</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody id="adminPromotersBody">
-            <tr><td colspan="6" class="muted">Aucun promoteur enregistré.</td></tr>
+            <tr><td colspan="9" class="muted">Aucun promoteur enregistré.</td></tr>
           </tbody>
         </table>
       </div>
@@ -402,6 +406,7 @@ import {
   fetchPromotersBundleDb,
   adminCreatePromoterDb,
   adminTogglePromoterDb,
+  adminValidatePromoterPayoutDb,
   adminDeletePromoterDb,
   adminDeletePromoRedemptionDb,
   adminClearPromoRedemptionsDb,
@@ -626,33 +631,77 @@ function renderAdminBundle(bundle, user) {
   renderSubscriptionsTable();
 }
 
+function computePromoterStats(promoter, redemptions, payments) {
+  const resetMs = promoter.commissionResetAt ? Date.parse(promoter.commissionResetAt) : 0;
+  const promReds = (redemptions || []).filter((r) => r.promoterId === promoter.id);
+  const cycleReds = resetMs ? promReds.filter((r) => (Date.parse(r.createdAt) || 0) > resetMs) : promReds;
+  const invitedUserIds = new Set(promReds.map((r) => r.userId));
+
+  let firstCount = 0;
+  let renewalCount = 0;
+  invitedUserIds.forEach((uid) => {
+    const userVerified = (payments || [])
+      .filter((p) => p.userId === uid && p.status === "verified")
+      .sort((a, b) => (Date.parse(a.verifiedAt || a.createdAt) || 0) - (Date.parse(b.verifiedAt || b.createdAt) || 0));
+    userVerified.forEach((p, idx) => {
+      const pMs = Date.parse(p.verifiedAt || p.createdAt) || 0;
+      if (resetMs && pMs <= resetMs) return;
+      const isRenewal = p.planKey === "renewal" || (idx > 0 && p.planKey !== "first");
+      if (isRenewal) renewalCount += 1;
+      else firstCount += 1;
+    });
+  });
+
+  const dueGds = firstCount * 250 + renewalCount * 200;
+  return {
+    totalInvited: promReds.length,
+    cycleInvited: cycleReds.length,
+    firstCount,
+    renewalCount,
+    dueGds
+  };
+}
+
 function renderPromotersPanel(pBundle) {
   promotersCache = pBundle || { missingTable: false, promoters: [], redemptions: [] };
   const list = promotersCache.promoters || [];
   const reds = promotersCache.redemptions || [];
+  const payments = bundleCache.payments || [];
+
+  let totalDueAll = 0;
+  const rowsHtml = list.map((p) => {
+    const st = computePromoterStats(p, reds, payments);
+    totalDueAll += st.dueGds;
+    const paidGds = new Intl.NumberFormat("fr-FR").format(Number(p.totalPaidGds) || 0);
+    const dueFmt = new Intl.NumberFormat("fr-FR").format(st.dueGds);
+    const lastPay = p.lastPaidAt ? `Dernier : ${new Date(p.lastPaidAt).toLocaleDateString("fr-FR")}` : "Aucun versement";
+    return `<tr>
+      <td><strong>${esc(p.name)}</strong><br><small class="muted">${esc(p.createdAt ? new Date(p.createdAt).toLocaleDateString("fr-FR") : "—")}</small></td>
+      <td><code>${esc(p.promoCode)}</code> <button type="button" class="sm secondary" data-copy-promo="${esc(p.promoCode)}">Copier</button></td>
+      <td><strong>${st.cycleInvited}</strong> ce cycle<br><small class="muted">${st.totalInvited} au total</small></td>
+      <td><strong>${st.firstCount}</strong><br><small class="muted">${new Intl.NumberFormat("fr-FR").format(st.firstCount * 250)} GDS</small></td>
+      <td><strong>${st.renewalCount}</strong><br><small class="muted">${new Intl.NumberFormat("fr-FR").format(st.renewalCount * 200)} GDS</small></td>
+      <td><strong style="color:var(--gold)">${dueFmt} GDS</strong></td>
+      <td><strong>${paidGds} GDS</strong><br><small class="muted">${p.payoutCount || 0}× • ${esc(lastPay)}</small></td>
+      <td><span class="status-badge ${p.isActive ? "st-active" : "st-cut"}">${p.isActive ? "Actif" : "Désactivé"}</span></td>
+      <td>
+        <div class="row-actions">
+          <button type="button" class="sm" data-promact="payout" data-promid="${esc(p.id)}" data-due="${st.dueGds}" data-name="${esc(p.name)}">Valider paiement (${dueFmt} GDS)</button>
+          <button type="button" class="sm secondary" data-promact="toggle" data-promid="${esc(p.id)}" data-active="${p.isActive ? "1" : "0"}">${p.isActive ? "Désactiver" : "Activer"}</button>
+          <button type="button" class="sm danger" data-promact="delete" data-promid="${esc(p.id)}" data-name="${esc(p.name)}">Supprimer</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join("");
+
   $("mPromoters").textContent = String(list.length);
+  $("mPromoterDue").textContent = `${new Intl.NumberFormat("fr-FR").format(totalDueAll)} GDS`;
   $("promoterMissingWarn").classList.toggle("hidden", !promotersCache.missingTable);
-  $("promotersCountNote").textContent = `Promoteurs existants : ${list.length} • Inscriptions via code promo : ${reds.length}`;
+  $("promotersCountNote").textContent = `Promoteurs existants : ${list.length} • Clients invités au total : ${reds.length} • Total à verser : ${new Intl.NumberFormat("fr-FR").format(totalDueAll)} GDS`;
 
   $("adminPromotersBody").innerHTML = list.length
-    ? list.map((p) => {
-        const count = reds.filter((r) => r.promoterId === p.id).length;
-        const dt = p.createdAt ? new Date(p.createdAt).toLocaleDateString("fr-FR") : "—";
-        return `<tr>
-          <td><strong>${esc(p.name)}</strong></td>
-          <td><code>${esc(p.promoCode)}</code> <button type="button" class="sm secondary" data-copy-promo="${esc(p.promoCode)}">Copier</button></td>
-          <td><strong>${count}</strong></td>
-          <td><span class="status-badge ${p.isActive ? "st-active" : "st-cut"}">${p.isActive ? "Actif" : "Désactivé"}</span></td>
-          <td>${esc(dt)}</td>
-          <td>
-            <div class="row-actions">
-              <button type="button" class="sm secondary" data-promact="toggle" data-promid="${esc(p.id)}" data-active="${p.isActive ? "1" : "0"}">${p.isActive ? "Désactiver" : "Activer"}</button>
-              <button type="button" class="sm danger" data-promact="delete" data-promid="${esc(p.id)}" data-name="${esc(p.name)}">Supprimer</button>
-            </div>
-          </td>
-        </tr>`;
-      }).join("")
-    : '<tr><td colspan="6" class="muted">Aucun promoteur enregistré.</td></tr>';
+    ? rowsHtml
+    : '<tr><td colspan="9" class="muted">Aucun promoteur enregistré.</td></tr>';
 
   $("adminRedemptionsBody").innerHTML = reds.length
     ? reds.map((r) => {
@@ -760,11 +809,24 @@ $("adminPromotersBody").addEventListener("click", async (e) => {
   if (!btn) return;
   const act = btn.dataset.promact;
   if (act === "delete" && !confirm(`Supprimer le promoteur "${btn.dataset.name || ""}" et son code promo ?`)) return;
+  if (act === "payout") {
+    const due = Number(btn.dataset.due) || 0;
+    if (!confirm(`Valider le paiement de ${due} GDS à "${btn.dataset.name || ""}" et remettre son compteur de contrôle à zéro ?`)) return;
+  }
   btn.disabled = true;
   try {
     if (act === "delete") {
       await adminDeletePromoterDb(btn.dataset.promid);
       showActionMsg("Promoteur supprimé.");
+    } else if (act === "payout") {
+      const prom = (promotersCache.promoters || []).find((x) => x.id === btn.dataset.promid);
+      const due = Number(btn.dataset.due) || 0;
+      const res = await adminValidatePromoterPayoutDb(prom, due);
+      showActionMsg(
+        res.syncedToDb === false
+          ? `Paiement de ${due} GDS validé localement (compteur remis à 0). Exécutez supabase/migration_system_pro_v40.sql pour synchroniser en base.`
+          : `Paiement de ${due} GDS validé pour "${prom?.name || ""}" — compteur remis à zéro !`
+      );
     } else {
       const nextActive = btn.dataset.active !== "1";
       await adminTogglePromoterDb(btn.dataset.promid, nextActive);

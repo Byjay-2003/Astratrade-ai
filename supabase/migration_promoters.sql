@@ -8,9 +8,19 @@ create table if not exists public.promoters (
   name text not null check (char_length(trim(name)) > 0),
   promo_code text not null unique check (char_length(trim(promo_code)) >= 4),
   is_active boolean not null default true,
+  commission_reset_at timestamptz,
+  total_paid_gds integer not null default 0,
+  payout_count integer not null default 0,
+  last_paid_at timestamptz,
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now()
 );
+
+alter table public.promoters
+  add column if not exists commission_reset_at timestamptz,
+  add column if not exists total_paid_gds integer not null default 0,
+  add column if not exists payout_count integer not null default 0,
+  add column if not exists last_paid_at timestamptz;
 
 create unique index if not exists promoters_promo_code_upper_idx
   on public.promoters (upper(promo_code));

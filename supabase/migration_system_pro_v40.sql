@@ -82,3 +82,15 @@ $$;
 
 revoke all on function public.admin_delete_user_account(uuid) from public;
 grant execute on function public.admin_delete_user_account(uuid) to authenticated;
+
+-- 6. Colonnes de suivi & réinitialisation des paiements promoteurs (250 GDS / 200 GDS)
+do $$
+begin
+  if to_regclass('public.promoters') is not null then
+    alter table public.promoters
+      add column if not exists commission_reset_at timestamptz,
+      add column if not exists total_paid_gds integer not null default 0,
+      add column if not exists payout_count integer not null default 0,
+      add column if not exists last_paid_at timestamptz;
+  end if;
+end $$;
