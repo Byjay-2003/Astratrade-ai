@@ -1,10 +1,10 @@
 /**
- * ASTRATRADE AI — Public Runtime Configuration
+ * SYSTEM PRO V40 — Public Runtime Configuration
  *
- * Leave SUPABASE_URL and SUPABASE_ANON_KEY empty during local demo mode.
  * NEVER put your Supabase SERVICE_ROLE key in this client-side file.
  */
 export const APP_CONFIG = {
+  PUBLIC_URL: "https://www.systeme-experts.com/",
   SUPABASE_URL: "https://bfeaebzroixydkzbqicd.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_29WEceI965SbvQDsWIlvww_p5I5ZCVj"
 };
@@ -18,7 +18,7 @@ export const PAYMENT_CONTACT = {
 };
 
 /**
- * Coordonnées WhatsApp officielles pour devenir promoteur ASTRATRADE AI.
+ * Coordonnées WhatsApp officielles pour contacter SYSTEM PRO.
  */
 export const PROMOTER_CONTACT = {
   whatsappDisplay: "+50936882966",

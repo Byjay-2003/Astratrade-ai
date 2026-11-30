@@ -45,8 +45,12 @@
   }
 
   function getAppUrl() {
+    const h = (window.location.hostname || '').toLowerCase();
+    if (h === 'systeme-experts.com' || h === 'www.systeme-experts.com' || h.endsWith('.vercel.app')) {
+      return 'https://www.systeme-experts.com/';
+    }
     try { return new URL('./', window.location.href).href; }
-    catch (_) { return window.location.origin + '/'; }
+    catch (_) { return 'https://www.systeme-experts.com/'; }
   }
 
   async function copyText(text) {

@@ -678,7 +678,7 @@ function renderPromotersPanel(pBundle) {
     const lastPay = p.lastPaidAt ? `Dernier : ${new Date(p.lastPaidAt).toLocaleDateString("fr-FR")}` : "Aucun versement";
     return `<tr>
       <td><strong>${esc(p.name)}</strong><br><small class="muted">${esc(p.createdAt ? new Date(p.createdAt).toLocaleDateString("fr-FR") : "—")}</small></td>
-      <td><code>${esc(p.promoCode)}</code> <button type="button" class="sm secondary" data-copy-promo="${esc(p.promoCode)}">Copier</button></td>
+      <td><code>${esc(p.promoCode)}</code> <button type="button" class="sm secondary" data-copy-promo="${esc(p.promoCode)}">Copier</button> <button type="button" class="sm secondary" data-copy-promolink="https://www.systeme-experts.com/?promo=${esc(encodeURIComponent(p.promoCode))}">Lien</button></td>
       <td><strong>${st.cycleInvited}</strong> ce cycle<br><small class="muted">${st.totalInvited} au total</small></td>
       <td><strong>${st.firstCount}</strong><br><small class="muted">${new Intl.NumberFormat("fr-FR").format(st.firstCount * 250)} GDS</small></td>
       <td><strong>${st.renewalCount}</strong><br><small class="muted">${new Intl.NumberFormat("fr-FR").format(st.renewalCount * 200)} GDS</small></td>
@@ -804,6 +804,13 @@ $("adminPromotersBody").addEventListener("click", async (e) => {
     const code = copyBtn.dataset.copyPromo;
     if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
     showActionMsg(`Code promo copié : ${code}`);
+    return;
+  }
+  const linkBtn = e.target.closest("[data-copy-promolink]");
+  if (linkBtn) {
+    const link = linkBtn.dataset.copyPromolink;
+    if (navigator.clipboard) navigator.clipboard.writeText(link).catch(() => {});
+    showActionMsg(`Lien promoteur copié : ${link}`);
     return;
   }
   const btn = e.target.closest("[data-promact]");
