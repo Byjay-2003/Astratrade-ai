@@ -42,6 +42,22 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 .inv-thumb-wrap{width:42px;height:42px;border-radius:8px;overflow:hidden;background:#1b2330;border:1px solid #333e50;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
 .card-photo-wrap{width:100%;height:78px;border-radius:9px;overflow:hidden;background:#1b2330;border:1px solid #333e50;margin-bottom:6px;display:flex;align-items:center;justify-content:center}
 .card-photo-wrap img{width:100%;height:100%;object-fit:cover;display:block}
+.pos-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.95fr);gap:16px;align-items:start}
+.pos-catalog-box,.pos-cart-box{background:var(--panel);border:1px solid #3a414d;border-radius:13px;padding:15px}
+.pos-cart-box{position:sticky;top:68px;border-color:#5b4d22;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+.pos-filter-bar{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin-bottom:10px}
+.pos-scroll-grid{max-height:440px;overflow-y:auto;padding-right:4px}
+.cart-scroll-list{max-height:220px;overflow-y:auto;padding-right:4px;margin-bottom:10px;border-top:1px solid #2d3544}
+.product-card{position:relative}
+.cart-qty-badge{position:absolute;top:8px;right:8px;background:var(--gold);color:#111;font-weight:800;font-size:12px;padding:3px 8px;border-radius:999px;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+.cart-head-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.cart-count-pill{background:var(--gold);color:#111;font-weight:800;font-size:12.5px;padding:4px 10px;border-radius:999px}
+.draft-fiche-banner{text-align:center;font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;background:#2f2915;color:var(--gold);border:1px dashed #806a24;margin:10px auto 4px;max-width:64mm}
+.valid-fiche-banner{text-align:center;font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;background:#173323;color:#80f0b0;border:1px solid #2b6b46;margin:10px auto 4px;max-width:64mm}
+.floating-cart-bar{position:fixed;left:12px;right:12px;bottom:12px;z-index:20;background:linear-gradient(135deg,#1d2636,#141a24);border:2px solid var(--gold);border-radius:14px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 12px 30px rgba(0,0,0,.65)}
+@media(min-width:921px){.floating-cart-bar{display:none!important}}
+@media(max-width:920px){.pos-layout{grid-template-columns:1fr}.pos-cart-box{position:static}.pos-scroll-grid{max-height:340px}section#sales{padding-bottom:76px}}
+@media(max-width:520px){.pos-filter-bar{grid-template-columns:1fr}}
 .status-badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
 .st-active{background:#1d3b2b;color:#6ef0a6;border:1px solid #2d6f4b}
 .st-pending{background:#3a3114;color:var(--gold);border:1px solid #7c6622}
@@ -158,14 +174,53 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 </section>
 
 <section id="sales">
-<h2>Nouvelle vente</h2><div class="panel">
-<div class="formgrid"><div><label>Type de vente</label><select id="saleType"><option value="detail">En détail</option><option value="gros">En gros</option></select></div><div><label>Client (facultatif)</label><input id="client" placeholder="Nom du client"></div></div>
-<p class="muted">Le système mémorise le type choisi lors de la dernière vente. Vous pouvez le changer à tout moment.</p>
-<label>Choisir les produits — touchez une carte pour l'ajouter au panier</label><div class="product-grid" id="saleProducts"></div>
-<h2 style="margin-top:20px">Produits sélectionnés</h2><div id="cart"></div>
-<div class="formgrid"><div><label>Montant payé (HTG)</label><div class="paid-row"><input id="amountPaid" type="number" min="0" step="any" value="0"><button class="secondary" type="button" id="exactPaidBtn">Exact</button></div></div><div><label>Total à payer</label><div class="total" id="saleTotal">0 HTG</div></div><div><label>Monnaie à rendre / solde dû</label><div class="total" id="saleBalance">0 HTG</div></div></div>
-<div class="actions"><button id="finishSale">Valider et créer le reçu</button><button class="secondary" id="emptyCart">Vider le panier</button></div>
+<h2>Nouvelle vente & Panier intelligent</h2>
+<div class="pos-layout">
+<div class="pos-catalog-box">
+<div class="formgrid" style="margin-bottom:8px">
+<div><label>Type de vente</label><select id="saleType"><option value="detail">En détail (unité)</option><option value="gros">En gros (caisse)</option></select></div>
+<div><label>Filtrer par catégorie</label><select id="saleCatFilter"><option value="">Toutes les catégories</option></select></div>
+</div>
+<div style="margin-bottom:10px">
+<input id="saleSearch" placeholder="🔍 Rechercher un produit ou code pour vendre rapidement…">
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+<label style="margin:0">Touchez un produit pour l’ajouter directement au panier et préparer la fiche</label>
+<small class="muted" id="saleCatalogCount"></small>
+</div>
+<div class="product-grid pos-scroll-grid" id="saleProducts"></div>
+</div>
+
+<div class="pos-cart-box" id="posCartBox">
+<div class="cart-head-bar">
+<h2 style="margin:0;font-size:18px">🛒 Panier & Fiche directe</h2>
+<span class="cart-count-pill" id="cartCountBadge">0 article</span>
+</div>
+<div id="cart" class="cart-scroll-list"></div>
+<div class="formgrid">
+<div><label>Client (facultatif)</label><input id="client" placeholder="Nom du client"></div>
+<div><label>Montant payé (HTG)</label><div class="paid-row"><input id="amountPaid" type="number" min="0" step="any" value="0"><button class="secondary" type="button" id="exactPaidBtn">Exact</button></div></div>
+</div>
+<div class="formgrid" style="margin-top:6px">
+<div><label>Total à payer</label><div class="total" id="saleTotal">0 HTG</div></div>
+<div><label>Monnaie / solde dû</label><div class="total" id="saleBalance">0 HTG</div></div>
+</div>
+<div class="actions">
+<button id="finishSale">Valider et créer le reçu</button>
+<button type="button" id="finishAndPrintSale" style="background:#25D366;color:#082010">Valider & Imprimer 58 mm</button>
+<button class="secondary" id="emptyCart">Vider le panier</button>
+</div>
 <div id="receiptArea"></div>
+</div>
+</div>
+<div id="floatingCartBar" class="floating-cart-bar hidden">
+<div>
+<strong id="floatingCartTitle" style="color:var(--gold);display:block;font-size:14px">🛒 0 article</strong>
+<small id="floatingCartSub" class="muted" style="font-size:12px">Fiche prête en direct</small>
+</div>
+<div style="display:flex;gap:6px">
+<button type="button" id="jumpToCartBtn" style="min-height:40px;padding:8px 12px;font-size:13.5px">Voir Panier & Fiche</button>
+</div>
 </div>
 </section>
 
@@ -318,6 +373,12 @@ function renderCategoryOptions(selectedValue){
  const cats=allCategories(keep);
  sel.innerHTML='<option value="">Choisir une catégorie</option>'+cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')+'<option value="__new__">+ Ajouter une catégorie…</option>';
  if(keep&&cats.includes(keep))sel.value=keep;else sel.value='';
+ const saleCat=$('saleCatFilter');
+ if(saleCat){
+  const curSaleCat=saleCat.value;
+  saleCat.innerHTML='<option value="">Toutes les catégories</option>'+cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  if(curSaleCat&&cats.includes(curSaleCat))saleCat.value=curSaleCat;else saleCat.value='';
+ }
 }
 function addCustomCategory(){
  const raw=$('newCatInput').value.trim();
@@ -392,24 +453,71 @@ function deleteProduct(id){if(!confirm('Supprimer ce produit ?'))return;let now=
 function renderProducts(){let q=$('searchProduct').value.toLowerCase();$('productTable').innerHTML=state.products.filter(p=>(p.name+' '+p.code+' '+p.category).toLowerCase().includes(q)).map(p=>`<tr><td><div class="inv-prod-cell"><div class="inv-thumb-wrap">${isSafePhoto(p.photo)?`<img class="inv-thumb" src="${p.photo}" alt="${esc(p.name)}">`:'📦'}</div><div>${esc(p.name)}<br><small>${esc(p.category)}</small></div></div></td><td>${esc(p.code)}</td><td>${money(p.caseCost)}</td><td>${money(p.casePrice)}</td><td>${money(p.unitPrice)}</td><td>${p.stock}${p.stock<=p.min?' ⚠️':''}</td><td><button data-edit="${p.id}">Modifier</button> <button class="danger" data-delete="${p.id}">Supprimer</button></td></tr>`).join('')||'<tr><td colspan="7">Aucun produit enregistré.</td></tr>'}
 $('productTable').addEventListener('click',e=>{let ed=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');if(ed)editProduct(ed.dataset.edit);if(del)deleteProduct(del.dataset.delete)});
 $('saveProduct').addEventListener('click',saveProduct);$('clearProduct').addEventListener('click',clearProduct);$('searchProduct').addEventListener('input',renderProducts);
-function renderSaleProducts(){let type=$('saleType').value;$('saleProducts').innerHTML=state.products.map(p=>`<button class="product-card" data-add="${p.id}" ${p.stock<=0?'disabled':''}>${isSafePhoto(p.photo)?`<div class="card-photo-wrap"><img src="${p.photo}" alt="${esc(p.name)}"></div>`:''}<span class="pill">${esc(p.category)}</span><strong>${esc(p.name)}</strong><small>${type==='gros'?'Caisse : '+money(p.casePrice)+' ('+p.perCase+' unités)':'Unité : '+money(p.unitPrice)}</small><br><small>Stock : ${p.stock} unités</small></button>`).join('')||'<p class="muted">Ajoutez d’abord des produits dans l’inventaire.</p>'}
+let lastFinalizedSale=null;
+function renderSaleProducts(){
+ let type=$('saleType').value;
+ let q=($('saleSearch')?.value||'').trim().toLowerCase();
+ let catF=($('saleCatFilter')?.value||'').trim().toLowerCase();
+ let filtered=state.products.filter(p=>{
+  if(catF&&String(p.category||'').trim().toLowerCase()!==catF)return false;
+  if(q&&!(p.name+' '+p.code+' '+p.category).toLowerCase().includes(q))return false;
+  return true;
+ });
+ if($('saleCatalogCount'))$('saleCatalogCount').textContent=`${filtered.length} / ${state.products.length} produit(s)`;
+ $('saleProducts').innerHTML=filtered.map(p=>{
+  let inCartQty=cart.filter(l=>l.productId===p.id).reduce((sum,l)=>sum+l.qty,0);
+  return `<button class="product-card${inCartQty>0?' selected':''}" data-add="${p.id}" ${p.stock<=0?'disabled':''}>${inCartQty>0?`<span class="cart-qty-badge">🛒 ${inCartQty}</span>`:''}${isSafePhoto(p.photo)?`<div class="card-photo-wrap"><img src="${p.photo}" alt="${esc(p.name)}"></div>`:''}<span class="pill">${esc(p.category)}</span><strong>${esc(p.name)}</strong><small>${type==='gros'?'Caisse : '+money(p.casePrice)+' ('+p.perCase+' unités)':'Unité : '+money(p.unitPrice)}</small><br><small>Stock : ${p.stock} unités</small></button>`;
+ }).join('')||(state.products.length?'<p class="muted">Aucun produit ne correspond à ce filtre.</p>':'<p class="muted">Ajoutez d’abord des produits dans l’inventaire.</p>');
+}
 $('saleProducts').addEventListener('click',e=>{let b=e.target.closest('[data-add]');if(b)addToCart(b.dataset.add)});
+if($('saleSearch'))$('saleSearch').addEventListener('input',renderSaleProducts);
+if($('saleCatFilter'))$('saleCatFilter').addEventListener('change',renderSaleProducts);
 $('saleType').value=state.settings.lastType;$('saleType').addEventListener('change',()=>{state.settings.lastType=$('saleType').value;state.settings.updatedAt=new Date().toISOString();save([{opId:'settings:app_settings',type:'UPDATE_SETTINGS',entityType:'settings',entityId:'app_settings',payload:state.settings}]);renderSaleProducts();renderCart()});
-function addToCart(id){let p=state.products.find(x=>x.id===id);if(!p)return;let m=$('saleType').value;let line=cart.find(x=>x.productId===id&&x.mode===m);if(!line){line={productId:id,qty:1,mode:m};cart.push(line)}else line.qty++;renderCart()}
+function addToCart(id){let p=state.products.find(x=>x.id===id);if(!p)return;let m=$('saleType').value;let line=cart.find(x=>x.productId===id&&x.mode===m);if(!line){line={productId:id,qty:1,mode:m};cart.push(line)}else line.qty++;lastFinalizedSale=null;renderSaleProducts();renderCart()}
 function lineUnitCount(l){let p=state.products.find(x=>x.id===l.productId);if(!p)return 0;return l.mode==='gros'?p.perCase:1}
 function linePrice(l){let p=state.products.find(x=>x.id===l.productId);if(!p)return 0;return l.mode==='gros'?p.casePrice:p.unitPrice}
 function lineTotal(l){return l.qty*linePrice(l)}
-function renderCart(){cart=cart.filter(l=>state.products.some(x=>x.id===l.productId));$('cart').innerHTML=cart.map((l,i)=>{let p=state.products.find(x=>x.id===l.productId);return `<div class="cartline"><div class="line-name"><b>${esc(p.name)}</b><br><small>${l.mode==='gros'?'En gros — caisse':'En détail — unité'} • ${money(linePrice(l))} / ${l.mode==='gros'?'caisse':'unité'}</small></div><div><label>Qté ${l.mode==='gros'?'(caisse)':'(unité)'}</label><div class="qty-row"><button type="button" data-qstep="-1" data-idx="${i}">−</button><input type="number" min="1" step="1" value="${l.qty}" data-qty="${i}"><button type="button" data-qstep="1" data-idx="${i}">+</button></div></div><div><label>Sous-total</label><b data-linesub="${i}">${money(lineTotal(l))}</b></div><button class="danger" data-remove="${i}">Retirer</button></div>`}).join('')||'<p class="muted">Aucun produit sélectionné.</p>';updateTotals()}
-$('cart').addEventListener('input',e=>{let el=e.target.closest('[data-qty]');if(el){let idx=+el.dataset.qty;cart[idx].qty=Math.max(1,Math.floor(+el.value||1));const subEl=document.querySelector(`[data-linesub="${idx}"]`);if(subEl)subEl.textContent=money(lineTotal(cart[idx]));updateTotals()}});
-$('cart').addEventListener('click',e=>{let step=e.target.closest('[data-qstep]');if(step){let i=+step.dataset.idx,d=+step.dataset.qstep;if(cart[i]){cart[i].qty=Math.max(1,cart[i].qty+d);renderCart();}return;}let el=e.target.closest('[data-remove]');if(el){cart.splice(+el.dataset.remove,1);renderCart()}});
+function buildDraftSaleFromCart(){
+ let totalAmount=total(),rawPaid=+$('amountPaid').value||0,paid=rawPaid>0?rawPaid:totalAmount;
+ let items=cart.map(l=>{let p=state.products.find(x=>x.id===l.productId);return {productId:p.id,name:p.name,qty:l.qty,unitLabel:l.mode==='gros'?'caisse(s)':'unité(s)',units:l.qty*lineUnitCount(l),price:linePrice(l),mode:l.mode}});
+ return {id:'draft',number:'EN PRÉPARATION',date:new Date().toLocaleString('fr-FR'),client:$('client').value.trim(),type:$('saleType').value,total:totalAmount,paid,balance:Math.max(0,totalAmount-paid),change:Math.max(0,paid-totalAmount),items};
+}
+function syncCartBadgesAndLiveFiche(){
+ let itemCount=cart.reduce((sum,l)=>sum+l.qty,0),t=total();
+ const label=`${itemCount} article${itemCount>1?'s':''}`;
+ if($('cartCountBadge'))$('cartCountBadge').textContent=label;
+ const fBar=$('floatingCartBar');
+ if(fBar){
+  if(itemCount>0){
+   fBar.classList.remove('hidden');
+   if($('floatingCartTitle'))$('floatingCartTitle').textContent=`🛒 Panier : ${label} • ${money(t)}`;
+   if($('floatingCartSub'))$('floatingCartSub').textContent='Fiche préparée en direct — touchez pour valider';
+  }else{
+   fBar.classList.add('hidden');
+  }
+ }
+ if(!$('receiptArea'))return;
+ if(cart.length>0){
+  $('receiptArea').innerHTML='<div class="draft-fiche-banner">📋 FICHE PRÉPARÉE DIRECTEMENT PAR LE PANIER</div>'+receiptHTML(buildDraftSaleFromCart());
+ }else if(lastFinalizedSale){
+  $('receiptArea').innerHTML=`<div class="valid-fiche-banner">✅ FICHE VALIDÉE (${esc(lastFinalizedSale.number)})</div>`+receiptHTML(lastFinalizedSale);
+ }else{
+  $('receiptArea').innerHTML='<p class="muted" style="text-align:center;font-size:13px;margin:12px 0 4px">Touchez un produit pour l’ajouter au panier et préparer directement sa fiche ici.</p>';
+ }
+}
+function renderCart(){cart=cart.filter(l=>state.products.some(x=>x.id===l.productId));$('cart').innerHTML=cart.map((l,i)=>{let p=state.products.find(x=>x.id===l.productId);return `<div class="cartline"><div class="line-name"><b>${esc(p.name)}</b><br><small>${l.mode==='gros'?'En gros — caisse':'En détail — unité'} • ${money(linePrice(l))} / ${l.mode==='gros'?'caisse':'unité'}</small></div><div><label>Qté ${l.mode==='gros'?'(caisse)':'(unité)'}</label><div class="qty-row"><button type="button" data-qstep="-1" data-idx="${i}">−</button><input type="number" min="1" step="1" value="${l.qty}" data-qty="${i}"><button type="button" data-qstep="1" data-idx="${i}">+</button></div></div><div><label>Sous-total</label><b data-linesub="${i}">${money(lineTotal(l))}</b></div><button class="danger" data-remove="${i}">Retirer</button></div>`}).join('')||'<p class="muted" style="padding:8px 0">Panier vide — cliquez sur un produit à gauche.</p>';updateTotals()}
+$('cart').addEventListener('input',e=>{let el=e.target.closest('[data-qty]');if(el){let idx=+el.dataset.qty;cart[idx].qty=Math.max(1,Math.floor(+el.value||1));const subEl=document.querySelector(`[data-linesub="${idx}"]`);if(subEl)subEl.textContent=money(lineTotal(cart[idx]));renderSaleProducts();updateTotals()}});
+$('cart').addEventListener('click',e=>{let step=e.target.closest('[data-qstep]');if(step){let i=+step.dataset.idx,d=+step.dataset.qstep;if(cart[i]){cart[i].qty=Math.max(1,cart[i].qty+d);renderSaleProducts();renderCart();}return;}let el=e.target.closest('[data-remove]');if(el){cart.splice(+el.dataset.remove,1);renderSaleProducts();renderCart()}});
 function total(){return cart.reduce((a,l)=>a+lineTotal(l),0)}
-function updateTotals(){let t=total(),paid=+$('amountPaid').value||0;$('saleTotal').textContent=money(t);$('saleBalance').textContent=paid>=t?'À rendre : '+money(paid-t):'Reste dû : '+money(t-paid)}
+function updateTotals(){let t=total(),paid=+$('amountPaid').value||0;$('saleTotal').textContent=money(t);$('saleBalance').textContent=paid>=t?'À rendre : '+money(paid-t):'Reste dû : '+money(t-paid);syncCartBadgesAndLiveFiche()}
 $('amountPaid').addEventListener('input',updateTotals);
+$('client').addEventListener('input',()=>{if(cart.length>0)syncCartBadgesAndLiveFiche()});
 $('exactPaidBtn').addEventListener('click',()=>{$('amountPaid').value=total();updateTotals()});
-function finishSale(){
+if($('jumpToCartBtn'))$('jumpToCartBtn').addEventListener('click',()=>{$('posCartBox')?.scrollIntoView({behavior:'smooth',block:'start'})});
+function finishSale(autoPrint){
  if(!cart.length){alert('Sélectionnez au moins un produit.');return}
  for(let l of cart){let p=state.products.find(x=>x.id===l.productId),needed=l.qty*lineUnitCount(l);if(!p||needed>p.stock){alert('Stock insuffisant pour '+(p?.name||'un produit'));return}}
- let totalAmount=total(),paid=+$('amountPaid').value||0,now=new Date().toISOString();
+ let totalAmount=total(),rawPaid=+$('amountPaid').value||0,paid=rawPaid>0?rawPaid:totalAmount,now=new Date().toISOString();
  let touchedProducts=[];
  let items=cart.map(l=>{let p=state.products.find(x=>x.id===l.productId),units=l.qty*lineUnitCount(l);p.stock=Math.max(0,p.stock-units);p.updatedAt=now;p.version=(p.version||1)+1;touchedProducts.push(p);return {productId:p.id,name:p.name,qty:l.qty,unitLabel:l.mode==='gros'?'caisse(s)':'unité(s)',units,price:linePrice(l),cost:l.mode==='gros'?p.caseCost:unitCost(p),mode:l.mode}});
  let sid=uid(),snum='SP-'+Date.now().toString().slice(-8);
@@ -417,7 +525,9 @@ function finishSale(){
  state.sales.unshift(sale);state.settings.lastType=$('saleType').value;if(!Number.isInteger(state.settings.weekStartDay))state.settings.weekStartDay=new Date().getDay();state.settings.updatedAt=now;
  const ops=[{opId:sale.opId,type:'CREATE_SALE',entityType:'sale',entityId:sale.id,payload:sale,updatedAt:now}];
  touchedProducts.forEach(p=>ops.push({opId:'upsert_prod:'+p.id,type:'UPSERT_PRODUCT',entityType:'product',entityId:p.id,payload:p,updatedAt:now}));
- save(ops);cart=[];$('client').value='';$('amountPaid').value=0;renderAll();$('receiptArea').innerHTML=receiptHTML(sale);page('sales');
+ lastFinalizedSale=sale;
+ cart=[];$('client').value='';$('amountPaid').value=0;save(ops);page('sales');
+ if(autoPrint===true)setTimeout(print58mmReceipt,120);
 }
 function print58mmReceipt(){
  document.body.classList.add('printing-receipt');
@@ -458,10 +568,12 @@ function receiptHTML(s){
  </div>
  <div class="actions"><button type="button" id="print58Btn">Imprimer reçu 58 mm</button>${needsShopInfo?'<button type="button" class="secondary" id="editShopReceiptBtn">Compléter nom / adresse / tél</button>':''}</div>`;
 }
-$('receiptArea').addEventListener('click',e=>{if(e.target.closest('#print58Btn'))print58mmReceipt();else if(e.target.closest('#editShopReceiptBtn')){page('backup');$('businessName').focus();}});
-$('finishSale').addEventListener('click',finishSale);$('emptyCart').addEventListener('click',()=>{cart=[];renderCart()});
+$('receiptArea').addEventListener('click',e=>{if(e.target.closest('#print58Btn')){if(cart.length>0)finishSale(true);else print58mmReceipt();}else if(e.target.closest('#editShopReceiptBtn')){page('backup');$('businessName').focus();}});
+$('finishSale').addEventListener('click',()=>finishSale(false));
+if($('finishAndPrintSale'))$('finishAndPrintSale').addEventListener('click',()=>finishSale(true));
+$('emptyCart').addEventListener('click',()=>{cart=[];lastFinalizedSale=null;renderSaleProducts();renderCart()});
 function renderHistory(){$('historyTable').innerHTML=state.sales.map(s=>`<tr><td>${s.number}</td><td>${s.date}</td><td>${esc(s.client||'—')}</td><td>${s.type==='gros'?'En gros':'En détail'}</td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(s.balance)}</td><td><button data-receipt="${s.id}">Reçu</button></td></tr>`).join('')||'<tr><td colspan="8">Aucune vente.</td></tr>'}
-$('historyTable').addEventListener('click',e=>{let b=e.target.closest('[data-receipt]');if(!b)return;let s=state.sales.find(x=>x.id===b.dataset.receipt);if(s){page('sales');$('receiptArea').innerHTML=receiptHTML(s)}});
+$('historyTable').addEventListener('click',e=>{let b=e.target.closest('[data-receipt]');if(!b)return;let s=state.sales.find(x=>x.id===b.dataset.receipt);if(s){lastFinalizedSale=s;page('sales');syncCartBadgesAndLiveFiche();$('posCartBox')?.scrollIntoView({behavior:'smooth',block:'start'})}});
 function saleDate(s){if(s.createdAt){let d=new Date(s.createdAt);if(!isNaN(d))return d}return new Date()}
 function getWeekStartDay(){
  if(Number.isInteger(state.settings.weekStartDay)&&state.settings.weekStartDay>=0&&state.settings.weekStartDay<=6)return state.settings.weekStartDay;
