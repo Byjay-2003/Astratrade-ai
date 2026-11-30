@@ -370,6 +370,10 @@ th{color:var(--gold)}
           <label for="cfgPriceAnnual">Abonnement annuel 12 mois (GDS)</label>
           <input id="cfgPriceAnnual" type="number" min="0" step="1" value="10000">
         </div>
+        <div>
+          <label for="cfgPriceSpecial">Achat (OFFRE SPÉCIALE) 5 ans (GDS)</label>
+          <input id="cfgPriceSpecial" type="number" min="0" step="1" value="13500">
+        </div>
       </div>
 
       <h3 style="margin-top:18px;color:var(--gold)">Paramètres généraux du système</h3>
@@ -492,6 +496,7 @@ function loadAdminSettings(bundle) {
   $("cfgPriceFirst").value = plans.first?.htg ?? saved.priceFirst ?? 1250;
   $("cfgPriceRenewal").value = plans.renewal?.htg ?? saved.priceRenewal ?? 1000;
   $("cfgPriceAnnual").value = plans.annual?.htg ?? saved.priceAnnual ?? 10000;
+  if ($("cfgPriceSpecial")) $("cfgPriceSpecial").value = plans.special?.htg ?? saved.priceSpecial ?? 13500;
 }
 
 function renderUsersTable() {
@@ -527,6 +532,7 @@ function renderUsersTable() {
               <button type="button" class="sm" data-uact="activate30" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Activer 30j</button>
               <button type="button" class="sm secondary" data-uact="renew30" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Renouveler 30j</button>
               <button type="button" class="sm secondary" data-uact="activate365" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Annuel</button>
+              <button type="button" class="sm secondary" data-uact="activate1825" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Offre 5 ans</button>
               ${st.key === "cut"
                 ? `<button type="button" class="sm" data-uact="reactivate" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Réactiver</button>`
                 : `<button type="button" class="sm danger" data-uact="cut" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Suspendre</button>`}
@@ -1009,6 +1015,7 @@ $("saveAdminConfigBtn").addEventListener("click", async () => {
       priceFirst: Math.max(1, Number($("cfgPriceFirst").value) || 1250),
       priceRenewal: Math.max(1, Number($("cfgPriceRenewal").value) || 1000),
       priceAnnual: Math.max(1, Number($("cfgPriceAnnual").value) || 10000),
+      priceSpecial: Math.max(1, Number($("cfgPriceSpecial")?.value) || 13500),
       updatedAt: new Date().toISOString()
     };
     localStorage.setItem(ADMIN_CFG_KEY, JSON.stringify(localCfg));

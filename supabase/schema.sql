@@ -39,7 +39,8 @@ insert into public.plans (key, label, duration_days, price_htg)
 values
   ('first', 'Premier mois', 30, 1250),
   ('annual', 'Plan annuel', 365, 10250),
-  ('renewal', 'Renouvellement mensuel', 30, 1000)
+  ('renewal', 'Renouvellement mensuel', 30, 1000),
+  ('special', 'Achat (OFFRE SPÉCIALE)', 1825, 13500)
 on conflict (key) do nothing;
 
 create table if not exists public.subscriptions (

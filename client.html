@@ -300,6 +300,19 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 <li>Priorité d’assistance administrateur</li>
 </ul>
 </button>
+
+<button type="button" class="plan-card" data-plan="special">
+<span class="plan-tag" style="background:#b87300">PLAN 4 • OFFRE SPÉCIALE 5 ANS</span>
+<strong style="font-size:17px">Achat (OFFRE SPÉCIALE)</strong>
+<div class="plan-price" id="priceLabelSpecial">13 500 GDS</div>
+<small class="muted">Durée : 5 ans (1 825 jours)</small>
+<ul class="plan-perks">
+<li>Accès complet pendant 5 ans (Caisse, Stock, Fiches & Cloud)</li>
+<li>Fonctionnement en ligne & hors ligne illimité</li>
+<li>Priorité maximale d’assistance administrateur</li>
+</ul>
+<div class="hint" style="margin:6px 0 0;padding:7px 9px;font-size:12px;width:100%">💡 Pour le renouvellement, contactez-nous pour un rabais spécial.</div>
+</button>
 </div>
 
 <div class="formgrid">
@@ -1256,7 +1269,7 @@ function formatRemainingTime(rawStatus, expiresAt, startedAt, planKey) {
   if (!Number.isFinite(expMs)) return "Actif";
   const rawDiff = expMs - Date.now();
   if (rawDiff <= 0) return "Expiré";
-  const maxDurationMs = (planKey === "annual" ? 365 : 30) * 86400000;
+  const maxDurationMs = (planKey === "special" ? 1825 : planKey === "annual" ? 365 : 30) * 86400000;
   const startMs = startedAt ? new Date(startedAt).getTime() : 0;
   const capMs = startMs > 0 && expMs > startMs ? Math.min(maxDurationMs, expMs - startMs) : maxDurationMs;
   const diff = Math.min(capMs, rawDiff);
@@ -1305,7 +1318,8 @@ function getLivePlans(bundle) {
   return {
     first: src.first || { key: "first", label: "Première souscription", durationDays: 30, htg: 1250 },
     renewal: src.renewal || { key: "renewal", label: "Renouvellement mensuel", durationDays: 30, htg: 1000 },
-    annual: src.annual || { key: "annual", label: "Abonnement annuel", durationDays: 365, htg: 10000 }
+    annual: src.annual || { key: "annual", label: "Abonnement annuel", durationDays: 365, htg: 10000 },
+    special: src.special || { key: "special", label: "Achat (OFFRE SPÉCIALE)", durationDays: 1825, htg: 13500 }
   };
 }
 
@@ -1336,6 +1350,7 @@ function updatePlanCards(bundle) {
   $("priceLabelFirst").textContent = `${Number(plans.first.htg).toLocaleString("fr-FR")} GDS`;
   $("priceLabelRenewal").textContent = `${Number(plans.renewal.htg).toLocaleString("fr-FR")} GDS`;
   $("priceLabelAnnual").textContent = `${Number(plans.annual.htg).toLocaleString("fr-FR")} GDS`;
+  if ($("priceLabelSpecial")) $("priceLabelSpecial").textContent = `${Number(plans.special.htg).toLocaleString("fr-FR")} GDS`;
 
   const renewCard = document.querySelector('[data-plan="renewal"]');
   if (renewCard) {

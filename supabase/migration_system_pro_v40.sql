@@ -5,12 +5,13 @@
 -- Il conserve toutes les données, comptes, paiements et abonnements existants.
 -- ============================================================================
 
--- 1. Mettre à jour les 3 offres officielles SYSTEM PRO V40
+-- 1. Mettre à jour les 4 offres officielles SYSTEM PRO V40
 insert into public.plans (key, label, duration_days, price_htg, is_active)
 values
   ('first', 'Première souscription', 30, 1250, true),
   ('renewal', 'Renouvellement mensuel', 30, 1000, true),
-  ('annual', 'Abonnement annuel', 365, 10000, true)
+  ('annual', 'Abonnement annuel', 365, 10000, true),
+  ('special', 'Achat (OFFRE SPÉCIALE)', 1825, 13500, true)
 on conflict (key) do update
 set
   label = excluded.label,

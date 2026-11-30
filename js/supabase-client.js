@@ -3,7 +3,8 @@ import { APP_CONFIG, PAYMENT_CONTACT, isSupabaseConfigured } from "./config.js";
 const PLAN_META = {
   first: { key: "first", label: "Première souscription", durationDays: 30, htg: 1250 },
   renewal: { key: "renewal", label: "Renouvellement mensuel", durationDays: 30, htg: 1000 },
-  annual: { key: "annual", label: "Abonnement annuel", durationDays: 365, htg: 10000 }
+  annual: { key: "annual", label: "Abonnement annuel", durationDays: 365, htg: 10000 },
+  special: { key: "special", label: "Achat (OFFRE SPÉCIALE)", durationDays: 1825, htg: 13500 }
 };
 
 let clientInstance = null;
@@ -139,7 +140,8 @@ export async function fetchPlansDb() {
   const defaults = {
     first: { ...PLAN_META.first },
     renewal: { ...PLAN_META.renewal },
-    annual: { ...PLAN_META.annual }
+    annual: { ...PLAN_META.annual },
+    special: { ...PLAN_META.special }
   };
   if (!sb) return defaults;
   const { data, error } = await sb.from("plans").select("key, label, duration_days, price_htg, is_active");
@@ -334,11 +336,12 @@ export async function submitClientPaymentDb(userId, planKey, providerTxId = "", 
   const amountLabel = `${Number(plan.htg).toLocaleString("fr-FR")} GDS`;
 
   let method = "WhatsApp";
+  let effectivePlanKey = plan.key;
   let subRes = await sb
     .from("subscriptions")
     .insert({
       user_id: userId,
-      plan_key: plan.key,
+      plan_key: effectivePlanKey,
       status: "pending",
       amount_label: amountLabel,
       payment_method: method,
@@ -348,15 +351,32 @@ export async function submitClientPaymentDb(userId, planKey, providerTxId = "", 
     .select()
     .single();
 
+  if (subRes.error && String(subRes.error.message || "").toLowerCase().includes("plan_key")) {
+    effectivePlanKey = "annual";
+    subRes = await sb
+      .from("subscriptions")
+      .insert({
+        user_id: userId,
+        plan_key: effectivePlanKey,
+        status: "pending",
+        amount_label: `${amountLabel} • ${plan.label}`,
+        payment_method: method,
+        started_at: null,
+        expires_at: null
+      })
+      .select()
+      .single();
+  }
+
   if (subRes.error && String(subRes.error.message || "").toLowerCase().includes("payment_method")) {
     method = "MonCash";
     subRes = await sb
       .from("subscriptions")
       .insert({
         user_id: userId,
-        plan_key: plan.key,
+        plan_key: effectivePlanKey,
         status: "pending",
-        amount_label: amountLabel,
+        amount_label: effectivePlanKey !== plan.key ? `${amountLabel} • ${plan.label}` : amountLabel,
         payment_method: method,
         started_at: null,
         expires_at: null
@@ -371,9 +391,9 @@ export async function submitClientPaymentDb(userId, planKey, providerTxId = "", 
   const paymentRow = {
     user_id: userId,
     subscription_id: sub.id,
-    plan_key: plan.key,
+    plan_key: effectivePlanKey,
     provider: method,
-    amount_label: amountLabel,
+    amount_label: effectivePlanKey !== plan.key ? `${amountLabel} • ${plan.label}` : amountLabel,
     amount_htg: Number(plan.htg),
     currency,
     status: "pending"
@@ -564,11 +584,18 @@ export async function adminUserActionDb(userId, latestSubscriptionId, action) {
   if (!sb) return;
   const now = Date.now();
 
-  if (action === "activate30" || action === "renew30" || action === "activate365") {
+  if (action === "activate30" || action === "renew30" || action === "activate365" || action === "activate1825") {
     const plansMap = await fetchPlansDb();
-    const key = action === "activate365" ? "annual" : action === "renew30" ? "renewal" : "first";
+    const key = action === "activate1825" ? "special" : action === "activate365" ? "annual" : action === "renew30" ? "renewal" : "first";
     const plan = plansMap[key] || PLAN_META[key];
-    const days = Number(plan.durationDays) || (key === "annual" ? 365 : 30);
+    const days = Number(plan.durationDays) || (key === "special" ? 1825 : key === "annual" ? 365 : 30);
+
+    if (key === "special") {
+      await sb.from("plans").upsert(
+        { key: "special", label: plan.label, duration_days: 1825, price_htg: Number(plan.htg) || 13500, is_active: true },
+        { onConflict: "key" }
+      ).then(() => null).catch(() => null);
+    }
 
     let baseMs = now;
     if (action === "renew30" && latestSubscriptionId) {
@@ -634,7 +661,11 @@ export async function adminPaymentActionDb(payment, action) {
   if (payErr) throw payErr;
 
   if (action === "verify" && payment.subscriptionId) {
-    const days = PLAN_META[payment.planKey]?.durationDays || 30;
+    const isSpecial5Y =
+      payment.planKey === "special" ||
+      Number(payment.htgValue) === 13500 ||
+      String(payment.amountLabel || "").toUpperCase().includes("OFFRE SP");
+    const days = isSpecial5Y ? 1825 : (PLAN_META[payment.planKey]?.durationDays || 30);
     const expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
     const { error: subErr } = await sb
       .from("subscriptions")
@@ -660,13 +691,14 @@ export async function adminPaymentActionDb(payment, action) {
   }
 }
 
-export async function adminUpdatePlanPricesDb({ priceFirst, priceRenewal, priceAnnual }) {
+export async function adminUpdatePlanPricesDb({ priceFirst, priceRenewal, priceAnnual, priceSpecial }) {
   const sb = await getSupabaseClient();
   if (!sb) return;
   const rows = [
     { key: "first", label: "Première souscription", duration_days: 30, price_htg: Math.max(1, Math.round(Number(priceFirst) || 1250)), is_active: true },
     { key: "renewal", label: "Renouvellement mensuel", duration_days: 30, price_htg: Math.max(1, Math.round(Number(priceRenewal) || 1000)), is_active: true },
-    { key: "annual", label: "Abonnement annuel", duration_days: 365, price_htg: Math.max(1, Math.round(Number(priceAnnual) || 10000)), is_active: true }
+    { key: "annual", label: "Abonnement annuel", duration_days: 365, price_htg: Math.max(1, Math.round(Number(priceAnnual) || 10000)), is_active: true },
+    { key: "special", label: "Achat (OFFRE SPÉCIALE)", duration_days: 1825, price_htg: Math.max(1, Math.round(Number(priceSpecial) || 13500)), is_active: true }
   ];
   const { error } = await sb.from("plans").upsert(rows, { onConflict: "key" });
   if (error) throw error;
