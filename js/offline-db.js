@@ -81,6 +81,7 @@
     p.unitPrice = Math.max(0, Number(p.unitPrice) || 0);
     p.stock = Math.max(0, Number(p.stock) || 0);
     p.min = Math.max(0, Number(p.min) || 0);
+    p.photo = typeof p.photo === 'string' && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(p.photo) && p.photo.length <= 220000 ? p.photo : '';
     p.version = Math.max(1, Math.floor(Number(p.version) || 1));
     p.updatedAt = p.updatedAt || fallbackTime || '';
     return p;

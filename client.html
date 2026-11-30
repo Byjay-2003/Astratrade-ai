@@ -35,6 +35,13 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 .product-card{margin:0;text-align:left;min-height:118px;cursor:pointer;color:white;width:100%;touch-action:manipulation;flex-direction:column;align-items:flex-start;justify-content:flex-start}
 .product-card.selected{outline:2px solid var(--gold)}.product-card strong{display:block;margin:6px 0 4px;font-size:15px}.product-card small{color:var(--muted);line-height:1.35}
 .pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#394150;color:#fff;font-size:12px}
+.prod-photo-box{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:#11161f;border:1px dashed #4b5668;margin-top:10px}
+.prod-photo-preview{width:64px;height:64px;border-radius:10px;background:#1b2330;border:1px solid #354154;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:var(--muted);font-size:11px;text-align:center}
+.prod-photo-preview img,.inv-thumb{width:100%;height:100%;object-fit:cover;display:block}
+.inv-prod-cell{display:flex;align-items:center;gap:10px;min-width:160px}
+.inv-thumb-wrap{width:42px;height:42px;border-radius:8px;overflow:hidden;background:#1b2330;border:1px solid #333e50;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
+.card-photo-wrap{width:100%;height:78px;border-radius:9px;overflow:hidden;background:#1b2330;border:1px solid #333e50;margin-bottom:6px;display:flex;align-items:center;justify-content:center}
+.card-photo-wrap img{width:100%;height:100%;object-fit:cover;display:block}
 .status-badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
 .st-active{background:#1d3b2b;color:#6ef0a6;border:1px solid #2d6f4b}
 .st-pending{background:#3a3114;color:var(--gold);border:1px solid #7c6622}
@@ -131,6 +138,18 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 <div><label>Prix de vente d'une unité (HTG)</label><input id="pUnitPrice" type="number" min="0" step="any"></div>
 <div><label>Nombre de caisses achetées</label><input id="pCases" type="number" min="0" step="1" value="0"></div>
 <div><label>Seuil d'alerte (unités)</label><input id="pMin" type="number" min="0" step="1" value="2"></div>
+</div>
+<div class="prod-photo-box">
+<div class="prod-photo-preview" id="pPhotoPreview">Aucune photo</div>
+<div style="flex:1 1 200px">
+<label style="margin:0 0 6px">Photo du produit (facultatif — affichée au catalogue et non sur les fiches)</label>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+<input id="pPhotoData" type="hidden">
+<input id="pPhotoInput" type="file" accept="image/*" hidden>
+<label class="btn secondary" for="pPhotoInput" style="margin:0;min-height:40px;padding:8px 12px;font-size:13.5px;color:#fff">📷 Choisir une photo</label>
+<button type="button" class="danger hidden" id="pPhotoRemoveBtn" style="min-height:40px;padding:8px 12px;font-size:13.5px">Retirer</button>
+</div>
+</div>
 </div>
 <p class="muted" id="unitCostPreview">Prix d'achat par unité : —</p>
 <div class="actions"><button id="saveProduct">Enregistrer le produit</button><button class="secondary" id="clearProduct">Effacer</button></div>
@@ -269,6 +288,7 @@ let cart=[];
 const money=n=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(n)||0)+' HTG';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isSafePhoto=v=>/^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=]+$/i.test(String(v||'').trim());
 function save(ops){
  try{localStorage.setItem(KEY,JSON.stringify({products:state.products,sales:state.sales,settings:state.settings}))}catch(_){}
  if(dbCtrl)dbCtrl.persistState(state,ops||[]).catch(()=>{});
@@ -318,23 +338,61 @@ function genCode(){return 'SP-'+Date.now().toString().slice(-7)}
 function unitCost(p){return p.caseCost/Math.max(1,p.perCase)}
 function previewCost(){let c=+$('pCaseCost').value||0,n=+$('pPerCase').value||0;$('unitCostPreview').textContent=n>0?'Prix d’achat par unité : '+money(c/n):'Prix d’achat par unité : —'}
 ['pCaseCost','pPerCase'].forEach(id=>$(id).addEventListener('input',previewCost));
-function clearProduct(){['pId','pName','pCode','pCategory','pCaseCost','pPerCase','pCasePrice','pUnitPrice'].forEach(id=>$(id).value='');$('pCases').value=0;$('pMin').value=2;$('newCatRow').classList.add('hidden');previewCost()}
+function clearProduct(){['pId','pName','pCode','pCategory','pCaseCost','pPerCase','pCasePrice','pUnitPrice','pPhotoData'].forEach(id=>$(id).value='');$('pPhotoInput').value='';renderPhotoPreview('');$('pCases').value=0;$('pMin').value=2;$('newCatRow').classList.add('hidden');previewCost()}
+function renderPhotoPreview(dataUrl){
+ const box=$('pPhotoPreview'),rm=$('pPhotoRemoveBtn');
+ if(!box)return;
+ if(dataUrl&&/^data:image\//i.test(dataUrl)){
+  box.innerHTML=`<img src="${dataUrl}" alt="Aperçu produit">`;
+  if(rm)rm.classList.remove('hidden');
+ }else{
+  box.textContent='Aucune photo';
+  if(rm)rm.classList.add('hidden');
+ }
+}
+async function compressProductPhoto(file){
+ const dataUrl=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result||''));fr.onerror=rej;fr.readAsDataURL(file);});
+ const img=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=dataUrl;});
+ const maxSide=240;
+ const ratio=Math.min(1,maxSide/Math.max(img.width||1,img.height||1));
+ const w=Math.max(1,Math.round((img.width||1)*ratio)),h=Math.max(1,Math.round((img.height||1)*ratio));
+ const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext('2d');
+ if(!ctx)return dataUrl;
+ ctx.drawImage(img,0,0,w,h);
+ let out=canvas.toDataURL('image/webp',0.74);
+ if(!out||!out.startsWith('data:image/webp'))out=canvas.toDataURL('image/jpeg',0.74);
+ return out;
+}
+$('pPhotoInput').addEventListener('change',async e=>{
+ const file=e.target.files&&e.target.files[0];
+ if(!file)return;
+ if(!file.type.startsWith('image/')){alert('Sélectionnez un fichier image valide.');return;}
+ try{
+  const compressed=await compressProductPhoto(file);
+  if(compressed.length>220000){alert('Image trop lourde même après compression. Choisissez une photo plus légère.');return;}
+  $('pPhotoData').value=compressed;
+  renderPhotoPreview(compressed);
+ }catch(_){alert('Impossible de lire cette image.');}
+});
+$('pPhotoRemoveBtn').addEventListener('click',()=>{$('pPhotoData').value='';$('pPhotoInput').value='';renderPhotoPreview('');});
 function saveProduct(){
  let name=$('pName').value.trim(),cat=$('pCategory').value.trim(),per=+$('pPerCase').value,cost=+$('pCaseCost').value,casePrice=+$('pCasePrice').value,unitPrice=+$('pUnitPrice').value,cases=+$('pCases').value;
  if(!name||!cat||cat==='__new__'||per<1||cost<0||casePrice<0||unitPrice<0||!$('pPerCase').value||!$('pCaseCost').value||!$('pCasePrice').value||!$('pUnitPrice').value){alert('Remplissez le nom, la catégorie, les prix et le nombre d’unités par caisse.');return}
  let old=state.products.find(p=>p.id===$('pId').value);
  let now=new Date().toISOString();
- let p={id:old?.id||uid(),name,code:old?.code||genCode(),category:cat,caseCost:cost,perCase:per,casePrice,unitPrice,stock:old?old.stock+cases*per:cases*per,min:+$('pMin').value||0,version:(old?.version||0)+1,updatedAt:now};
+ let photo=String($('pPhotoData').value||'').trim();
+ let p={id:old?.id||uid(),name,code:old?.code||genCode(),category:cat,photo,caseCost:cost,perCase:per,casePrice,unitPrice,stock:old?old.stock+cases*per:cases*per,min:+$('pMin').value||0,version:(old?.version||0)+1,updatedAt:now};
  state.deletedProducts=(state.deletedProducts||[]).filter(d=>d.id!==p.id);
  if(old)state.products=state.products.map(x=>x.id===p.id?p:x);else state.products.push(p);
  clearProduct();save([{opId:'upsert_prod:'+p.id,type:'UPSERT_PRODUCT',entityType:'product',entityId:p.id,payload:p,updatedAt:now}]);alert('Produit enregistré. Code : '+p.code);
 }
-function editProduct(id){let p=state.products.find(x=>x.id===id);if(!p)return;renderCategoryOptions(p.category);$('pId').value=p.id;$('pName').value=p.name;$('pCode').value=p.code;$('pCategory').value=p.category;$('pCaseCost').value=p.caseCost;$('pPerCase').value=p.perCase;$('pCasePrice').value=p.casePrice;$('pUnitPrice').value=p.unitPrice;$('pCases').value=0;$('pMin').value=p.min;previewCost();page('products');window.scrollTo(0,0)}
+function editProduct(id){let p=state.products.find(x=>x.id===id);if(!p)return;renderCategoryOptions(p.category);$('pId').value=p.id;$('pName').value=p.name;$('pCode').value=p.code;$('pCategory').value=p.category;$('pCaseCost').value=p.caseCost;$('pPerCase').value=p.perCase;$('pCasePrice').value=p.casePrice;$('pUnitPrice').value=p.unitPrice;$('pCases').value=0;$('pMin').value=p.min;$('pPhotoData').value=p.photo||'';renderPhotoPreview(p.photo||'');previewCost();page('products');window.scrollTo(0,0)}
 function deleteProduct(id){if(!confirm('Supprimer ce produit ?'))return;let now=new Date().toISOString();state.products=state.products.filter(p=>p.id!==id);cart=cart.filter(l=>l.productId!==id);state.deletedProducts=(state.deletedProducts||[]).filter(d=>d.id!==id);state.deletedProducts.push({id,deletedAt:now});save([{opId:'del_prod:'+id+':'+Date.now(),type:'DELETE_PRODUCT',entityType:'product',entityId:id,payload:{id,deletedAt:now},updatedAt:now}])}
-function renderProducts(){let q=$('searchProduct').value.toLowerCase();$('productTable').innerHTML=state.products.filter(p=>(p.name+' '+p.code+' '+p.category).toLowerCase().includes(q)).map(p=>`<tr><td>${esc(p.name)}<br><small>${esc(p.category)}</small></td><td>${esc(p.code)}</td><td>${money(p.caseCost)}</td><td>${money(p.casePrice)}</td><td>${money(p.unitPrice)}</td><td>${p.stock}${p.stock<=p.min?' ⚠️':''}</td><td><button data-edit="${p.id}">Modifier</button> <button class="danger" data-delete="${p.id}">Supprimer</button></td></tr>`).join('')||'<tr><td colspan="7">Aucun produit enregistré.</td></tr>'}
+function renderProducts(){let q=$('searchProduct').value.toLowerCase();$('productTable').innerHTML=state.products.filter(p=>(p.name+' '+p.code+' '+p.category).toLowerCase().includes(q)).map(p=>`<tr><td><div class="inv-prod-cell"><div class="inv-thumb-wrap">${isSafePhoto(p.photo)?`<img class="inv-thumb" src="${p.photo}" alt="${esc(p.name)}">`:'📦'}</div><div>${esc(p.name)}<br><small>${esc(p.category)}</small></div></div></td><td>${esc(p.code)}</td><td>${money(p.caseCost)}</td><td>${money(p.casePrice)}</td><td>${money(p.unitPrice)}</td><td>${p.stock}${p.stock<=p.min?' ⚠️':''}</td><td><button data-edit="${p.id}">Modifier</button> <button class="danger" data-delete="${p.id}">Supprimer</button></td></tr>`).join('')||'<tr><td colspan="7">Aucun produit enregistré.</td></tr>'}
 $('productTable').addEventListener('click',e=>{let ed=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');if(ed)editProduct(ed.dataset.edit);if(del)deleteProduct(del.dataset.delete)});
 $('saveProduct').addEventListener('click',saveProduct);$('clearProduct').addEventListener('click',clearProduct);$('searchProduct').addEventListener('input',renderProducts);
-function renderSaleProducts(){let type=$('saleType').value;$('saleProducts').innerHTML=state.products.map(p=>`<button class="product-card" data-add="${p.id}" ${p.stock<=0?'disabled':''}><span class="pill">${esc(p.category)}</span><strong>${esc(p.name)}</strong><small>${type==='gros'?'Caisse : '+money(p.casePrice)+' ('+p.perCase+' unités)':'Unité : '+money(p.unitPrice)}</small><br><small>Stock : ${p.stock} unités</small></button>`).join('')||'<p class="muted">Ajoutez d’abord des produits dans l’inventaire.</p>'}
+function renderSaleProducts(){let type=$('saleType').value;$('saleProducts').innerHTML=state.products.map(p=>`<button class="product-card" data-add="${p.id}" ${p.stock<=0?'disabled':''}>${isSafePhoto(p.photo)?`<div class="card-photo-wrap"><img src="${p.photo}" alt="${esc(p.name)}"></div>`:''}<span class="pill">${esc(p.category)}</span><strong>${esc(p.name)}</strong><small>${type==='gros'?'Caisse : '+money(p.casePrice)+' ('+p.perCase+' unités)':'Unité : '+money(p.unitPrice)}</small><br><small>Stock : ${p.stock} unités</small></button>`).join('')||'<p class="muted">Ajoutez d’abord des produits dans l’inventaire.</p>'}
 $('saleProducts').addEventListener('click',e=>{let b=e.target.closest('[data-add]');if(b)addToCart(b.dataset.add)});
 $('saleType').value=state.settings.lastType;$('saleType').addEventListener('change',()=>{state.settings.lastType=$('saleType').value;state.settings.updatedAt=new Date().toISOString();save([{opId:'settings:app_settings',type:'UPDATE_SETTINGS',entityType:'settings',entityId:'app_settings',payload:state.settings}]);renderSaleProducts();renderCart()});
 function addToCart(id){let p=state.products.find(x=>x.id===id);if(!p)return;let m=$('saleType').value;let line=cart.find(x=>x.productId===id&&x.mode===m);if(!line){line={productId:id,qty:1,mode:m};cart.push(line)}else line.qty++;renderCart()}
