@@ -104,7 +104,17 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 .daybar .bar{width:min(34px,75%);min-height:2px;background:var(--gold);border-radius:6px 6px 0 0}
 .daybar small{font-size:11px;color:var(--muted);text-align:center}
 .daybar b{font-size:10px;color:var(--white);font-weight:600}
+#indPrintArea{position:absolute;left:-9999px;top:0;width:54mm}
+#indReceipt{background:#fff;color:#000;width:54mm;padding:1.5mm;font:11.5px/1.35 ui-monospace,Consolas,'Courier New',monospace}
+#indReceipt .ir-c{text-align:center}
+#indReceipt .ir-t{font-weight:800;font-size:13px}
+#indReceipt .ir-hr{border-top:1px dashed #000;margin:5px 0}
+#indReceipt .ir-row{display:flex;justify-content:space-between;gap:6px;margin:2px 0}
+#indReceipt .ir-row b{white-space:nowrap}
 @media print{
+  body.printing-indicators *{visibility:hidden}
+  body.printing-indicators #indPrintArea,body.printing-indicators #indReceipt,body.printing-indicators #indReceipt *{visibility:visible}
+  body.printing-indicators #indPrintArea{position:absolute;left:0;top:0;width:54mm}
   @page{size:58mm auto;margin:1.5mm}
   body.printing-receipt *{visibility:hidden}
   body.printing-receipt #receipt,body.printing-receipt #receipt *{visibility:visible}
@@ -144,7 +154,16 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 <div class="metric"><span>Abonnement • Temps restant</span><strong id="dSubRemaining">—</strong></div>
 </div>
 <div class="panel"><h2 id="weekChartTitle">Aperçu des 7 jours</h2><div class="muted" id="weekChartMeta" style="font-size:12px;margin:-8px 0 8px">Cycle 7 jours • Réinitialisation à 00h00</div><div id="weekBars" class="week-bars"></div></div>
-<div class="actions"><button id="exportCsv">Exporter CSV</button><button id="reportPdf">Rapport PDF</button></div>
+<div class="panel" style="margin-top:0">
+<h2 style="margin-top:0;font-size:17px">📑 Rapports</h2>
+<div class="actions" style="margin-top:6px">
+<button id="reportPdf" title="Indicateurs + liste détaillée des ventes">📄 Rapport général (indicateurs + ventes)</button>
+<button id="printIndicators58" class="secondary" title="Indicateurs seulement, format 58 mm, impression uniquement">🖨️ Imprimer indicateurs (58 mm)</button>
+<button id="exportCsv" class="secondary">Exporter CSV</button>
+</div>
+<p class="muted" style="font-size:12.5px;margin:8px 0 0">Le rapport des indicateurs est réservé à l’impression thermique 58 mm (aucun téléchargement).</p>
+</div>
+<div id="indPrintArea" aria-hidden="true"></div>
 <p class="hint">Mode Offline-First (IndexedDB + sauvegarde locale) : vos ventes, produits et reçus fonctionnent hors ligne sans perte de données et se synchronisent automatiquement dès le retour de la connexion.</p>
 </section>
 
@@ -1017,10 +1036,10 @@ function exportCSV(){
 }
 function printPDFReport(){
  renderDashboard();
- const original=document.title;document.title='SYSTEM PRO - Rapport de gestion';
+ const original=document.title;document.title='SYSTEM PRO - Rapport général';
  const bizTitle=(state.settings.business||'').trim()||(window.__SYSTEM_PRO_CLIENT_BIZ__||'Mon Commerce');
  const report=`<div id="pdfReport" style="background:white;color:#111;padding:24px;font-family:Arial">
- <h1>${esc(bizTitle)}</h1><h2>Rapport de gestion</h2><p>Généré le ${new Date().toLocaleString('fr-FR')}</p>
+ <h1>${esc(bizTitle)}</h1><h2>Rapport général (indicateurs + ventes)</h2><p>Généré le ${new Date().toLocaleString('fr-FR')}</p>
  <h3>Indicateurs</h3><p>Chiffre d'affaires : ${$('dRevenue').textContent}<br>Bénéfice réalisé estimé : ${$('dProfit').textContent}<br>Total achats marchandises : ${$('dPurchases').textContent}<br>Rentabilité / capital : ${$('dRoi').textContent}<br>Revenu du jour : ${$('dToday').textContent}<br>Valeur du stock : ${$('dStock').textContent}</p>
  <h3>Ventes enregistrées</h3><table style="width:100%;border-collapse:collapse;color:#111"><tr><th>Reçu</th><th>Date</th><th>Client</th><th>Total</th><th>Payé</th><th>Solde</th></tr>
  ${state.sales.map(s=>`<tr><td>${esc(s.number)}</td><td>${esc(s.date)}</td><td>${esc(s.client||'—')}</td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(s.balance)}</td></tr>`).join('')}</table>
@@ -1028,8 +1047,62 @@ function printPDFReport(){
  const win=window.open('','_blank');if(!win){alert('Autorisez les fenêtres contextuelles pour créer le rapport PDF.');return}
  win.document.write('<html><head><title>Rapport SYSTEM PRO</title><style>body{font:14px Arial;padding:20px}table{border-collapse:collapse}td,th{border:1px solid #aaa;padding:6px;text-align:left}h1{color:#0e67be}@media print{button{display:none}}</style></head><body>'+report+'<script>window.onload=()=>window.print();<\/script></body></html>');win.document.close();document.title=original;
 }
+function collectIndicators(){
+ renderDashboard();
+ const bak=readOfflineHeaderBackup();
+ const biz=(state.settings.business||bak.business||window.__SYSTEM_PRO_CLIENT_BIZ__||'Mon Commerce').trim();
+ const rows=[
+  ['Chiffre d\'affaires',$('dRevenue').textContent],
+  ['Benefice estime',$('dProfit').textContent],
+  ['Valeur du stock',$('dStock').textContent],
+  ['Articles dispo.',$('dQty').textContent],
+  ['Total achats',$('dPurchases').textContent],
+  ['Rentabilite',$('dRoi').textContent],
+  ['Revenu du jour',$('dToday').textContent]
+ ];
+ const week=Array.from($('weekBars').children).map(el=>[el.querySelector('small').textContent,el.querySelector('b').textContent]);
+ return {biz,phone:(state.settings.shopPhone||bak.shopPhone||'').trim(),addr:(state.settings.shopAddress||bak.shopAddress||'').trim(),rows,week,date:new Date().toLocaleString('fr-FR')};
+}
+function indicatorsReceiptHTML(d){
+ return `<div id="indReceipt"><div class="ir-c"><div class="ir-t">${esc(d.biz)}</div>${d.addr?`<div>${esc(d.addr)}</div>`:''}${d.phone?`<div>Tel : ${esc(d.phone)}</div>`:''}</div>
+ <div class="ir-hr"></div><div class="ir-c"><b>RAPPORT INDICATEURS</b><br>${esc(d.date)}</div><div class="ir-hr"></div>
+ ${d.rows.map(r=>`<div class="ir-row"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}
+ <div class="ir-hr"></div><div class="ir-c"><b>Cycle 7 jours</b></div>
+ ${d.week.map(r=>`<div class="ir-row"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}
+ <div class="ir-hr"></div><div class="ir-c">Fin du rapport</div></div>`;
+}
+function indicatorsEscPos(d){
+ const cols=32,hr='-'.repeat(cols),enc=new TextEncoder(),ch=[];
+ const b=(...a)=>ch.push(new Uint8Array(a));
+ const ln=t=>ch.push(enc.encode(asciiClean(t)+'\n'));
+ const lr=(l,r)=>{l=asciiClean(l);r=asciiClean(r);return l.length+r.length+1>cols?l.slice(0,Math.max(1,cols-r.length-1))+' '+r:l+' '.repeat(cols-l.length-r.length)+r};
+ b(0x1B,0x40);b(0x1B,0x61,0x01);b(0x1B,0x45,0x01);ln(d.biz);b(0x1B,0x45,0x00);
+ if(d.addr)ln(d.addr);if(d.phone)ln('Tel : '+d.phone);
+ ln(hr);ln('RAPPORT INDICATEURS');ln(d.date);ln(hr);b(0x1B,0x61,0x00);
+ d.rows.forEach(r=>ln(lr(r[0],r[1])));ln(hr);b(0x1B,0x61,0x01);ln('Cycle 7 jours');b(0x1B,0x61,0x00);
+ d.week.forEach(r=>ln(lr(r[0],r[1])));ln(hr);b(0x1B,0x61,0x01);ln('Fin du rapport');b(0x0A,0x0A,0x0A,0x0A);b(0x1D,0x56,0x42,0x00);
+ const out=new Uint8Array(ch.reduce((a,c)=>a+c.length,0));let o=0;ch.forEach(c=>{out.set(c,o);o+=c.length});return out;
+}
+async function printIndicators58(){
+ const d=collectIndicators();
+ $('indPrintArea').innerHTML=indicatorsReceiptHTML(d);
+ const mode=state.settings.printerMode||'auto';
+ try{
+  if(mode==='rawbt'){sendToRawBt(indicatorsEscPos(d));return}
+  if(activePrinter&&(mode==='auto'||mode===activePrinter.type)){
+   await sendBytesToConnectedPrinter(indicatorsEscPos(d));return;
+  }
+ }catch(err){showPrinterFeedback('Impression directe impossible, bascule vers impression système : '+(err?.message||''),true)}
+ let dyn=document.getElementById('dynamicPagePrintStyle');
+ if(!dyn){dyn=document.createElement('style');dyn.id='dynamicPagePrintStyle';document.head.appendChild(dyn)}
+ dyn.textContent='@media print{@page{size:58mm auto;margin:1.5mm}}';
+ document.body.classList.add('printing-indicators');
+ window.print();
+}
+window.addEventListener('afterprint',()=>{if(document.body.classList.contains('printing-indicators')){document.body.classList.remove('printing-indicators');applyPaperFormatAndPrinterUI();}});
 $('exportCsv').addEventListener('click',exportCSV);
 $('reportPdf').addEventListener('click',printPDFReport);
+$('printIndicators58').addEventListener('click',printIndicators58);
 function renderSettingsReceiptPreview(){
  const box=$('settingsReceiptPreview');
  if(!box)return;
