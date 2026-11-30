@@ -72,7 +72,11 @@ th{color:var(--gold)}
       </div>
       <small>Administration Centrale • Comptes, Abonnements & Paramètres</small>
     </div>
-    <span class="net-pill" id="adminNetPill">En ligne</span>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+      <button type="button" class="pwa-action-btn pwa-install-btn" id="pwaInstallBtn">⬇ Télécharger l’app</button>
+      <button type="button" class="pwa-action-btn pwa-share-btn" id="pwaShareBtn">↗ Partager</button>
+      <span class="net-pill" id="adminNetPill" style="margin-left:0">En ligne</span>
+    </div>
   </div>
 </header>
 
@@ -389,6 +393,7 @@ th{color:var(--gold)}
   </section>
 </main>
 
+<script src="./js/pwa-actions.js"></script>
 <script type="module">
 import {
   getAuthContext,

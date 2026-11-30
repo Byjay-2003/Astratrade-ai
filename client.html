@@ -91,7 +91,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 }
 </style></head>
 <body>
-<header><div class="brand-bar"><img class="brand-logo" src="./icons/logo.png" alt="Logo SYSTEM PRO"><div><div class="brand-title"><h1>SYSTEM PRO</h1><span class="brand-badge">CLIENT</span></div><small id="clientHeaderSub">Espace Business • Monnaie : HTG</small></div><div class="header-right"><button type="button" class="net-pill" id="netStatusPill" title="État en ligne / hors ligne et synchronisation">En ligne • IndexedDB</button><button type="button" class="danger" id="logoutClientBtn" style="min-height:38px;padding:7px 12px;font-size:13px">Déconnexion</button></div></div></header>
+<header><div class="brand-bar"><img class="brand-logo" src="./icons/logo.png" alt="Logo SYSTEM PRO"><div><div class="brand-title"><h1>SYSTEM PRO</h1><span class="brand-badge">CLIENT</span></div><small id="clientHeaderSub">Espace Business • Monnaie : HTG</small></div><div class="header-right"><button type="button" class="pwa-action-btn pwa-install-btn" id="pwaInstallBtn">⬇ Télécharger l’app</button><button type="button" class="pwa-action-btn pwa-share-btn" id="pwaShareBtn">↗ Partager</button><button type="button" class="net-pill" id="netStatusPill" title="État en ligne / hors ligne et synchronisation">En ligne • IndexedDB</button><button type="button" class="danger" id="logoutClientBtn" style="min-height:38px;padding:7px 12px;font-size:13px">Déconnexion</button></div></div></header>
 <nav>
 <button class="hidden" data-pos-tab="1" data-page="dashboard">Tableau de bord</button>
 <button class="hidden" data-pos-tab="1" data-page="products">Produits</button>
@@ -251,6 +251,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 </section>
 </main>
 <script src="./js/offline-db.js"></script>
+<script src="./js/pwa-actions.js"></script>
 <script>
 (()=>{
 'use strict';
