@@ -29,6 +29,7 @@
       .pwa-install-btn{background:#0e67be;color:#fff;border-color:#2980d9}
       .pwa-install-btn.installed{background:#1d3b2b;color:#6ef0a6;border-color:#2d6f4b}
       .pwa-share-btn{background:#242e3d;color:#f7f7f7}
+      .pwa-thanks-btn{background:linear-gradient(135deg,#3a2e12,#261e0b);color:#f0c52e;border-color:#806620}
       .sp-pwa-backdrop{position:fixed;inset:0;background:rgba(6,10,16,.78);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999}
       .sp-pwa-backdrop.hidden{display:none!important}
       .sp-pwa-dialog{width:100%;max-width:440px;background:#161d28;border:1px solid #3a414d;border-radius:15px;padding:18px;color:#f7f7f7;box-shadow:0 20px 50px rgba(0,0,0,.6)}
@@ -93,6 +94,20 @@
 
         <div id="spPwaInstallSection" class="sp-pwa-guide hidden"></div>
 
+        <div id="spPwaThanksSection" class="sp-pwa-guide hidden" style="margin-top:12px">
+          <div style="font-size:15px;font-weight:800;color:#f0c52e;margin-bottom:6px">🙏 Merci d’avoir accepté et choisi SYSTEM PRO !</div>
+          <p style="margin:0 0 8px">Nous vous remercions chaleureusement pour votre confiance et vous promettons une <b>excellente expérience</b> au quotidien pour piloter votre activité avec rapidité, clarté et simplicité.</p>
+          <p style="margin:0 0 8px"><b>🔒 Fiabilité garantie de la PWA :</b> cette application est conçue avec une architecture moderne ultra-fiable qui fonctionne <b>en ligne comme hors ligne (sans internet)</b>. Vos ventes, produits et fiches sont protégés localement et synchronisés sur votre compte multi-appareils sans aucune perte.</p>
+          <div style="margin-top:10px;padding:10px 12px;border-radius:9px;background:#141b26;border:1px solid #4d3f18">
+            <div style="color:#f0c52e;font-weight:800;font-size:13.5px">👨‍💻 Créateur du système : Alazy Roblichington</div>
+            <p style="margin:5px 0 10px;font-size:12.5px;color:#dbe2ec">N’hésitez pas à le contacter au <b>+50936882966</b> en cas d’<b>offre de travail</b>, de développement d’applications web/mobiles, de systèmes sur mesure ou de partenariat technologique.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <a class="sp-pwa-btn wa" href="https://wa.me/50936882966?text=Bonjour%20Alazy%20Roblichington%2C%20je%20vous%20contacte%20depuis%20SYSTEM%20PRO%20pour%20une%20opportunit%C3%A9%20de%20travail%20%2F%20projet." target="_blank" rel="noopener noreferrer" style="min-height:38px;padding:7px 11px;font-size:12.5px">💬 WhatsApp +50936882966</a>
+              <a class="sp-pwa-btn sec" href="tel:+50936882966" style="min-height:38px;padding:7px 11px;font-size:12.5px">📞 Appeler +50936882966</a>
+            </div>
+          </div>
+        </div>
+
         <div id="spPwaShareSection" style="margin-top:12px">
           <div style="font-size:13px;color:#b8bec9">Lien officiel de l'application (à ouvrir sur téléphone, tablette, PC ou borlette) :</div>
           <div class="sp-pwa-row">
@@ -143,6 +158,8 @@
     const waLink = modal.querySelector('#spPwaWaLink');
     const nativeBtn = modal.querySelector('#spPwaNativeShareBtn');
     const installBox = modal.querySelector('#spPwaInstallSection');
+    const thanksBox = modal.querySelector('#spPwaThanksSection');
+    const shareBox = modal.querySelector('#spPwaShareSection');
     const fb = modal.querySelector('#spPwaFeedback');
     fb.classList.add('hidden');
 
@@ -151,10 +168,18 @@
     waLink.href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
     nativeBtn.classList.toggle('hidden', typeof navigator.share !== 'function');
 
-    if (mode === 'install') {
+    if (mode === 'thanks') {
+      modal.querySelector('#spPwaTitle').textContent = 'Remerciements & Créateur';
+      modal.querySelector('#spPwaSubtitle').textContent = 'SYSTEM PRO • Fiabilité & Excellence';
+      installBox.classList.add('hidden');
+      if (thanksBox) thanksBox.classList.remove('hidden');
+      if (shareBox) shareBox.classList.add('hidden');
+    } else if (mode === 'install') {
       modal.querySelector('#spPwaTitle').textContent = 'Télécharger / Installer SYSTEM PRO';
       modal.querySelector('#spPwaSubtitle').textContent = 'Installation PWA multi-appareils';
       installBox.classList.remove('hidden');
+      if (thanksBox) thanksBox.classList.add('hidden');
+      if (shareBox) shareBox.classList.remove('hidden');
       if (isStandalone()) {
         installBox.innerHTML = '<strong>Application déjà installée ✓</strong><br>SYSTEM PRO s’exécute déjà en mode application installée sur cet appareil.';
       } else if (isIos()) {
@@ -166,6 +191,8 @@
       modal.querySelector('#spPwaTitle').textContent = 'Partager le lien SYSTEM PRO';
       modal.querySelector('#spPwaSubtitle').textContent = 'Copier ou envoyer l’accès à l’application';
       installBox.classList.add('hidden');
+      if (thanksBox) thanksBox.classList.add('hidden');
+      if (shareBox) shareBox.classList.remove('hidden');
     }
 
     modal.classList.remove('hidden');
@@ -196,6 +223,7 @@
         deferredPrompt = null;
         if (choice && choice.outcome === 'accepted') {
           refreshInstallButtons();
+          openShareModal('thanks');
           return;
         }
       } catch (_) {}
@@ -207,6 +235,10 @@
     openShareModal('share');
   }
 
+  function handleThanksClick() {
+    openShareModal('thanks');
+  }
+
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
@@ -216,6 +248,7 @@
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
     refreshInstallButtons();
+    openShareModal('thanks');
   });
 
   function bindButtons() {
@@ -231,6 +264,11 @@
       btn.dataset.pwaBound = '1';
       btn.addEventListener('click', handleShareClick);
     });
+    document.querySelectorAll('#pwaThanksBtn, [data-pwa-thanks]').forEach((btn) => {
+      if (btn.dataset.pwaBound) return;
+      btn.dataset.pwaBound = '1';
+      btn.addEventListener('click', handleThanksClick);
+    });
   }
 
   if (document.readyState === 'loading') {
@@ -242,6 +280,7 @@
   window.SystemProPWA = {
     openInstall: handleInstallClick,
     openShare: handleShareClick,
+    openThanks: handleThanksClick,
     getAppUrl: getAppUrl
   };
 })();
