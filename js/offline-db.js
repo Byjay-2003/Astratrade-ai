@@ -8,6 +8,7 @@
   const DEFAULT_SETTINGS = Object.freeze({
     id: 'app_settings',
     business: '',
+    shopSubtitle: '',
     shopPhone: '',
     shopAddress: '',
     shopExtra: '',
@@ -47,6 +48,7 @@
     } else {
       s.business = String(s.business).trim();
     }
+    s.shopSubtitle = String(s.shopSubtitle || '').trim();
     s.shopPhone = String(s.shopPhone || '').trim();
     s.shopAddress = String(s.shopAddress || '').trim();
     s.shopExtra = String(s.shopExtra || '').trim();
@@ -176,7 +178,17 @@
 
     const localSet = normalizeSettings(local.settings);
     const remoteSet = normalizeSettings(remote.settings);
-    const mergedSettings = toMs(remoteSet.updatedAt) > toMs(localSet.updatedAt) ? remoteSet : localSet;
+    const remoteIsNewer = toMs(remoteSet.updatedAt) > toMs(localSet.updatedAt);
+    const primarySet = remoteIsNewer ? remoteSet : localSet;
+    const secondarySet = remoteIsNewer ? localSet : remoteSet;
+    const mergedRaw = Object.assign({}, secondarySet, primarySet);
+    ['business', 'shopSubtitle', 'shopPhone', 'shopAddress', 'shopExtra', 'thanks'].forEach(function (field) {
+      if (!String(primarySet[field] || '').trim() && String(secondarySet[field] || '').trim()) {
+        mergedRaw[field] = secondarySet[field];
+      }
+    });
+    mergedRaw.customCategories = [].concat(primarySet.customCategories || [], secondarySet.customCategories || []);
+    const mergedSettings = normalizeSettings(mergedRaw);
 
     return {
       products: Array.from(prodMap.values()),

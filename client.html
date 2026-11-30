@@ -121,7 +121,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 <button class="hidden" data-pos-tab="1" data-page="sales">Ventes / Reçus</button>
 <button class="hidden" data-pos-tab="1" data-page="history">Historique</button>
 <button class="active" data-page="account">Souscription & Compte</button>
-<button class="hidden" data-pos-tab="1" data-page="backup">Sauvegarde</button>
+<button class="hidden" data-pos-tab="1" data-page="backup">⚙️ Paramètres Fiche & Sauvegarde</button>
 </nav>
 <main>
 <section id="dashboard">
@@ -194,7 +194,10 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 <div class="pos-cart-box" id="posCartBox">
 <div class="cart-head-bar">
 <h2 style="margin:0;font-size:18px">🛒 Panier & Fiche directe</h2>
+<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+<button type="button" class="secondary" id="openHeaderConfigFromPosBtn" style="min-height:32px;padding:4px 9px;font-size:12px" title="Configurer le nom, l'adresse et le téléphone de l'en-tête de vos fiches">⚙️ En-tête fiche</button>
 <span class="cart-count-pill" id="cartCountBadge">0 article</span>
+</div>
 </div>
 <div id="cart" class="cart-scroll-list"></div>
 <div class="formgrid">
@@ -315,13 +318,45 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 </section>
 
 <section id="backup">
-<h2>Sauvegarde et paramètres</h2>
+<h2>Paramètres de la fiche (En-tête reçu 58 mm) & Sauvegarde</h2>
+<div class="panel">
+<div class="pos-layout">
+<div>
+<h2 style="margin-top:0;font-size:18px;color:var(--gold)">🧾 Configurer l’en-tête et les infos de la fiche</h2>
+<p class="muted" style="margin-top:0;font-size:13px">Ces informations apparaissent automatiquement en haut et en bas de <b>toutes vos fiches</b> (en ligne et <b>même sans internet</b>).</p>
+<label>Nom du commerce / entreprise (Titre principal de l’en-tête)</label>
+<input id="businessName" placeholder="Ex. Boutique Jean / Quincaillerie Centrale">
+<label>Sous-titre / Slogan / Activité (affiché sous le nom dans l’en-tête)</label>
+<input id="shopSubtitle" placeholder="Ex. Vente en gros et en détail • Provisions alimentaires">
+<div class="formgrid">
+<div><label>Téléphone / WhatsApp (en-tête fiche)</label><input id="shopPhone" placeholder="Ex. +509 48 00 0000"></div>
+<div><label>Adresse du commerce (en-tête fiche)</label><input id="shopAddress" placeholder="Ex. Rue Principale, Port-au-Prince"></div>
+</div>
+<label>Autres infos d’en-tête : NIF, Patente, E-mail, Horaires, Caissier…</label>
+<input id="shopExtra" placeholder="Ex. NIF : 000-000-000-0 • Ouvert 7j/7 de 8h à 18h">
+<label>Pied de fiche (Message de remerciement / politique retour)</label>
+<input id="thanks" value="Merci pour votre confiance !">
+<div id="receiptHeaderSavedMsg" class="ok hidden" style="margin-top:10px"></div>
+<div class="actions">
+<button id="saveSettings">💾 Enregistrer l’en-tête de la fiche (En ligne & Hors ligne)</button>
+</div>
+</div>
+<div>
+<h2 style="margin-top:0;font-size:16px">👁️ Aperçu en direct de votre fiche 58 mm</h2>
+<p class="muted" style="margin-top:0;font-size:12.5px">Vérifiez ci-dessous comment l’en-tête apparaît sur toutes vos fiches :</p>
+<div id="settingsReceiptPreview"></div>
+</div>
+</div>
+</div>
+
 <div class="panel">
 <div class="sync-card">
 <div><strong id="syncDetailTitle">Stockage hors ligne & synchronisation</strong><div class="muted" id="syncDetailMeta" style="font-size:13px;margin-top:3px">Initialisation IndexedDB…</div></div>
 <button type="button" class="secondary" id="syncNowBtn">Synchroniser maintenant</button>
 </div>
-<label>Nom du commerce / entreprise (affiché sur le reçu)</label><input id="businessName" placeholder="Ex. Boutique Jean"><div class="formgrid"><div><label>Téléphone du commerce (reçu 58 mm)</label><input id="shopPhone" placeholder="Ex. +509 …"></div><div><label>Adresse du commerce (reçu 58 mm)</label><input id="shopAddress" placeholder="Ex. Port-au-Prince, Haïti"></div></div><label>Autres infos commerce : e-mail, slogan, NIF… (reçu)</label><input id="shopExtra" placeholder="Ex. contact@boutique.ht • Ouvert 8h-18h"><label>Message de remerciement</label><input id="thanks" value="Merci pour votre confiance !"><div class="actions"><button id="saveSettings">Enregistrer les paramètres</button><button id="exportData">Exporter les données</button><label class="btn secondary" style="display:inline-flex;align-items:center">Importer une sauvegarde<input id="importData" type="file" accept="application/json" hidden></label></div><p class="muted">Vos opérations sont enregistrées en local (IndexedDB + cache) et rejouées sans doublon dès que la connexion revient. Faites aussi un export JSON périodique.</p></div>
+<div class="actions"><button id="exportData">Exporter les données (JSON)</button><label class="btn secondary" style="display:inline-flex;align-items:center">Importer une sauvegarde<input id="importData" type="file" accept="application/json" hidden></label></div>
+<p class="muted">Votre en-tête de fiche, vos produits et vos ventes sont sauvegardés dans la mémoire hors ligne de l’appareil (IndexedDB + cache local) et synchronisés sur votre compte.</p>
+</div>
 </section>
 </main>
 <script src="./js/offline-db.js"></script>
@@ -329,16 +364,41 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 <script>
 (()=>{
 'use strict';
-const $=id=>document.getElementById(id), KEY='byjay_systeme_pro_v3';
+const $=id=>document.getElementById(id), KEY='byjay_systeme_pro_v3', RECEIPT_HEADER_KEY='system_pro_receipt_header_v1';
 const DB=window.SystemProDB;
 const dbCtrl=DB?DB.createController():null;
 let state;
 try{state=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){state=null}
-if(!state||!Array.isArray(state.products)||!Array.isArray(state.sales)) state={products:[],sales:[],deletedProducts:[],settings:{business:'',shopPhone:'',shopAddress:'',shopExtra:'',thanks:'Merci pour votre confiance !',lastType:'detail'}};
+if(!state||!Array.isArray(state.products)||!Array.isArray(state.sales)) state={products:[],sales:[],deletedProducts:[],settings:{business:'',shopSubtitle:'',shopPhone:'',shopAddress:'',shopExtra:'',thanks:'Merci pour votre confiance !',lastType:'detail'}};
 state.deletedProducts=Array.isArray(state.deletedProducts)?state.deletedProducts:[];
-state.settings=Object.assign({business:'',shopPhone:'',shopAddress:'',shopExtra:'',thanks:'Merci pour votre confiance !',lastType:'detail',customCategories:[],weekStartDay:null},state.settings||{});
+state.settings=Object.assign({business:'',shopSubtitle:'',shopPhone:'',shopAddress:'',shopExtra:'',thanks:'Merci pour votre confiance !',lastType:'detail',customCategories:[],weekStartDay:null},state.settings||{});
 if(!Array.isArray(state.settings.customCategories)) state.settings.customCategories=[];
 if(['BYJAY SYSTÈME PRO','SYSTEM PRO'].includes(String(state.settings.business||'').trim().toUpperCase())) state.settings.business='';
+function readOfflineHeaderBackup(){
+ try{const raw=JSON.parse(localStorage.getItem(RECEIPT_HEADER_KEY)||'null');return raw&&typeof raw==='object'?raw:{};}catch(_){return {};}
+}
+function writeOfflineHeaderBackup(settingsObj){
+ const s=settingsObj||state.settings||{};
+ const cur=readOfflineHeaderBackup();
+ const payload={
+  business:String(s.business||cur.business||'').trim(),
+  shopSubtitle:String(s.shopSubtitle||cur.shopSubtitle||'').trim(),
+  shopPhone:String(s.shopPhone||cur.shopPhone||'').trim(),
+  shopAddress:String(s.shopAddress||cur.shopAddress||'').trim(),
+  shopExtra:String(s.shopExtra||cur.shopExtra||'').trim(),
+  thanks:String(s.thanks||cur.thanks||'Merci pour votre confiance !')
+ };
+ try{localStorage.setItem(RECEIPT_HEADER_KEY,JSON.stringify(payload));}catch(_){}
+ return payload;
+}
+function hydrateHeaderIntoState(){
+ const bak=readOfflineHeaderBackup();
+ ['business','shopSubtitle','shopPhone','shopAddress','shopExtra','thanks'].forEach(k=>{
+  if(!String(state.settings[k]||'').trim()&&String(bak[k]||'').trim())state.settings[k]=bak[k];
+ });
+ writeOfflineHeaderBackup(state.settings);
+}
+hydrateHeaderIntoState();
 let cart=[];
 const money=n=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(n)||0)+' HTG';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -536,16 +596,20 @@ function print58mmReceipt(){
 }
 window.addEventListener('afterprint',()=>document.body.classList.remove('printing-receipt'));
 function receiptHTML(s){
- const rawBiz=(state.settings.business||'').trim();
+ const bak=readOfflineHeaderBackup();
+ const rawBiz=(state.settings.business||bak.business||'').trim();
  const fallbackBiz=(window.__SYSTEM_PRO_CLIENT_BIZ__||'').trim();
  const biz=(rawBiz&&!['SYSTEM PRO','BYJAY SYSTÈME PRO'].includes(rawBiz.toUpperCase()))?rawBiz:(fallbackBiz||'Mon Commerce');
- const phone=(state.settings.shopPhone||'').trim();
- const addr=(state.settings.shopAddress||'').trim();
- const extra=(state.settings.shopExtra||'').trim();
+ const subtitle=(state.settings.shopSubtitle||bak.shopSubtitle||'').trim();
+ const phone=(state.settings.shopPhone||bak.shopPhone||'').trim();
+ const addr=(state.settings.shopAddress||bak.shopAddress||'').trim();
+ const extra=(state.settings.shopExtra||bak.shopExtra||'').trim();
+ const thanks=(state.settings.thanks||bak.thanks||'Merci !');
  const needsShopInfo=!rawBiz||!phone||!addr;
  return `<div id="receipt" aria-label="Reçu thermique 58mm">
   <div class="rcpt-head">
    <div class="rcpt-sys">${esc(biz)}</div>
+   ${subtitle?`<div class="rcpt-shop">${esc(subtitle)}</div>`:''}
    ${addr?`<div>${esc(addr)}</div>`:''}
    ${phone?`<div>Tél : ${esc(phone)}</div>`:''}
    ${extra?`<div>${esc(extra)}</div>`:''}
@@ -564,7 +628,7 @@ function receiptHTML(s){
    <div class="rcpt-row"><span>Payé</span><span>${money(s.paid)}</span></div>
    <div class="rcpt-row"><b>${s.balance>0?'Solde dû':'Monnaie'}</b><b>${money(s.balance>0?s.balance:s.change)}</b></div>
   </div>
-  <div class="rcpt-foot">${esc(state.settings.thanks||'Merci !')}</div>
+  <div class="rcpt-foot">${esc(thanks)}</div>
  </div>
  <div class="actions"><button type="button" id="print58Btn">Imprimer reçu 58 mm</button>${needsShopInfo?'<button type="button" class="secondary" id="editShopReceiptBtn">Compléter nom / adresse / tél</button>':''}</div>`;
 }
@@ -638,9 +702,67 @@ function printPDFReport(){
 }
 $('exportCsv').addEventListener('click',exportCSV);
 $('reportPdf').addEventListener('click',printPDFReport);
-function renderAll(){renderCategoryOptions();renderProducts();renderSaleProducts();renderCart();renderHistory();renderDashboard();const bizVal=(state.settings.business||'').trim()||(window.__SYSTEM_PRO_CLIENT_BIZ__||'');$('businessName').value=bizVal;$('shopPhone').value=state.settings.shopPhone||'';$('shopAddress').value=state.settings.shopAddress||'';$('shopExtra').value=state.settings.shopExtra||'';$('thanks').value=state.settings.thanks}
-window.__SYSTEM_PRO_SET_BIZ_DEFAULT__=name=>{window.__SYSTEM_PRO_CLIENT_BIZ__=String(name||'').trim();if(!state.settings.business&&window.__SYSTEM_PRO_CLIENT_BIZ__){state.settings.business=window.__SYSTEM_PRO_CLIENT_BIZ__;renderAll();}};
-$('saveSettings').addEventListener('click',()=>{let now=new Date().toISOString();state.settings.business=$('businessName').value.trim();state.settings.shopPhone=$('shopPhone').value.trim();state.settings.shopAddress=$('shopAddress').value.trim();state.settings.shopExtra=$('shopExtra').value.trim();state.settings.thanks=$('thanks').value;state.settings.updatedAt=now;save([{opId:'settings:app_settings',type:'UPDATE_SETTINGS',entityType:'settings',entityId:'app_settings',payload:state.settings,updatedAt:now}]);alert('Paramètres enregistrés.')});
+function renderSettingsReceiptPreview(){
+ const box=$('settingsReceiptPreview');
+ if(!box)return;
+ const sample={
+  number:'SP-EXEMPLE',
+  date:new Date().toLocaleString('fr-FR'),
+  type:'detail',
+  client:'Client Démo',
+  total:150,
+  paid:250,
+  balance:0,
+  change:100,
+  items:[{name:'Article exemple',qty:1,unitLabel:'unité(s)',price:150}]
+ };
+ box.innerHTML=receiptHTML(sample).replace(/<div class="actions">[\s\S]*?<\/div>$/,'');
+}
+function renderAll(){
+ hydrateHeaderIntoState();
+ renderCategoryOptions();renderProducts();renderSaleProducts();renderCart();renderHistory();renderDashboard();
+ const bizVal=(state.settings.business||'').trim()||(window.__SYSTEM_PRO_CLIENT_BIZ__||'');
+ if(document.activeElement!==$('businessName'))$('businessName').value=bizVal;
+ if($('shopSubtitle')&&document.activeElement!==$('shopSubtitle'))$('shopSubtitle').value=state.settings.shopSubtitle||'';
+ if(document.activeElement!==$('shopPhone'))$('shopPhone').value=state.settings.shopPhone||'';
+ if(document.activeElement!==$('shopAddress'))$('shopAddress').value=state.settings.shopAddress||'';
+ if(document.activeElement!==$('shopExtra'))$('shopExtra').value=state.settings.shopExtra||'';
+ if(document.activeElement!==$('thanks'))$('thanks').value=state.settings.thanks||'Merci pour votre confiance !';
+ renderSettingsReceiptPreview();
+}
+window.__SYSTEM_PRO_SET_BIZ_DEFAULT__=name=>{window.__SYSTEM_PRO_CLIENT_BIZ__=String(name||'').trim();if(!state.settings.business&&window.__SYSTEM_PRO_CLIENT_BIZ__){state.settings.business=window.__SYSTEM_PRO_CLIENT_BIZ__;writeOfflineHeaderBackup(state.settings);renderAll();}};
+function applyHeaderInputsToState(persistToDb){
+ let now=new Date().toISOString();
+ state.settings.business=$('businessName').value.trim();
+ if($('shopSubtitle'))state.settings.shopSubtitle=$('shopSubtitle').value.trim();
+ state.settings.shopPhone=$('shopPhone').value.trim();
+ state.settings.shopAddress=$('shopAddress').value.trim();
+ state.settings.shopExtra=$('shopExtra').value.trim();
+ state.settings.thanks=$('thanks').value.trim()||'Merci pour votre confiance !';
+ state.settings.updatedAt=now;
+ writeOfflineHeaderBackup(state.settings);
+ try{localStorage.setItem(KEY,JSON.stringify({products:state.products,sales:state.sales,settings:state.settings}))}catch(_){}
+ if(persistToDb){
+  save([{opId:'settings:app_settings',type:'UPDATE_SETTINGS',entityType:'settings',entityId:'app_settings',payload:state.settings,updatedAt:now}]);
+ }else{
+  if(dbCtrl)dbCtrl.persistState(state,[{opId:'settings:app_settings',type:'UPDATE_SETTINGS',entityType:'settings',entityId:'app_settings',payload:state.settings,updatedAt:now}]).catch(()=>{});
+  renderSettingsReceiptPreview();
+  syncCartBadgesAndLiveFiche();
+ }
+}
+['businessName','shopSubtitle','shopPhone','shopAddress','shopExtra','thanks'].forEach(id=>{
+ if($(id))$(id).addEventListener('input',()=>applyHeaderInputsToState(false));
+});
+if($('openHeaderConfigFromPosBtn'))$('openHeaderConfigFromPosBtn').addEventListener('click',()=>{page('backup');$('businessName')?.focus();});
+$('saveSettings').addEventListener('click',()=>{
+ applyHeaderInputsToState(true);
+ const msg=$('receiptHeaderSavedMsg');
+ if(msg){
+  msg.textContent='✅ En-tête de la fiche enregistré ! Il apparaîtra sur toutes vos fiches, même hors ligne.';
+  msg.classList.remove('hidden');
+  setTimeout(()=>msg.classList.add('hidden'),5000);
+ }
+});
 $('exportData').addEventListener('click',()=>{let blob=new Blob([JSON.stringify({products:state.products,sales:state.sales,settings:state.settings,exportedAt:new Date().toISOString(),version:'V40'},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='SYSTEM_PRO_SAUVEGARDE.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 $('importData').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.products)||!Array.isArray(x.sales))throw Error();const normalized=DB?DB.mergeStates({products:[],sales:[],deletedProducts:[],settings:x.settings},x):x;state={products:normalized.products,sales:normalized.sales,deletedProducts:normalized.deletedProducts||[],settings:normalized.settings||state.settings};save([{opId:'import:'+Date.now(),type:'BULK_IMPORT',entityType:'snapshot',entityId:'full',payload:{count:state.sales.length}}]);alert('Sauvegarde importée.')}catch(_){alert('Fichier invalide.')}};r.readAsText(f)});
 
@@ -687,7 +809,8 @@ setInterval(checkMidnightReset,15000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkMidnightReset()});
 window.__SYSTEM_PRO_DBCTRL__=dbCtrl;
 window.__SYSTEM_PRO_RESET_STATE__=(empty)=>{
- state=Object.assign({products:[],sales:[],deletedProducts:[],settings:{business:'',shopPhone:'',shopAddress:'',shopExtra:'',thanks:'Merci pour votre confiance !',lastType:'detail',customCategories:[],weekStartDay:null}},empty||{});
+ try{localStorage.removeItem(RECEIPT_HEADER_KEY);}catch(_){}
+ state=Object.assign({products:[],sales:[],deletedProducts:[],settings:{business:'',shopSubtitle:'',shopPhone:'',shopAddress:'',shopExtra:'',thanks:'Merci pour votre confiance !',lastType:'detail',customCategories:[],weekStartDay:null}},empty||{});
  cart=[];
  $('saleType').value=state.settings.lastType||'detail';
  renderAll();
