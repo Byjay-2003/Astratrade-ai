@@ -160,6 +160,73 @@ export async function fetchPlansDb() {
 /**
  * Load ONLY the authenticated client's profile, subscriptions, payments, and global PWA config.
  */
+export async function syncClientWorkspaceDb({ userId, localState, operations = [], mergeStatesFn }) {
+  const sb = await getSupabaseClient();
+  if (!sb || !userId) return { synced: false, remoteState: null };
+
+  const { data: existing, error: selErr } = await sb
+    .from("client_workspaces")
+    .select("*")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (selErr) {
+    const msg = String(selErr.message || "").toLowerCase();
+    if (selErr.code === "42P01" || selErr.code === "PGRST205" || msg.includes("client_workspaces")) {
+      return { synced: false, missingTable: true, remoteState: null };
+    }
+    throw selErr;
+  }
+
+  const remoteSnapshot = existing
+    ? {
+        products: Array.isArray(existing.products) ? existing.products : [],
+        sales: Array.isArray(existing.sales) ? existing.sales : [],
+        settings: existing.settings && typeof existing.settings === "object" ? existing.settings : {},
+        deletedProducts: Array.isArray(existing.deleted_products) ? existing.deleted_products : []
+      }
+    : { products: [], sales: [], settings: {}, deletedProducts: [] };
+
+  const merged = typeof mergeStatesFn === "function"
+    ? mergeStatesFn(localState || {}, remoteSnapshot)
+    : localState;
+
+  const existingOpIds = Array.isArray(existing?.processed_op_ids) ? existing.processed_op_ids : [];
+  const mergedOpIds = Array.from(
+    new Set([
+      ...existingOpIds,
+      ...(operations || []).map((o) => o && o.opId).filter(Boolean)
+    ])
+  ).slice(-2000);
+
+  const row = {
+    user_id: userId,
+    products: merged.products || [],
+    sales: (merged.sales || []).map((s) => ({ ...s, synced: true })),
+    settings: merged.settings || {},
+    deleted_products: merged.deletedProducts || [],
+    processed_op_ids: mergedOpIds,
+    updated_at: new Date().toISOString()
+  };
+
+  const { error: upErr } = await sb
+    .from("client_workspaces")
+    .upsert(row, { onConflict: "user_id" });
+
+  if (upErr) throw upErr;
+
+  return {
+    synced: true,
+    missingTable: false,
+    remoteState: {
+      products: row.products,
+      sales: row.sales,
+      settings: row.settings,
+      deletedProducts: row.deleted_products
+    }
+  };
+}
+
 export async function fetchClientBundle(user) {
   const sb = await getSupabaseClient();
   if (!sb || !user) return null;

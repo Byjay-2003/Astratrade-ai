@@ -478,15 +478,24 @@ function renderSyncStatus(info){
  const pill=$('netStatusPill'),title=$('syncDetailTitle'),meta=$('syncDetailMeta');
  if(!pill)return;
  const s=info||{online:navigator.onLine,engine:dbCtrl?'IndexedDB':'localStorage',pendingCount:0,localSyncedCount:0,productCount:state.products.length,saleCount:state.sales.length};
+ const cloudReady=Boolean(window.__SYSTEM_PRO_CLOUD_READY__);
+ const cloudMissing=Boolean(window.__SYSTEM_PRO_CLOUD_MISSING__);
  pill.className='net-pill'+(s.syncing?' syncing':!s.online?' offline':'');
  if(s.syncing){pill.textContent='Synchronisation…'}
  else if(!s.online){pill.textContent='Hors ligne • Local OK'+(s.pendingCount?` (${s.pendingCount})`:'')}
  else if(s.pendingCount>0){pill.textContent=`En ligne • ${s.pendingCount} en attente`}
+ else if(cloudReady){pill.textContent='En ligne • Compte synchronisé'}
  else{pill.textContent=`En ligne • ${s.engine||'IndexedDB'}`}
- if(title)title.textContent=s.online?'Connexion active — Synchronisation automatique':'Mode hors ligne — Sauvegarde locale protégée';
+ if(title){
+  if(!s.online)title.textContent='Mode hors ligne — Sauvegarde locale protégée';
+  else if(cloudMissing)title.textContent='Migration SQL requise pour la synchro multi-appareils';
+  else if(cloudReady)title.textContent='Compte synchronisé sur le cloud (multi-appareils actif)';
+  else title.textContent='Connexion active — Synchronisation automatique';
+ }
  if(meta){
   const last=s.lastSyncedAt?new Date(s.lastSyncedAt).toLocaleString('fr-FR'):'Jamais';
-  meta.textContent=`Moteur : ${s.engine} • ${state.products.length} produits • ${state.sales.length} ventes • En attente : ${s.pendingCount||0} • Dernière vérif : ${last}`;
+  const cloudNote=cloudMissing?' • Table SQL client_workspaces manquante':cloudReady?' • Cloud actif':'';
+  meta.textContent=`Moteur : ${s.engine}${cloudNote} • ${state.products.length} produits • ${state.sales.length} ventes • En attente : ${s.pendingCount||0} • Dernière vérif : ${last}`;
  }
 }
 const triggerManualSync=()=>{if(dbCtrl)dbCtrl.flushSync().then(renderSyncStatus).catch(()=>{})};
@@ -507,6 +516,15 @@ scheduleNextMidnight();
 setInterval(checkMidnightReset,15000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkMidnightReset()});
 window.__SYSTEM_PRO_DBCTRL__=dbCtrl;
+window.__SYSTEM_PRO_RESET_STATE__=(empty)=>{
+ state=Object.assign({products:[],sales:[],deletedProducts:[],settings:{business:'',shopPhone:'',shopAddress:'',shopExtra:'',thanks:'Merci pour votre confiance !',lastType:'detail',customCategories:[],weekStartDay:null}},empty||{});
+ cart=[];
+ $('saleType').value=state.settings.lastType||'detail';
+ renderAll();
+ updateTotals();
+ renderSyncStatus();
+};
+window.__SYSTEM_PRO_RENDER_SYNC__=renderSyncStatus;
 if(dbCtrl){
  dbCtrl.onStatus(renderSyncStatus);
  dbCtrl.onExternalStateChange(fresh=>{
@@ -533,11 +551,52 @@ import {
   getAuthContext,
   fetchClientBundle,
   submitClientPaymentDb,
+  syncClientWorkspaceDb,
   signOutUser
 } from "./js/supabase-client.js";
 
 const CLIENT_CACHE_KEY = "system_pro_client_cache_v1";
+const OWNER_UID_KEY = "system_pro_owner_uid_v1";
 const ADMIN_CFG_KEY = "system_pro_admin_config_v1";
+
+let cloudWorkspaceAttachedFor = null;
+async function attachCloudWorkspaceSync(userId) {
+  if (!userId || cloudWorkspaceAttachedFor === userId) return;
+  cloudWorkspaceAttachedFor = userId;
+  const dbCtrl = window.__SYSTEM_PRO_DBCTRL__;
+  let prevOwner = "";
+  try { prevOwner = localStorage.getItem(OWNER_UID_KEY) || ""; } catch (_) {}
+  if (!prevOwner && dbCtrl && typeof dbCtrl.readMeta === "function") {
+    try { prevOwner = (await dbCtrl.readMeta("ownerUid")) || ""; } catch (_) {}
+  }
+  if (prevOwner && prevOwner !== userId && dbCtrl && typeof dbCtrl.clearWorkspaceForAccountSwitch === "function") {
+    const empty = await dbCtrl.clearWorkspaceForAccountSwitch();
+    if (typeof window.__SYSTEM_PRO_RESET_STATE__ === "function") window.__SYSTEM_PRO_RESET_STATE__(empty);
+  }
+  try { localStorage.setItem(OWNER_UID_KEY, userId); } catch (_) {}
+  if (dbCtrl && typeof dbCtrl.saveMeta === "function") {
+    try { await dbCtrl.saveMeta("ownerUid", userId); } catch (_) {}
+  }
+  if (dbCtrl && typeof dbCtrl.setRemoteAdapter === "function") {
+    dbCtrl.setRemoteAdapter({
+      pushAndPull: async ({ operations, localState }) => {
+        const res = await syncClientWorkspaceDb({
+          userId,
+          localState,
+          operations,
+          mergeStatesFn: window.SystemProDB?.mergeStates
+        });
+        window.__SYSTEM_PRO_CLOUD_MISSING__ = Boolean(res?.missingTable);
+        window.__SYSTEM_PRO_CLOUD_READY__ = Boolean(res?.synced && !res?.missingTable);
+        return res;
+      }
+    });
+    const status = await dbCtrl.flushSync().catch(() => null);
+    if (status && typeof window.__SYSTEM_PRO_RENDER_SYNC__ === "function") {
+      window.__SYSTEM_PRO_RENDER_SYNC__(status);
+    }
+  }
+}
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
 
@@ -562,12 +621,18 @@ function statusMeta(rawStatus, expiresAt) {
   return map[effective] || map.inactive;
 }
 
-function formatRemainingTime(rawStatus, expiresAt) {
+function formatRemainingTime(rawStatus, expiresAt, startedAt, planKey) {
   const st = statusMeta(rawStatus, expiresAt);
   if (st.key !== "active") return st.label;
   if (!expiresAt) return "Actif (Illimité)";
-  const diff = new Date(expiresAt).getTime() - Date.now();
-  if (diff <= 0) return "Expiré";
+  const expMs = new Date(expiresAt).getTime();
+  if (!Number.isFinite(expMs)) return "Actif";
+  const rawDiff = expMs - Date.now();
+  if (rawDiff <= 0) return "Expiré";
+  const maxDurationMs = (planKey === "annual" ? 365 : 30) * 86400000;
+  const startMs = startedAt ? new Date(startedAt).getTime() : 0;
+  const capMs = startMs > 0 && expMs > startMs ? Math.min(maxDurationMs, expMs - startMs) : maxDurationMs;
+  const diff = Math.min(capMs, rawDiff);
   const days = Math.floor(diff / 86400000);
   const hours = Math.floor((diff % 86400000) / 3600000);
   const mins = Math.floor((diff % 3600000) / 60000);
@@ -749,7 +814,7 @@ function renderClientAccount(bundle, user) {
   $("accPlan").textContent = rec.planLabel || "Aucun plan";
   $("accAmount").textContent = rec.amountLabel || "—";
   $("accExpiry").textContent = rec.expiresAt ? new Date(rec.expiresAt).toLocaleDateString("fr-FR") : "—";
-  const remText = formatRemainingTime(rec.status, rec.expiresAt);
+  const remText = formatRemainingTime(rec.status, rec.expiresAt, rec.startedAt, rec.planKey);
   if ($("accRemaining")) $("accRemaining").textContent = remText;
   if ($("dSubRemaining")) $("dSubRemaining").textContent = remText;
 
@@ -821,6 +886,7 @@ async function verifyClientSession() {
       return;
     }
     currentCtx = ctx;
+    await attachCloudWorkspaceSync(ctx.user.id);
     const bundle = await withTimeout(fetchClientBundle(ctx.user), 5000);
     await writeOfflineClientCache({
       user: { id: ctx.user.id, email: ctx.user.email, user_metadata: ctx.user.user_metadata },
@@ -832,6 +898,7 @@ async function verifyClientSession() {
     const cached = await readOfflineClientCache();
     if (cached && cached.user) {
       currentCtx = { user: cached.user, isAdmin: false };
+      await attachCloudWorkspaceSync(cached.user.id);
       renderClientAccount(cached.bundle, cached.user);
       return;
     }
@@ -842,7 +909,7 @@ async function verifyClientSession() {
 setInterval(() => {
   if (!currentBundle?.clientRecord || !currentCtx?.user) return;
   const rec = currentBundle.clientRecord;
-  const rem = formatRemainingTime(rec.status, rec.expiresAt);
+  const rem = formatRemainingTime(rec.status, rec.expiresAt, rec.startedAt, rec.planKey);
   if ($("dSubRemaining")) $("dSubRemaining").textContent = rem;
   if ($("accRemaining")) $("accRemaining").textContent = rem;
   if (rec.status === "active" && rec.expiresAt && new Date(rec.expiresAt).getTime() <= Date.now()) {

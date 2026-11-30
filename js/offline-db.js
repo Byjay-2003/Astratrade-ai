@@ -647,6 +647,11 @@
             }
           });
 
+          if (remoteResult && remoteResult.missingTable) {
+            await emitStatus();
+            return { ok: true, mode: 'local_only_missing_table', missingTable: true, synced: 0 };
+          }
+
           if (opsToSend.length) {
             await markOperationsProcessed(db, opsToSend, 'synced');
           }
@@ -770,6 +775,27 @@
         const tx = db.transaction('meta', 'readonly');
         const row = await reqToPromise(tx.objectStore('meta').get(String(key)));
         return row ? row.value : null;
+      },
+      clearWorkspaceForAccountSwitch: async function () {
+        const empty = {
+          products: [],
+          sales: [],
+          deletedProducts: [],
+          settings: normalizeSettings(null)
+        };
+        writeLegacyMirror(empty);
+        if (hasIndexedDB() || opts.indexedDB) {
+          const db = await getDb();
+          const tx = db.transaction(['products', 'sales', 'settings', 'syncQueue', 'deletedProducts'], 'readwrite');
+          tx.objectStore('products').clear();
+          tx.objectStore('sales').clear();
+          tx.objectStore('settings').clear();
+          tx.objectStore('syncQueue').clear();
+          tx.objectStore('deletedProducts').clear();
+          await txDone(tx);
+        }
+        await emitStatus();
+        return empty;
       }
     };
   }
