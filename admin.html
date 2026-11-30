@@ -427,19 +427,15 @@ function generateUniquePromoCode(name, usedCodes = []) {
   const letters = String(name || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9]/g, "")
+    .replace(/[^a-zA-Z]/g, "")
     .toUpperCase();
-  const prefix = (letters.slice(0, 4) || "PRO").padEnd(3, "X");
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  for (let attempt = 0; attempt < 25; attempt++) {
-    let suffix = "";
-    for (let i = 0; i < 4; i++) {
-      suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
-    }
-    const candidate = `SP-${prefix}-${suffix}`;
+  const prefix = (letters + "PRO").slice(0, 3);
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const digits = String(Math.floor(1000 + Math.random() * 9000));
+    const candidate = `${prefix}-${digits}`;
     if (!used.has(candidate)) return candidate;
   }
-  return `SP-${prefix}-${Date.now().toString(36).toUpperCase().slice(-4)}`;
+  return `${prefix}-${String(Date.now()).slice(-4)}`;
 }
 
 function statusMeta(rawStatus, expiresAt) {
@@ -449,7 +445,7 @@ function statusMeta(rawStatus, expiresAt) {
   const map = {
     active: { label: "Actif", cls: "st-active", key: "active" },
     pending: { label: "En attente", cls: "st-pending", key: "pending" },
-    verified: { label: "Paiement vérifié", cls: "st-active", key: "verified" },
+    verified: { label: "Paiement vérifié", cls: "st-pending", key: "verified" },
     expired: { label: "Expiré", cls: "st-expired", key: "expired" },
     cut: { label: "Suspendu", cls: "st-cut", key: "cut" },
     rejected: { label: "Refusé", cls: "st-rejected", key: "rejected" },

@@ -329,19 +329,19 @@ function saveProduct(){
  clearProduct();save([{opId:'upsert_prod:'+p.id,type:'UPSERT_PRODUCT',entityType:'product',entityId:p.id,payload:p,updatedAt:now}]);alert('Produit enregistré. Code : '+p.code);
 }
 function editProduct(id){let p=state.products.find(x=>x.id===id);if(!p)return;renderCategoryOptions(p.category);$('pId').value=p.id;$('pName').value=p.name;$('pCode').value=p.code;$('pCategory').value=p.category;$('pCaseCost').value=p.caseCost;$('pPerCase').value=p.perCase;$('pCasePrice').value=p.casePrice;$('pUnitPrice').value=p.unitPrice;$('pCases').value=0;$('pMin').value=p.min;previewCost();page('products');window.scrollTo(0,0)}
-function deleteProduct(id){if(!confirm('Supprimer ce produit ?'))return;let now=new Date().toISOString();state.products=state.products.filter(p=>p.id!==id);state.deletedProducts=(state.deletedProducts||[]).filter(d=>d.id!==id);state.deletedProducts.push({id,deletedAt:now});save([{opId:'del_prod:'+id+':'+Date.now(),type:'DELETE_PRODUCT',entityType:'product',entityId:id,payload:{id,deletedAt:now},updatedAt:now}])}
+function deleteProduct(id){if(!confirm('Supprimer ce produit ?'))return;let now=new Date().toISOString();state.products=state.products.filter(p=>p.id!==id);cart=cart.filter(l=>l.productId!==id);state.deletedProducts=(state.deletedProducts||[]).filter(d=>d.id!==id);state.deletedProducts.push({id,deletedAt:now});save([{opId:'del_prod:'+id+':'+Date.now(),type:'DELETE_PRODUCT',entityType:'product',entityId:id,payload:{id,deletedAt:now},updatedAt:now}])}
 function renderProducts(){let q=$('searchProduct').value.toLowerCase();$('productTable').innerHTML=state.products.filter(p=>(p.name+' '+p.code+' '+p.category).toLowerCase().includes(q)).map(p=>`<tr><td>${esc(p.name)}<br><small>${esc(p.category)}</small></td><td>${esc(p.code)}</td><td>${money(p.caseCost)}</td><td>${money(p.casePrice)}</td><td>${money(p.unitPrice)}</td><td>${p.stock}${p.stock<=p.min?' ⚠️':''}</td><td><button data-edit="${p.id}">Modifier</button> <button class="danger" data-delete="${p.id}">Supprimer</button></td></tr>`).join('')||'<tr><td colspan="7">Aucun produit enregistré.</td></tr>'}
 $('productTable').addEventListener('click',e=>{let ed=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');if(ed)editProduct(ed.dataset.edit);if(del)deleteProduct(del.dataset.delete)});
 $('saveProduct').addEventListener('click',saveProduct);$('clearProduct').addEventListener('click',clearProduct);$('searchProduct').addEventListener('input',renderProducts);
 function renderSaleProducts(){let type=$('saleType').value;$('saleProducts').innerHTML=state.products.map(p=>`<button class="product-card" data-add="${p.id}" ${p.stock<=0?'disabled':''}><span class="pill">${esc(p.category)}</span><strong>${esc(p.name)}</strong><small>${type==='gros'?'Caisse : '+money(p.casePrice)+' ('+p.perCase+' unités)':'Unité : '+money(p.unitPrice)}</small><br><small>Stock : ${p.stock} unités</small></button>`).join('')||'<p class="muted">Ajoutez d’abord des produits dans l’inventaire.</p>'}
 $('saleProducts').addEventListener('click',e=>{let b=e.target.closest('[data-add]');if(b)addToCart(b.dataset.add)});
 $('saleType').value=state.settings.lastType;$('saleType').addEventListener('change',()=>{state.settings.lastType=$('saleType').value;state.settings.updatedAt=new Date().toISOString();save([{opId:'settings:app_settings',type:'UPDATE_SETTINGS',entityType:'settings',entityId:'app_settings',payload:state.settings}]);renderSaleProducts();renderCart()});
-function addToCart(id){let p=state.products.find(x=>x.id===id);if(!p)return;let line=cart.find(x=>x.productId===id);if(!line){line={productId:id,qty:1,mode:$('saleType').value};cart.push(line)}else line.qty++;renderCart()}
-function lineUnitCount(l){let p=state.products.find(x=>x.id===l.productId);return l.mode==='gros'?p.perCase:1}
-function linePrice(l){let p=state.products.find(x=>x.id===l.productId);return l.mode==='gros'?p.casePrice:p.unitPrice}
+function addToCart(id){let p=state.products.find(x=>x.id===id);if(!p)return;let m=$('saleType').value;let line=cart.find(x=>x.productId===id&&x.mode===m);if(!line){line={productId:id,qty:1,mode:m};cart.push(line)}else line.qty++;renderCart()}
+function lineUnitCount(l){let p=state.products.find(x=>x.id===l.productId);if(!p)return 0;return l.mode==='gros'?p.perCase:1}
+function linePrice(l){let p=state.products.find(x=>x.id===l.productId);if(!p)return 0;return l.mode==='gros'?p.casePrice:p.unitPrice}
 function lineTotal(l){return l.qty*linePrice(l)}
-function renderCart(){ $('cart').innerHTML=cart.map((l,i)=>{let p=state.products.find(x=>x.id===l.productId);if(!p)return'';return `<div class="cartline"><div class="line-name"><b>${esc(p.name)}</b><br><small>${l.mode==='gros'?'En gros — caisse':'En détail — unité'} • ${money(linePrice(l))} / ${l.mode==='gros'?'caisse':'unité'}</small></div><div><label>Qté ${l.mode==='gros'?'(caisse)':'(unité)'}</label><div class="qty-row"><button type="button" data-qstep="-1" data-idx="${i}">−</button><input type="number" min="1" step="1" value="${l.qty}" data-qty="${i}"><button type="button" data-qstep="1" data-idx="${i}">+</button></div></div><div><label>Sous-total</label><b>${money(lineTotal(l))}</b></div><button class="danger" data-remove="${i}">Retirer</button></div>`}).join('')||'<p class="muted">Aucun produit sélectionné.</p>';updateTotals()}
-$('cart').addEventListener('input',e=>{let el=e.target.closest('[data-qty]');if(el){cart[+el.dataset.qty].qty=Math.max(1,Math.floor(+el.value||1));updateTotals()}});
+function renderCart(){cart=cart.filter(l=>state.products.some(x=>x.id===l.productId));$('cart').innerHTML=cart.map((l,i)=>{let p=state.products.find(x=>x.id===l.productId);return `<div class="cartline"><div class="line-name"><b>${esc(p.name)}</b><br><small>${l.mode==='gros'?'En gros — caisse':'En détail — unité'} • ${money(linePrice(l))} / ${l.mode==='gros'?'caisse':'unité'}</small></div><div><label>Qté ${l.mode==='gros'?'(caisse)':'(unité)'}</label><div class="qty-row"><button type="button" data-qstep="-1" data-idx="${i}">−</button><input type="number" min="1" step="1" value="${l.qty}" data-qty="${i}"><button type="button" data-qstep="1" data-idx="${i}">+</button></div></div><div><label>Sous-total</label><b data-linesub="${i}">${money(lineTotal(l))}</b></div><button class="danger" data-remove="${i}">Retirer</button></div>`}).join('')||'<p class="muted">Aucun produit sélectionné.</p>';updateTotals()}
+$('cart').addEventListener('input',e=>{let el=e.target.closest('[data-qty]');if(el){let idx=+el.dataset.qty;cart[idx].qty=Math.max(1,Math.floor(+el.value||1));const subEl=document.querySelector(`[data-linesub="${idx}"]`);if(subEl)subEl.textContent=money(lineTotal(cart[idx]));updateTotals()}});
 $('cart').addEventListener('click',e=>{let step=e.target.closest('[data-qstep]');if(step){let i=+step.dataset.idx,d=+step.dataset.qstep;if(cart[i]){cart[i].qty=Math.max(1,cart[i].qty+d);renderCart();}return;}let el=e.target.closest('[data-remove]');if(el){cart.splice(+el.dataset.remove,1);renderCart()}});
 function total(){return cart.reduce((a,l)=>a+lineTotal(l),0)}
 function updateTotals(){let t=total(),paid=+$('amountPaid').value||0;$('saleTotal').textContent=money(t);$('saleBalance').textContent=paid>=t?'À rendre : '+money(paid-t):'Reste dû : '+money(t-paid)}
@@ -355,7 +355,7 @@ function finishSale(){
  let items=cart.map(l=>{let p=state.products.find(x=>x.id===l.productId),units=l.qty*lineUnitCount(l);p.stock=Math.max(0,p.stock-units);p.updatedAt=now;p.version=(p.version||1)+1;touchedProducts.push(p);return {productId:p.id,name:p.name,qty:l.qty,unitLabel:l.mode==='gros'?'caisse(s)':'unité(s)',units,price:linePrice(l),cost:l.mode==='gros'?p.caseCost:unitCost(p),mode:l.mode}});
  let sid=uid(),snum='SP-'+Date.now().toString().slice(-8);
  let sale={id:sid,number:snum,opId:'sale:'+sid+':'+snum,synced:false,createdAt:now,date:new Date().toLocaleString('fr-FR'),client:$('client').value.trim(),type:$('saleType').value,total:totalAmount,paid,balance:Math.max(0,totalAmount-paid),change:Math.max(0,paid-totalAmount),items};
- state.sales.unshift(sale);state.settings.lastType=$('saleType').value;state.settings.updatedAt=now;
+ state.sales.unshift(sale);state.settings.lastType=$('saleType').value;if(!Number.isInteger(state.settings.weekStartDay))state.settings.weekStartDay=new Date().getDay();state.settings.updatedAt=now;
  const ops=[{opId:sale.opId,type:'CREATE_SALE',entityType:'sale',entityId:sale.id,payload:sale,updatedAt:now}];
  touchedProducts.forEach(p=>ops.push({opId:'upsert_prod:'+p.id,type:'UPSERT_PRODUCT',entityType:'product',entityId:p.id,payload:p,updatedAt:now}));
  save(ops);cart=[];$('client').value='';$('amountPaid').value=0;renderAll();$('receiptArea').innerHTML=receiptHTML(sale);page('sales');
@@ -455,12 +455,13 @@ function exportCSV(){
 function printPDFReport(){
  renderDashboard();
  const original=document.title;document.title='SYSTEM PRO - Rapport de gestion';
+ const bizTitle=(state.settings.business||'').trim()||(window.__SYSTEM_PRO_CLIENT_BIZ__||'Mon Commerce');
  const report=`<div id="pdfReport" style="background:white;color:#111;padding:24px;font-family:Arial">
- <h1>${esc(state.settings.business)}</h1><h2>Rapport de gestion</h2><p>Généré le ${new Date().toLocaleString('fr-FR')}</p>
+ <h1>${esc(bizTitle)}</h1><h2>Rapport de gestion</h2><p>Généré le ${new Date().toLocaleString('fr-FR')}</p>
  <h3>Indicateurs</h3><p>Chiffre d'affaires : ${$('dRevenue').textContent}<br>Bénéfice réalisé estimé : ${$('dProfit').textContent}<br>Total achats marchandises : ${$('dPurchases').textContent}<br>Rentabilité / capital : ${$('dRoi').textContent}<br>Revenu du jour : ${$('dToday').textContent}<br>Valeur du stock : ${$('dStock').textContent}</p>
  <h3>Ventes enregistrées</h3><table style="width:100%;border-collapse:collapse;color:#111"><tr><th>Reçu</th><th>Date</th><th>Client</th><th>Total</th><th>Payé</th><th>Solde</th></tr>
  ${state.sales.map(s=>`<tr><td>${esc(s.number)}</td><td>${esc(s.date)}</td><td>${esc(s.client||'—')}</td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(s.balance)}</td></tr>`).join('')}</table>
- <p style="margin-top:24px">Aperçu des 7 derniers jours : ${Array.from($('weekBars').children).map((el,i)=>`${el.querySelector('small').textContent}: ${el.querySelector('b').textContent}`).join(' | ')}</p></div>`;
+ <p style="margin-top:24px">Cycle 7 jours : ${Array.from($('weekBars').children).map((el,i)=>`${el.querySelector('small').textContent}: ${el.querySelector('b').textContent}`).join(' | ')}</p></div>`;
  const win=window.open('','_blank');if(!win){alert('Autorisez les fenêtres contextuelles pour créer le rapport PDF.');return}
  win.document.write('<html><head><title>Rapport SYSTEM PRO</title><style>body{font:14px Arial;padding:20px}table{border-collapse:collapse}td,th{border:1px solid #aaa;padding:6px;text-align:left}h1{color:#0e67be}@media print{button{display:none}}</style></head><body>'+report+'<script>window.onload=()=>window.print();<\/script></body></html>');win.document.close();document.title=original;
 }
@@ -874,6 +875,12 @@ $("requestSubBtn").addEventListener("click", async () => {
   try {
     const plans = getLivePlans(currentBundle);
     const chosen = selectedPlanKey;
+    const curSt = currentBundle?.clientRecord ? statusMeta(currentBundle.clientRecord.status, currentBundle.clientRecord.expiresAt).key : "inactive";
+    if (curSt === "pending" && currentBundle?.clientRecord?.planKey === chosen) {
+      showSubMsg("Une demande est déjà en attente pour cette formule. Cliquez sur le bouton WhatsApp ci-dessous pour finaliser avec l'administrateur.", "ok");
+      $("whatsappBox").scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     const txRef = $("subRefInput").value.trim();
     const rec = currentBundle?.clientRecord || {
       id: currentCtx.user.id,

@@ -107,7 +107,7 @@ input{width:100%;padding:12px;border-radius:8px;border:1px solid #596170;backgro
       <label for="signupPass">Mot de passe (min. 6 caractères)</label>
       <input id="signupPass" type="password" autocomplete="new-password" minlength="6" placeholder="Créer un mot de passe" required>
       <label for="signupPromo">Code promo (facultatif)</label>
-      <input id="signupPromo" type="text" autocomplete="off" placeholder="Ex. SP-JEAN24 (optionnel)" style="text-transform:uppercase">
+      <input id="signupPromo" type="text" autocomplete="off" maxlength="12" placeholder="Ex. JEA-4829 (optionnel)" style="text-transform:uppercase">
       <div style="margin-top:14px">
         <button type="submit" id="signupBtn">Créer mon compte</button>
       </div>
@@ -169,6 +169,13 @@ function routeByRole(user, isAdmin) {
   }
 }
 
+function withTimeout(promise, ms = 5000) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))
+  ]);
+}
+
 async function checkInitialSession() {
   updateNetworkUI();
 
@@ -186,12 +193,20 @@ async function checkInitialSession() {
   }
 
   try {
-    const ctx = await getAuthContext();
+    const ctx = await withTimeout(getAuthContext(), 5000);
     if (ctx.user) {
       routeByRole(ctx.user, ctx.isAdmin);
       return;
     }
-  } catch (_) {}
+  } catch (_) {
+    try {
+      const cached = JSON.parse(localStorage.getItem(CLIENT_CACHE_KEY) || "null");
+      if (cached && cached.user) {
+        window.location.replace("./client.html");
+        return;
+      }
+    } catch (_) {}
+  }
 
   $("bootCard").classList.add("hidden");
   $("authCard").classList.remove("hidden");
