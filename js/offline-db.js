@@ -14,6 +14,10 @@
     shopExtra: '',
     thanks: 'Merci pour votre confiance !',
     lastType: 'detail',
+    paperFormat: '58mm',
+    printerMode: 'auto',
+    autoPrint: false,
+    printerName: '',
     customCategories: [],
     weekStartDay: null,
     updatedAt: ''
@@ -54,6 +58,10 @@
     s.shopExtra = String(s.shopExtra || '').trim();
     s.thanks = String(s.thanks || DEFAULT_SETTINGS.thanks);
     s.lastType = s.lastType === 'gros' ? 'gros' : 'detail';
+    s.paperFormat = ['58mm', '80mm', 'a4'].includes(s.paperFormat) ? s.paperFormat : '58mm';
+    s.printerMode = ['auto', 'bluetooth', 'usb', 'rawbt', 'system'].includes(s.printerMode) ? s.printerMode : 'auto';
+    s.autoPrint = Boolean(s.autoPrint);
+    s.printerName = String(s.printerName || '').trim();
     const rawCats = Array.isArray(s.customCategories) ? s.customCategories : [];
     const catSeen = new Set();
     s.customCategories = [];
