@@ -14,9 +14,24 @@ const esbuild = require('esbuild');
 const root = path.resolve(__dirname, '..');
 const outDir = path.join(root, 'legacy');
 const TARGET = ['chrome55'];
-const SUPABASE_NEEDLE = 'const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");';
+const SUPABASE_NEEDLE = 'const createClient = await loadSupabaseCreateClient();';
 
 fs.mkdirSync(outDir, { recursive: true });
+
+// Génère aussi le bundle local ESM du SDK Supabase pour éviter toute dépendance au CDN esm.sh
+esbuild.buildSync({
+  stdin: {
+    contents: 'export { createClient } from "@supabase/supabase-js";',
+    resolveDir: __dirname,
+    loader: 'js'
+  },
+  bundle: true,
+  format: 'esm',
+  minify: true,
+  target: ['es2020'],
+  outfile: path.join(root, 'js', 'supabase-sdk.mjs')
+});
+console.log('OK js/supabase-sdk.mjs (SDK Supabase local)');
 
 const legacySupabasePlugin = {
   name: 'legacy-supabase',

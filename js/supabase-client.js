@@ -16,6 +16,41 @@ function normalizeSupabaseUrl(raw) {
     .replace(/\/+$/, "");
 }
 
+async function loadSupabaseCreateClient() {
+  try {
+    const mod = await import("./supabase-sdk.mjs");
+    if (mod && typeof mod.createClient === "function") return mod.createClient;
+  } catch (_) {}
+  const mod = await import("https://esm.sh/@supabase/supabase-js@2");
+  return mod.createClient;
+}
+
+function isNetworkFetchError(err) {
+  const msg = String(err?.message || err || "").toLowerCase();
+  return msg.includes("failed to fetch") || msg.includes("load failed") || msg.includes("networkerror") || msg.includes("network request failed");
+}
+
+function friendlyAuthError(err, fallback) {
+  const raw = String(err?.message || err || "").trim();
+  const low = raw.toLowerCase();
+  if (isNetworkFetchError(err)) {
+    return new Error("Impossible de joindre le serveur d’inscription (réseau/pare-feu). Vérifiez votre connexion Internet puis réessayez.");
+  }
+  if (low.includes("already registered") || low.includes("already exists")) {
+    return new Error("Un compte existe déjà avec cette adresse e-mail. Essayez de vous connecter.");
+  }
+  if (low.includes("rate limit") || low.includes("too many requests")) {
+    return new Error("Trop de tentatives en peu de temps. Patientez une minute puis réessayez.");
+  }
+  if (low.includes("invalid login credentials")) {
+    return new Error("E-mail ou mot de passe incorrect.");
+  }
+  if (low.includes("email not confirmed")) {
+    return new Error("Veuillez confirmer votre adresse e-mail avant de vous connecter.");
+  }
+  return new Error(raw || fallback || "Opération impossible.");
+}
+
 /**
  * Lazily initialize the browser Supabase client only when public keys are configured.
  */
@@ -24,7 +59,7 @@ export async function getSupabaseClient() {
   if (clientInstance) return clientInstance;
 
   const baseUrl = normalizeSupabaseUrl(APP_CONFIG.SUPABASE_URL);
-  const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+  const createClient = await loadSupabaseCreateClient();
   clientInstance = createClient(baseUrl, APP_CONFIG.SUPABASE_ANON_KEY, {
     auth: {
       persistSession: true,
@@ -63,13 +98,33 @@ export async function getAuthContext() {
 export async function signInWithPassword(email, password) {
   const sb = await getSupabaseClient();
   if (!sb) throw new Error("Supabase non configuré");
-  const { data, error } = await sb.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-  const user = data.user;
-  return {
-    user,
-    isAdmin: user?.app_metadata?.role === "admin"
-  };
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        if (attempt === 0 && isNetworkFetchError(error)) {
+          lastErr = error;
+          await new Promise((r) => setTimeout(r, 900));
+          continue;
+        }
+        throw friendlyAuthError(error, "E-mail ou mot de passe incorrect.");
+      }
+      const user = data.user;
+      return {
+        user,
+        isAdmin: user?.app_metadata?.role === "admin"
+      };
+    } catch (err) {
+      if (attempt === 0 && isNetworkFetchError(err)) {
+        lastErr = err;
+        await new Promise((r) => setTimeout(r, 900));
+        continue;
+      }
+      throw friendlyAuthError(err, "E-mail ou mot de passe incorrect.");
+    }
+  }
+  throw friendlyAuthError(lastErr, "Connexion impossible.");
 }
 
 export async function signUpWithEmail(fullName, email, password, promoCode = "") {
@@ -82,19 +137,40 @@ export async function signUpWithEmail(fullName, email, password, promoCode = "")
   if (cleanPromo) {
     metadata.promo_code = cleanPromo;
   }
-  const { data, error } = await sb.auth.signUp({
-    email,
-    password,
-    options: {
-      data: metadata
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { data, error } = await sb.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: APP_CONFIG.PUBLIC_URL,
+          data: metadata
+        }
+      });
+      if (error) {
+        if (attempt === 0 && isNetworkFetchError(error)) {
+          lastErr = error;
+          await new Promise((r) => setTimeout(r, 900));
+          continue;
+        }
+        throw friendlyAuthError(error, "Impossible de créer le compte.");
+      }
+      return {
+        user: data.user,
+        session: data.session,
+        needsEmailConfirm: Boolean(data.user && !data.session)
+      };
+    } catch (err) {
+      if (attempt === 0 && isNetworkFetchError(err)) {
+        lastErr = err;
+        await new Promise((r) => setTimeout(r, 900));
+        continue;
+      }
+      throw friendlyAuthError(err, "Impossible de créer le compte.");
     }
-  });
-  if (error) throw error;
-  return {
-    user: data.user,
-    session: data.session,
-    needsEmailConfirm: Boolean(data.user && !data.session)
-  };
+  }
+  throw friendlyAuthError(lastErr, "Impossible de créer le compte.");
 }
 
 export async function signOutUser() {
