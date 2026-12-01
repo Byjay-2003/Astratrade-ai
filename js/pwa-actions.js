@@ -30,7 +30,7 @@
       .pwa-install-btn.installed{background:#1d3b2b;color:#6ef0a6;border-color:#2d6f4b}
       .pwa-share-btn{background:#242e3d;color:#f7f7f7}
       .pwa-thanks-btn{background:linear-gradient(135deg,#3a2e12,#261e0b);color:#f0c52e;border-color:#806620}
-      .sp-pwa-backdrop{position:fixed;inset:0;background:rgba(6,10,16,.78);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999}
+      .sp-pwa-backdrop{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(6,10,16,.78);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999}
       .sp-pwa-backdrop.hidden{display:none!important}
       .sp-pwa-dialog{width:100%;max-width:440px;background:#161d28;border:1px solid #3a414d;border-radius:15px;padding:18px;color:#f7f7f7;box-shadow:0 20px 50px rgba(0,0,0,.6)}
       .sp-pwa-row{display:flex;gap:8px;align-items:center;margin-top:10px}

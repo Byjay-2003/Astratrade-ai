@@ -1,0 +1,1698 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><script src="./legacy/polyfills.js"></script>
+<!--SP-COMPAT--><script>(function() {
+  var p = location.pathname;
+  var legacy = p.indexOf("-legacy") >= 0;
+  try {
+    new Function("var o={};return o?.a??1");
+  } catch (e) {
+    if (!legacy && !/[?&]modern=1/.test(location.search)) {
+      p = /\/$/.test(p) ? p + "index" : p.replace(/\.html$/, "");
+      location.replace(p + "-legacy.html" + location.search + location.hash);
+      return;
+    }
+  }
+  if (legacy || /[?&]diag=1/.test(location.search)) {
+    window.addEventListener("error", function(ev) {
+      try {
+        var d = document.getElementById("spDiag");
+        if (!d) {
+          d = document.createElement("div");
+          d.id = "spDiag";
+          d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#3a1d20;color:#ffb0b0;font:12px monospace;padding:6px 8px;max-height:30%;overflow:auto";
+          (document.body || document.documentElement).appendChild(d);
+        }
+        d.textContent = "Erreur : " + (ev.message || "inconnue") + " (" + String(ev.filename || "").split("/").pop() + ":" + (ev.lineno || "") + ")";
+      } catch (_) {
+      }
+    });
+  }
+})();
+</script><!--/SP-COMPAT--><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1118">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SYSTEM PRO">
+<title>SYSTEM PRO — Espace Business Client</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icons/icon-192.png">
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<style>
+:root{--bg:#0d1118;--panel:#161d28;--panel2:#1f2836;--brand:#0e67be;--gold:#f0c52e;--white:#f7f7f7;--muted:#b8bec9;--red:#e45858;--green:#55c78a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px system-ui,Arial,sans-serif}
+header{padding:14px 16px;border-bottom:1px solid #2b3545;background:#121822}.brand-bar{display:flex;align-items:center;gap:12px;max-width:1250px;margin:auto;flex-wrap:wrap}.brand-logo{width:46px;height:46px;border-radius:11px;background:#fff;padding:3px;object-fit:contain;box-shadow:0 4px 14px rgba(0,0,0,.35);flex-shrink:0}.brand-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}h1{margin:0;color:var(--gold);font-size:clamp(20px,4vw,28px);letter-spacing:.3px}.brand-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--brand);color:#fff;font-size:11px;font-weight:700;letter-spacing:.5px}header small{display:block;color:var(--muted);margin-top:2px}.dash-brand{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px 14px;border-radius:12px;background:linear-gradient(135deg,#162235,#161d28);border:1px solid #2c3b52}.dash-brand img{width:34px;height:34px;border-radius:8px;background:#fff;padding:2px;object-fit:contain}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.net-pill{min-height:38px;padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;background:#1d2b24;color:var(--green);border:1px solid #2f6b4b;white-space:nowrap}
+.net-pill.offline{background:#342b16;color:var(--gold);border-color:#7c6323}
+.net-pill.syncing{background:#182b44;color:#8cc4ff;border-color:#2c5e9e}
+.sync-card{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px;border-radius:10px;background:#121822;border:1px solid #2e394a;margin-bottom:14px}
+nav{display:flex;gap:8px;padding:12px;overflow-x:auto;background:#121822;border-bottom:1px solid #263040;position:sticky;top:0;z-index:5}
+button,.btn{border:0;border-radius:10px;padding:12px 15px;min-height:46px;background:var(--gold);color:#171717;font-weight:750;font-size:15px;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+nav button{background:#2b3444;color:white;white-space:nowrap;min-height:44px;scroll-snap-align:start}nav button.active{background:var(--gold);color:#111}
+main{max-width:1250px;margin:auto;padding:16px}section{display:none}section.active{display:block}
+h2{font-size:20px;margin:6px 0 15px}.panel,.metric,.product-card{background:var(--panel);border:1px solid #3a414d;border-radius:13px;padding:15px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}.metric span{display:block;color:var(--muted);font-size:13px}.metric strong{display:block;color:var(--gold);font-size:23px;margin-top:5px}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,select,textarea{width:100%;padding:12px;border-radius:8px;border:1px solid #596170;background:#11151b;color:white;font:inherit;min-height:46px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}.actions button,.actions .btn{flex:1 1 160px}.secondary{background:#434b58;color:white}.danger{background:var(--red);color:white}
+.muted{color:var(--muted)}.hint{padding:10px;border-radius:8px;background:#302b18;color:#f4df91;margin:10px 0}
+.tablewrap{overflow:auto;-webkit-overflow-scrolling:touch}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:10px;border-bottom:1px solid #39404b}th{color:var(--gold)}
+.product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+.product-card{margin:0;text-align:left;min-height:118px;cursor:pointer;color:white;width:100%;touch-action:manipulation;flex-direction:column;align-items:flex-start;justify-content:flex-start}
+.product-card.selected{outline:2px solid var(--gold)}.product-card strong{display:block;margin:6px 0 4px;font-size:15px}.product-card small{color:var(--muted);line-height:1.35}
+.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#394150;color:#fff;font-size:12px}
+.prod-photo-box{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:#11161f;border:1px dashed #4b5668;margin-top:10px}
+.prod-photo-preview{width:64px;height:64px;border-radius:10px;background:#1b2330;border:1px solid #354154;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:var(--muted);font-size:11px;text-align:center}
+.prod-photo-preview img,.inv-thumb{width:100%;height:100%;object-fit:cover;display:block}
+.inv-prod-cell{display:flex;align-items:center;gap:10px;min-width:160px}
+.inv-thumb-wrap{width:42px;height:42px;border-radius:8px;overflow:hidden;background:#1b2330;border:1px solid #333e50;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
+.card-photo-wrap{width:100%;height:78px;border-radius:9px;overflow:hidden;background:#1b2330;border:1px solid #333e50;margin-bottom:6px;display:flex;align-items:center;justify-content:center}
+.card-photo-wrap img{width:100%;height:100%;object-fit:cover;display:block}
+.pos-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.95fr);gap:16px;align-items:start}
+.pos-catalog-box,.pos-cart-box{background:var(--panel);border:1px solid #3a414d;border-radius:13px;padding:15px}
+.pos-cart-box{position:sticky;top:68px;border-color:#5b4d22;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+.pos-filter-bar{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin-bottom:10px}
+.pos-scroll-grid{max-height:440px;overflow-y:auto;padding-right:4px}
+.cart-scroll-list{max-height:220px;overflow-y:auto;padding-right:4px;margin-bottom:10px;border-top:1px solid #2d3544}
+.product-card{position:relative}
+.cart-qty-badge{position:absolute;top:8px;right:8px;background:var(--gold);color:#111;font-weight:800;font-size:12px;padding:3px 8px;border-radius:999px;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+.cart-head-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.cart-count-pill{background:var(--gold);color:#111;font-weight:800;font-size:12.5px;padding:4px 10px;border-radius:999px}
+.draft-fiche-banner{text-align:center;font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;background:#2f2915;color:var(--gold);border:1px dashed #806a24;margin:10px auto 4px;max-width:64mm}
+.valid-fiche-banner{text-align:center;font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;background:#173323;color:#80f0b0;border:1px solid #2b6b46;margin:10px auto 4px;max-width:64mm}
+.floating-cart-bar{position:fixed;left:12px;right:12px;bottom:12px;z-index:20;background:linear-gradient(135deg,#1d2636,#141a24);border:2px solid var(--gold);border-radius:14px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 12px 30px rgba(0,0,0,.65)}
+@media(min-width:921px){.floating-cart-bar{display:none!important}}
+@media(max-width:920px){.pos-layout{grid-template-columns:1fr}.pos-cart-box{position:static}.pos-scroll-grid{max-height:340px}section#sales{padding-bottom:76px}}
+@media(max-width:520px){.pos-filter-bar{grid-template-columns:1fr}}
+.status-badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.st-active{background:#1d3b2b;color:#6ef0a6;border:1px solid #2d6f4b}
+.st-pending{background:#3a3114;color:var(--gold);border:1px solid #7c6622}
+.st-expired,.st-cut,.st-rejected,.st-inactive{background:#3a1d20;color:#ff9494;border:1px solid #8a3535}
+.hidden{display:none!important}
+.ok{padding:11px;border-radius:9px;background:#1a3626;color:#9cf0be;margin:10px 0;font-size:13.5px}
+.err{padding:11px;border-radius:9px;background:#3a1d20;color:#ffb0b0;margin:10px 0;font-size:13.5px}
+.plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0}
+.plan-card{background:var(--panel2);border:2px solid #354154;border-radius:14px;padding:16px;text-align:left;color:var(--white);display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;width:100%;min-height:210px}
+.plan-card.selected{border-color:var(--gold);box-shadow:0 0 0 2px rgba(240,197,46,.22);background:linear-gradient(160deg,#242c3b,#18202e)}
+.plan-card:disabled{opacity:.55;cursor:not-allowed}
+.plan-tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:var(--brand);color:#fff}
+.plan-price{font-size:24px;font-weight:800;color:var(--gold);margin:2px 0}
+.plan-perks{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--muted);line-height:1.45}
+.whatsapp-btn{background:#25D366;color:#0b2413!important;text-decoration:none}
+.cartline{display:grid;grid-template-columns:2fr 1.2fr 1fr auto;gap:8px;align-items:end;border-bottom:1px solid #3b414d;padding:10px 0}
+.qty-row{display:flex;gap:4px;align-items:center}.qty-row button{min-height:44px;min-width:40px;padding:8px 10px;background:#2b3444;color:#fff}.qty-row input{text-align:center;padding:8px 4px}
+.paid-row{display:flex;gap:6px;align-items:stretch}.paid-row button{min-height:46px;padding:0 12px;white-space:nowrap}
+.total{font-size:25px;color:var(--gold);font-weight:800}
+#receipt{background:#fff;color:#000;width:58mm;max-width:100%;padding:3.5mm 3mm;border-radius:6px;margin:14px auto;font:11.5px/1.35 ui-monospace,Consolas,'Courier New',monospace;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+body.paper-80mm #receipt{width:80mm;font-size:12.5px;padding:4mm 3.5mm}
+body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5mm}
+.printer-card{background:#111722;border:1px solid #35445c;border-radius:12px;padding:14px;margin-top:14px}
+.printer-status-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;background:#1c2a3e;color:#8cc4ff;border:1px solid #2e5385}
+.printer-status-badge.connected{background:#173323;color:#80f0b0;border-color:#2b6b46}
+#receipt .rcpt-head{text-align:center;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px}
+#receipt .rcpt-logo{width:34px;height:34px;object-fit:contain;display:block;margin:0 auto 3px}
+#receipt .rcpt-sys{font-weight:800;font-size:13px;letter-spacing:.6px}
+#receipt .rcpt-shop{font-weight:700;font-size:12px;margin-top:2px}
+#receipt .rcpt-meta{font-size:10.5px;margin:4px 0;border-bottom:1px dashed #000;padding-bottom:5px}
+#receipt table{width:100%;min-width:0;border-collapse:collapse;color:#000;font-size:11px}
+#receipt th,#receipt td{border:0;padding:2.5px 0;vertical-align:top;color:#000}
+#receipt th{border-bottom:1px dashed #000;font-size:10.5px}
+#receipt .rcpt-r{text-align:right;white-space:nowrap}
+#receipt .rcpt-totals{border-top:1px dashed #000;margin-top:5px;padding-top:5px;font-size:11.5px}
+#receipt .rcpt-row{display:flex;justify-content:space-between;gap:6px;margin:2px 0}
+#receipt .rcpt-grand{font-size:13px;font-weight:800;border-top:1px solid #000;padding-top:3px;margin-top:3px}
+#receipt .rcpt-foot{text-align:center;border-top:1px dashed #000;margin-top:6px;padding-top:5px;font-size:10.5px}
+@media(max-width:768px){nav{scroll-snap-type:x proximity;padding:10px}input,select,textarea{font-size:16px}}
+@media(max-width:620px){main{padding:10px}.cartline{grid-template-columns:1fr 1fr}.cartline .line-name{grid-column:1/-1}.cartline button[data-remove]{grid-column:2}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){.grid{grid-template-columns:1fr 1fr;gap:8px}.metric{padding:11px}.metric strong{font-size:19px}.formgrid{grid-template-columns:1fr}}
+.week-bars{display:flex;align-items:flex-end;gap:10px;height:190px;padding:12px 4px 0;border-bottom:1px solid #596170}
+.daybar{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px}
+.daybar .bar{width:min(34px,75%);min-height:2px;background:var(--gold);border-radius:6px 6px 0 0}
+.daybar small{font-size:11px;color:var(--muted);text-align:center}
+.daybar b{font-size:10px;color:var(--white);font-weight:600}
+#indPrintArea{position:absolute;left:-9999px;top:0;width:54mm}
+#indReceipt{background:#fff;color:#000;width:54mm;padding:1.5mm;font:11.5px/1.35 ui-monospace,Consolas,'Courier New',monospace}
+#indReceipt .ir-c{text-align:center}
+#indReceipt .ir-t{font-weight:800;font-size:13px}
+#indReceipt .ir-hr{border-top:1px dashed #000;margin:5px 0}
+#indReceipt .ir-row{display:flex;justify-content:space-between;gap:6px;margin:2px 0}
+#indReceipt .ir-row b{white-space:nowrap}
+@media print{
+  body.printing-indicators *{visibility:hidden}
+  body.printing-indicators #indPrintArea,body.printing-indicators #indReceipt,body.printing-indicators #indReceipt *{visibility:visible}
+  body.printing-indicators #indPrintArea{position:absolute;left:0;top:0;width:54mm}
+  @page{size:58mm auto;margin:1.5mm}
+  body.printing-receipt *{visibility:hidden}
+  body.printing-receipt #receipt,body.printing-receipt #receipt *{visibility:visible}
+  body.printing-receipt #receipt{position:absolute;left:0;top:0;width:54mm;max-width:54mm;margin:0;padding:1.5mm;box-shadow:none;border-radius:0}
+  body.printing-receipt.paper-80mm #receipt{width:74mm;max-width:74mm;padding:2mm}
+  body.printing-receipt.paper-a4 #receipt{width:185mm;max-width:185mm;padding:6mm;font-size:13.5px}
+  body:not(.printing-receipt) nav,body:not(.printing-receipt) header,body:not(.printing-receipt) .actions{display:none!important}
+  body:not(.printing-receipt){background:white;color:#111}
+  body:not(.printing-receipt) main{max-width:none}
+  body:not(.printing-receipt) .metric,body:not(.printing-receipt) .panel{background:white;color:#111;border:1px solid #bbb;break-inside:avoid}
+  body:not(.printing-receipt) .metric span,body:not(.printing-receipt) .muted{color:#444}
+  body:not(.printing-receipt) .metric strong,body:not(.printing-receipt) .daybar small,body:not(.printing-receipt) .daybar b{color:#111}
+  body:not(.printing-receipt) .week-bars{border-color:#888}
+}
+</style></head>
+<body>
+<header><div class="brand-bar"><img class="brand-logo" src="./icons/logo.png" alt="Logo SYSTEM PRO"><div><div class="brand-title"><h1>SYSTEM PRO</h1><span class="brand-badge">CLIENT</span></div><small id="clientHeaderSub">Espace Business • Monnaie : HTG</small></div><div class="header-right"><button type="button" class="pwa-action-btn pwa-install-btn" id="pwaInstallBtn">⬇ Télécharger l’app</button><button type="button" class="pwa-action-btn pwa-share-btn" id="pwaShareBtn">↗ Partager</button><button type="button" class="pwa-action-btn pwa-thanks-btn" id="pwaThanksBtn">🙏 Remerciement</button><button type="button" class="net-pill" id="netStatusPill" title="État en ligne / hors ligne et synchronisation">En ligne • IndexedDB</button><button type="button" class="danger" id="logoutClientBtn" style="min-height:38px;padding:7px 12px;font-size:13px">Déconnexion</button></div></div></header>
+<nav>
+<button class="hidden" data-pos-tab="1" data-page="dashboard">Tableau de bord</button>
+<button class="hidden" data-pos-tab="1" data-page="products">Produits</button>
+<button class="hidden" data-pos-tab="1" data-page="sales">Ventes / Reçus</button>
+<button class="hidden" data-pos-tab="1" data-page="history">Historique</button>
+<button class="active" data-page="account">Souscription & Compte</button>
+<button class="hidden" data-pos-tab="1" data-page="backup">⚙️ Paramètres Fiche & Sauvegarde</button>
+</nav>
+<main>
+<section id="dashboard">
+<div class="dash-brand"><img src="./icons/logo.png" alt="SYSTEM PRO"><div><strong id="dashClientName">SYSTEM PRO</strong><div class="muted" style="font-size:12px">Tableau de bord commercial en temps réel</div></div></div>
+<h2>Tableau de bord</h2><div class="grid">
+<div class="metric"><span>Chiffre d'affaires</span><strong id="dRevenue">0 HTG</strong></div>
+<div class="metric"><span>Bénéfice réalisé estimé</span><strong id="dProfit">0 HTG</strong></div>
+<div class="metric"><span>Valeur du stock au prix d'achat</span><strong id="dStock">0 HTG</strong></div>
+<div class="metric"><span>Articles disponibles</span><strong id="dQty">0</strong></div>
+<div class="metric"><span>Total achats marchandises</span><strong id="dPurchases">0 HTG</strong></div>
+<div class="metric"><span>Rentabilité / capital</span><strong id="dRoi">0 %</strong></div>
+<div class="metric"><span>Revenu du jour</span><strong id="dToday">0 HTG</strong></div>
+<div class="metric"><span>Abonnement • Temps restant</span><strong id="dSubRemaining">—</strong></div>
+</div>
+<div class="panel"><h2 id="weekChartTitle">Aperçu des 7 jours</h2><div class="muted" id="weekChartMeta" style="font-size:12px;margin:-8px 0 8px">Cycle 7 jours • Réinitialisation à 00h00</div><div id="weekBars" class="week-bars"></div></div>
+<div class="panel" style="margin-top:0">
+<h2 style="margin-top:0;font-size:17px">📑 Rapports</h2>
+<div class="actions" style="margin-top:6px">
+<button id="reportPdf" title="Indicateurs + liste détaillée des ventes">📄 Rapport général (indicateurs + ventes)</button>
+<button id="printIndicators58" class="secondary" title="Indicateurs seulement, format 58 mm, impression uniquement">🖨️ Imprimer indicateurs (58 mm)</button>
+<button id="exportCsv" class="secondary">Exporter CSV</button>
+</div>
+<p class="muted" style="font-size:12.5px;margin:8px 0 0">Le rapport des indicateurs est réservé à l’impression thermique 58 mm (aucun téléchargement).</p>
+</div>
+<div id="indPrintArea" aria-hidden="true"></div>
+<p class="hint">Mode Offline-First (IndexedDB + sauvegarde locale) : vos ventes, produits et reçus fonctionnent hors ligne sans perte de données et se synchronisent automatiquement dès le retour de la connexion.</p>
+</section>
+
+<section id="products">
+<h2>Ajouter un produit</h2><div class="panel">
+<input type="hidden" id="pId">
+<div class="formgrid">
+<div><label>Nom du produit</label><input id="pName" placeholder="Ex. Coca-Cola"></div>
+<div><label>Code automatique</label><input id="pCode" placeholder="Généré automatiquement" readonly></div>
+<div><label>Catégorie</label><div style="display:flex;gap:6px;align-items:stretch"><select id="pCategory"><option value="">Choisir une catégorie</option><option>Produits alimentaires</option><option>Cosmétiques</option><option>Boissons</option><option>Produits mécaniques</option><option>Produits électroniques</option></select><button type="button" class="secondary" id="toggleNewCatBtn" style="min-height:46px;padding:0 12px;white-space:nowrap" title="Ajouter une nouvelle catégorie">+ Catégorie</button></div><div id="newCatRow" class="hidden" style="display:flex;gap:6px;margin-top:6px"><input id="newCatInput" placeholder="Ex. Vêtements, Quincaillerie…"><button type="button" id="addCustomCatBtn" style="min-height:46px;padding:0 12px;white-space:nowrap">Ajouter</button></div></div>
+<div><label>Prix d'achat d'une caisse (HTG)</label><input id="pCaseCost" type="number" min="0" step="any"></div>
+<div><label>Unités dans une caisse</label><input id="pPerCase" type="number" min="1" step="1" placeholder="Ex. 12"></div>
+<div><label>Prix de vente d'une caisse (HTG)</label><input id="pCasePrice" type="number" min="0" step="any"></div>
+<div><label>Prix de vente d'une unité (HTG)</label><input id="pUnitPrice" type="number" min="0" step="any"></div>
+<div><label>Nombre de caisses achetées</label><input id="pCases" type="number" min="0" step="1" value="0"></div>
+<div><label>Seuil d'alerte (unités)</label><input id="pMin" type="number" min="0" step="1" value="2"></div>
+</div>
+<div class="prod-photo-box">
+<div class="prod-photo-preview" id="pPhotoPreview">Aucune photo</div>
+<div style="flex:1 1 200px">
+<label style="margin:0 0 6px">Photo du produit (facultatif — affichée au catalogue et non sur les fiches)</label>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+<input id="pPhotoData" type="hidden">
+<input id="pPhotoInput" type="file" accept="image/*" hidden>
+<label class="btn secondary" for="pPhotoInput" style="margin:0;min-height:40px;padding:8px 12px;font-size:13.5px;color:#fff">📷 Choisir une photo</label>
+<button type="button" class="danger hidden" id="pPhotoRemoveBtn" style="min-height:40px;padding:8px 12px;font-size:13.5px">Retirer</button>
+</div>
+</div>
+</div>
+<p class="muted" id="unitCostPreview">Prix d'achat par unité : —</p>
+<div class="actions"><button id="saveProduct">Enregistrer le produit</button><button class="secondary" id="clearProduct">Effacer</button></div>
+</div>
+<h2>Inventaire</h2><input id="searchProduct" placeholder="Rechercher un produit ou un code"><div class="tablewrap"><table><thead><tr><th>Produit / Catégorie</th><th>Code</th><th>Achat caisse</th><th>Vente caisse</th><th>Vente unité</th><th>Stock unités</th><th>Actions</th></tr></thead><tbody id="productTable"></tbody></table></div>
+</section>
+
+<section id="sales">
+<h2>Nouvelle vente & Panier intelligent</h2>
+<div class="pos-layout">
+<div class="pos-catalog-box">
+<div class="formgrid" style="margin-bottom:8px">
+<div><label>Type de vente</label><select id="saleType"><option value="detail">En détail (unité)</option><option value="gros">En gros (caisse)</option></select></div>
+<div><label>Filtrer par catégorie</label><select id="saleCatFilter"><option value="">Toutes les catégories</option></select></div>
+</div>
+<div style="margin-bottom:10px">
+<input id="saleSearch" placeholder="🔍 Rechercher un produit ou code pour vendre rapidement…">
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+<label style="margin:0">Touchez un produit pour l’ajouter directement au panier et préparer la fiche</label>
+<small class="muted" id="saleCatalogCount"></small>
+</div>
+<div class="product-grid pos-scroll-grid" id="saleProducts"></div>
+</div>
+
+<div class="pos-cart-box" id="posCartBox">
+<div class="cart-head-bar">
+<h2 style="margin:0;font-size:18px">🛒 Panier & Fiche directe</h2>
+<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+<button type="button" class="secondary" id="posPrinterStatusBtn" style="min-height:32px;padding:4px 9px;font-size:12px" title="Format d'impression et connexion imprimante">🖨️ 58 mm</button>
+<button type="button" class="secondary" id="openHeaderConfigFromPosBtn" style="min-height:32px;padding:4px 9px;font-size:12px" title="Configurer le nom, l'adresse et le téléphone de l'en-tête de vos fiches">⚙️ En-tête fiche</button>
+<span class="cart-count-pill" id="cartCountBadge">0 article</span>
+</div>
+</div>
+<div id="cart" class="cart-scroll-list"></div>
+<div class="formgrid">
+<div><label>Client (facultatif)</label><input id="client" placeholder="Nom du client"></div>
+<div><label>Montant payé (HTG)</label><div class="paid-row"><input id="amountPaid" type="number" min="0" step="any" value="0"><button class="secondary" type="button" id="exactPaidBtn">Exact</button></div></div>
+</div>
+<div class="formgrid" style="margin-top:6px">
+<div><label>Total à payer</label><div class="total" id="saleTotal">0 HTG</div></div>
+<div><label>Monnaie / solde dû</label><div class="total" id="saleBalance">0 HTG</div></div>
+</div>
+<div class="actions">
+<button id="finishSale">Valider et créer le reçu</button>
+<button type="button" id="finishAndPrintSale" style="background:#25D366;color:#082010">Valider & Imprimer 58 mm</button>
+<button class="secondary" id="emptyCart">Vider le panier</button>
+</div>
+<div id="receiptArea"></div>
+</div>
+</div>
+<div id="floatingCartBar" class="floating-cart-bar hidden">
+<div>
+<strong id="floatingCartTitle" style="color:var(--gold);display:block;font-size:14px">🛒 0 article</strong>
+<small id="floatingCartSub" class="muted" style="font-size:12px">Fiche prête en direct</small>
+</div>
+<div style="display:flex;gap:6px">
+<button type="button" id="jumpToCartBtn" style="min-height:40px;padding:8px 12px;font-size:13.5px">Voir Panier & Fiche</button>
+</div>
+</div>
+</section>
+
+<section id="history">
+<h2>Historique des ventes</h2><div class="tablewrap"><table><thead><tr><th>Reçu</th><th>Date</th><th>Client</th><th>Type</th><th>Total</th><th>Payé</th><th>Solde dû</th><th>Action</th></tr></thead><tbody id="historyTable"></tbody></table></div>
+</section>
+
+<section id="account" class="active">
+<h2>Mon compte & Abonnement SYSTEM PRO</h2>
+<div id="accGlobalNotice" class="hint hidden"></div>
+<div class="panel">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+<div><strong id="accName">—</strong><div class="muted" id="accEmail" style="font-size:13px">—</div><div class="muted" id="accId" style="font-size:12px">ID : —</div></div>
+<span class="status-badge st-inactive" id="accStatusBadge">Vérification…</span>
+</div>
+<div class="grid">
+<div class="metric"><span>Offre actuelle</span><strong id="accPlan" style="font-size:18px">—</strong></div>
+<div class="metric"><span>Montant</span><strong id="accAmount" style="font-size:18px">—</strong></div>
+<div class="metric"><span>Date d'expiration</span><strong id="accExpiry" style="font-size:18px">—</strong></div>
+<div class="metric"><span>Temps restant</span><strong id="accRemaining" style="font-size:18px">—</strong></div>
+</div>
+<div class="hint" id="accGateAlert" style="margin-top:14px">Chargement de votre statut d'abonnement…</div>
+<div class="actions">
+<button type="button" class="hidden" id="openPosAfterUnlockBtn">Ouvrir la Caisse & Gestion</button>
+<button type="button" class="secondary" id="refreshAccountBtn">Actualiser mon statut</button>
+</div>
+</div>
+
+<div class="panel" id="plansPanel">
+<h2 style="margin-top:0">Choisir une formule d’abonnement</h2>
+<p class="muted" style="margin-top:0">Le paiement n’est jamais validé automatiquement : envoyez votre demande puis contactez l’administrateur sur WhatsApp pour activation.</p>
+
+<div class="plan-grid" id="plansGrid">
+<button type="button" class="plan-card selected" data-plan="first">
+<span class="plan-tag">PLAN 1 • OBLIGATOIRE 1ER ACCÈS</span>
+<strong style="font-size:17px">Première souscription</strong>
+<div class="plan-price" id="priceLabelFirst">1 250 GDS</div>
+<small class="muted">Durée : 30 jours</small>
+<ul class="plan-perks">
+<li>Première souscription obligatoire d’un nouveau client</li>
+<li>Accès complet Caisse, Stock & Reçus 58 mm</li>
+<li>Fonctionnement en ligne & hors ligne (IndexedDB)</li>
+</ul>
+</button>
+
+<button type="button" class="plan-card" data-plan="renewal">
+<span class="plan-tag" style="background:#3b4960">PLAN 2 • RENOUVELLEMENT</span>
+<strong style="font-size:17px">Renouvellement mensuel</strong>
+<div class="plan-price" id="priceLabelRenewal">1 000 GDS</div>
+<small class="muted" id="renewalSubNote">Renouvellement tous les 30 jours</small>
+<ul class="plan-perks">
+<li>Prolonge votre accès complet pendant 30 jours</li>
+<li>Conservation de toutes vos ventes et stocks</li>
+<li>Support WhatsApp continu</li>
+</ul>
+</button>
+
+<button type="button" class="plan-card" data-plan="annual">
+<span class="plan-tag" style="background:#1c6b43">PLAN 3 • 12 MOIS</span>
+<strong style="font-size:17px">Abonnement annuel</strong>
+<div class="plan-price" id="priceLabelAnnual">10 000 GDS</div>
+<small class="muted">Durée : 12 mois (365 jours)</small>
+<ul class="plan-perks">
+<li>Accès complet pendant une année complète</li>
+<li>Tarif annuel avantageux en une fois</li>
+<li>Priorité d’assistance administrateur</li>
+</ul>
+</button>
+
+<button type="button" class="plan-card" data-plan="special">
+<span class="plan-tag" style="background:#b87300">PLAN 4 • OFFRE SPÉCIALE 5 ANS</span>
+<strong style="font-size:17px">Achat (OFFRE SPÉCIALE)</strong>
+<div class="plan-price" id="priceLabelSpecial">13 500 GDS</div>
+<small class="muted">Durée : 5 ans (1 825 jours)</small>
+<ul class="plan-perks">
+<li>Accès complet pendant 5 ans (Caisse, Stock, Fiches & Cloud)</li>
+<li>Fonctionnement en ligne & hors ligne illimité</li>
+<li>Priorité maximale d’assistance administrateur</li>
+</ul>
+<div class="hint" style="margin:6px 0 0;padding:7px 9px;font-size:12px;width:100%">💡 Pour le renouvellement, contactez-nous pour un rabais spécial.</div>
+</button>
+</div>
+
+<div class="formgrid">
+<div><label for="subRefInput">Référence ou commentaire paiement (facultatif)</label><input id="subRefInput" placeholder="Ex. MonCash ID ou message pour l'admin"></div>
+</div>
+<div id="subFeedback" class="hidden"></div>
+<div class="actions">
+<button type="button" id="requestSubBtn">Demander un abonnement</button>
+</div>
+
+<div id="whatsappBox" class="panel hidden" style="margin-top:14px;background:#112319;border-color:#266941">
+<strong style="color:#8af5b2;display:block;margin-bottom:6px">Finaliser le paiement avec l’administrateur</strong>
+<div class="muted" id="whatsappSummary" style="font-size:13px;margin-bottom:10px"></div>
+<a id="whatsappPayLink" class="btn whatsapp-btn hidden" target="_blank" rel="noopener noreferrer">Contacter l’administrateur sur WhatsApp</a>
+<div id="whatsappUnconfiguredMsg" class="hint hidden">Votre demande est bien enregistrée côté administrateur. Le numéro WhatsApp administrateur n’a pas encore été configuré dans les paramètres.</div>
+<div id="supportPhoneNote" class="muted hidden" style="font-size:12.5px;margin-top:8px"></div>
+</div>
+</div>
+
+<div class="panel">
+<h2>Historique des paiements & demandes</h2>
+<div class="tablewrap"><table><thead><tr><th>Date</th><th>Offre</th><th>Montant</th><th>Méthode</th><th>Statut</th></tr></thead><tbody id="accPaymentsBody"><tr><td colspan="5" class="muted">Aucun paiement enregistré.</td></tr></tbody></table></div>
+</div>
+</section>
+
+<section id="backup">
+<h2>Paramètres de la fiche (En-tête reçu 58 mm) & Sauvegarde</h2>
+<div class="panel">
+<div class="pos-layout">
+<div>
+<h2 style="margin-top:0;font-size:18px;color:var(--gold)">🧾 Configurer l’en-tête et les infos de la fiche</h2>
+<p class="muted" style="margin-top:0;font-size:13px">Ces informations apparaissent automatiquement en haut et en bas de <b>toutes vos fiches</b> (en ligne et <b>même sans internet</b>).</p>
+<label>Nom du commerce / entreprise (Titre principal de l’en-tête)</label>
+<input id="businessName" placeholder="Ex. Boutique Jean / Quincaillerie Centrale">
+<label>Sous-titre / Slogan / Activité (affiché sous le nom dans l’en-tête)</label>
+<input id="shopSubtitle" placeholder="Ex. Vente en gros et en détail • Provisions alimentaires">
+<div class="formgrid">
+<div><label>Téléphone / WhatsApp (en-tête fiche)</label><input id="shopPhone" placeholder="Ex. +509 48 00 0000"></div>
+<div><label>Adresse du commerce (en-tête fiche)</label><input id="shopAddress" placeholder="Ex. Rue Principale, Port-au-Prince"></div>
+</div>
+<label>Autres infos d’en-tête : NIF, Patente, E-mail, Horaires, Caissier…</label>
+<input id="shopExtra" placeholder="Ex. NIF : 000-000-000-0 • Ouvert 7j/7 de 8h à 18h">
+<label>Pied de fiche (Message de remerciement / politique retour)</label>
+<input id="thanks" value="Merci pour votre confiance !">
+<div id="receiptHeaderSavedMsg" class="ok hidden" style="margin-top:10px"></div>
+<div class="actions">
+<button id="saveSettings">💾 Enregistrer l’en-tête de la fiche (En ligne & Hors ligne)</button>
+</div>
+
+<div class="printer-card" id="printerConfigCard">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+<strong style="color:var(--gold);font-size:15.5px">🖨️ Format d’impression & Connexion Imprimantes</strong>
+<span class="printer-status-badge" id="printerConnStatusBadge">Prêt • 58 mm • Système / Wi-Fi</span>
+</div>
+<div class="formgrid">
+<div>
+<label for="printerPaperFormat">Format du papier (Fiche)</label>
+<select id="printerPaperFormat">
+<option value="58mm">Thermique 58 mm (Portable / Bluetooth — 32 col.)</option>
+<option value="80mm">Thermique 80 mm (Caisse Comptoir — 48 col.)</option>
+<option value="a4">Standard A4 / Facture large (Bureau)</option>
+</select>
+</div>
+<div>
+<label for="printerConnMode">Mode de connexion imprimante</label>
+<select id="printerConnMode">
+<option value="auto">Automatique (Bluetooth/USB connecté sinon Système)</option>
+<option value="bluetooth">Bluetooth Thermique Direct (ESC/POS)</option>
+<option value="usb">USB / Série Thermique Direct (ESC/POS)</option>
+<option value="pos">Imprimante intégrée du terminal POS 58 mm (Android, via RawBT)</option>
+<option value="rawbt">Pont Android RawBT (Bluetooth classique)</option>
+<option value="system">Imprimante Système / Wi-Fi / AirPrint / Windows</option>
+</select>
+</div>
+<div>
+<label for="printerAutoPrint">Impression automatique après vente</label>
+<select id="printerAutoPrint">
+<option value="0">Manuelle (au clic sur Imprimer)</option>
+<option value="1">Automatique dès validation de la fiche</option>
+</select>
+</div>
+</div>
+<div class="actions" style="margin-top:10px">
+<button type="button" class="secondary" id="connectBtPrinterBtn" style="min-height:42px;font-size:13.5px">🔵 Connecter Bluetooth</button>
+<button type="button" class="secondary" id="connectUsbPrinterBtn" style="min-height:42px;font-size:13.5px">🔌 Connecter USB / Série</button>
+<button type="button" id="testPrinterBtn" style="min-height:42px;font-size:13.5px">🧾 Tester l’impression</button>
+<button type="button" class="danger hidden" id="disconnectPrinterBtn" style="min-height:42px;font-size:13.5px">Déconnecter</button>
+</div>
+<div id="printerFeedbackMsg" class="hint hidden" style="margin-top:8px;font-size:12.5px"></div>
+</div>
+</div>
+<div>
+<h2 style="margin-top:0;font-size:16px" id="previewFormatTitle">👁️ Aperçu en direct de votre fiche (58 mm)</h2>
+<p class="muted" style="margin-top:0;font-size:12.5px">Vérifiez ci-dessous comment l’en-tête apparaît sur toutes vos fiches :</p>
+<div id="settingsReceiptPreview"></div>
+</div>
+</div>
+</div>
+
+<div class="panel">
+<div class="sync-card">
+<div><strong id="syncDetailTitle">Stockage hors ligne & synchronisation</strong><div class="muted" id="syncDetailMeta" style="font-size:13px;margin-top:3px">Initialisation IndexedDB…</div></div>
+<button type="button" class="secondary" id="syncNowBtn">Synchroniser maintenant</button>
+</div>
+<div class="actions"><button id="exportData">Exporter les données (JSON)</button><label class="btn secondary" style="display:inline-flex;align-items:center">Importer une sauvegarde<input id="importData" type="file" accept="application/json" hidden></label></div>
+<p class="muted">Votre en-tête de fiche, vos produits et vos ventes sont sauvegardés dans la mémoire hors ligne de l’appareil (IndexedDB + cache local) et synchronisés sur votre compte.</p>
+</div>
+</section>
+</main>
+<script src="./legacy/offline-db.js"></script>
+<script src="./legacy/pwa-actions.js"></script>
+<script>(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id), KEY = "byjay_systeme_pro_v3", RECEIPT_HEADER_KEY = "system_pro_receipt_header_v1";
+  const DB = window.SystemProDB;
+  const dbCtrl = DB ? DB.createController() : null;
+  let state;
+  try {
+    state = JSON.parse(localStorage.getItem(KEY) || "null");
+  } catch (e) {
+    state = null;
+  }
+  if (!state || !Array.isArray(state.products) || !Array.isArray(state.sales)) state = { products: [], sales: [], deletedProducts: [], settings: { business: "", shopSubtitle: "", shopPhone: "", shopAddress: "", shopExtra: "", thanks: "Merci pour votre confiance !", lastType: "detail", paperFormat: "58mm", printerMode: "auto", autoPrint: false, printerName: "" } };
+  state.deletedProducts = Array.isArray(state.deletedProducts) ? state.deletedProducts : [];
+  state.settings = Object.assign({ business: "", shopSubtitle: "", shopPhone: "", shopAddress: "", shopExtra: "", thanks: "Merci pour votre confiance !", lastType: "detail", paperFormat: "58mm", printerMode: "auto", autoPrint: false, printerName: "", customCategories: [], weekStartDay: null }, state.settings || {});
+  if (!Array.isArray(state.settings.customCategories)) state.settings.customCategories = [];
+  if (["BYJAY SYSTÈME PRO", "SYSTEM PRO"].includes(String(state.settings.business || "").trim().toUpperCase())) state.settings.business = "";
+  function readOfflineHeaderBackup() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(RECEIPT_HEADER_KEY) || "null");
+      return raw && typeof raw === "object" ? raw : {};
+    } catch (_) {
+      return {};
+    }
+  }
+  function writeOfflineHeaderBackup(settingsObj) {
+    const s = settingsObj || state.settings || {};
+    const cur = readOfflineHeaderBackup();
+    const payload = {
+      business: String(s.business || cur.business || "").trim(),
+      shopSubtitle: String(s.shopSubtitle || cur.shopSubtitle || "").trim(),
+      shopPhone: String(s.shopPhone || cur.shopPhone || "").trim(),
+      shopAddress: String(s.shopAddress || cur.shopAddress || "").trim(),
+      shopExtra: String(s.shopExtra || cur.shopExtra || "").trim(),
+      thanks: String(s.thanks || cur.thanks || "Merci pour votre confiance !"),
+      paperFormat: ["58mm", "80mm", "a4"].includes(s.paperFormat) ? s.paperFormat : cur.paperFormat || "58mm",
+      printerMode: ["auto", "bluetooth", "usb", "rawbt", "pos", "system"].includes(s.printerMode) ? s.printerMode : cur.printerMode || "auto",
+      autoPrint: s.autoPrint !== void 0 ? Boolean(s.autoPrint) : Boolean(cur.autoPrint),
+      printerName: String(s.printerName || cur.printerName || "").trim()
+    };
+    try {
+      localStorage.setItem(RECEIPT_HEADER_KEY, JSON.stringify(payload));
+    } catch (_) {
+    }
+    return payload;
+  }
+  function hydrateHeaderIntoState() {
+    const bak = readOfflineHeaderBackup();
+    ["business", "shopSubtitle", "shopPhone", "shopAddress", "shopExtra", "thanks", "printerName"].forEach((k) => {
+      if (!String(state.settings[k] || "").trim() && String(bak[k] || "").trim()) state.settings[k] = bak[k];
+    });
+    if (!["58mm", "80mm", "a4"].includes(state.settings.paperFormat)) state.settings.paperFormat = bak.paperFormat || "58mm";
+    if (!["auto", "bluetooth", "usb", "rawbt", "pos", "system"].includes(state.settings.printerMode)) state.settings.printerMode = bak.printerMode || "auto";
+    if (state.settings.autoPrint === void 0 && bak.autoPrint !== void 0) state.settings.autoPrint = Boolean(bak.autoPrint);
+    writeOfflineHeaderBackup(state.settings);
+  }
+  hydrateHeaderIntoState();
+  let cart = [];
+  const money = (n) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(Number(n) || 0) + " HTG";
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const esc = (s) => String(s != null ? s : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const isSafePhoto = (v) => /^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=]+$/i.test(String(v || "").trim());
+  function save(ops) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ products: state.products, sales: state.sales, settings: state.settings }));
+    } catch (_) {
+    }
+    if (dbCtrl) dbCtrl.persistState(state, ops || []).catch(() => {
+    });
+    renderAll();
+  }
+  window.__SYSTEM_PRO_UNLOCKED__ = false;
+  function page(name) {
+    if (!window.__SYSTEM_PRO_UNLOCKED__ && name !== "account") name = "account";
+    document.querySelectorAll("main section").forEach((s) => s.classList.toggle("active", s.id === name));
+    document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.page === name));
+    if (name === "sales" && window.__SYSTEM_PRO_UNLOCKED__) renderSaleProducts();
+  }
+  window.__SYSTEM_PRO_OPEN_PAGE__ = page;
+  document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => page(b.dataset.page)));
+  const BASE_CATEGORIES = ["Produits alimentaires", "Cosmétiques", "Boissons", "Produits mécaniques", "Produits électroniques"];
+  function allCategories(extraCat) {
+    const list = [], seen = /* @__PURE__ */ new Set();
+    const pushCat = (c) => {
+      const v = String(c || "").trim(), k = v.toLowerCase();
+      if (v && !seen.has(k)) {
+        seen.add(k);
+        list.push(v);
+      }
+    };
+    BASE_CATEGORIES.forEach(pushCat);
+    (state.settings.customCategories || []).forEach(pushCat);
+    (state.products || []).forEach((p) => pushCat(p.category));
+    if (extraCat) pushCat(extraCat);
+    return list;
+  }
+  function renderCategoryOptions(selectedValue) {
+    const sel = $("pCategory"), keep = selectedValue !== void 0 ? selectedValue : sel.value;
+    const cats = allCategories(keep);
+    sel.innerHTML = '<option value="">Choisir une catégorie</option>' + cats.map((c) => '<option value="'.concat(esc(c), '">').concat(esc(c), "</option>")).join("") + '<option value="__new__">+ Ajouter une catégorie…</option>';
+    if (keep && cats.includes(keep)) sel.value = keep;
+    else sel.value = "";
+    const saleCat = $("saleCatFilter");
+    if (saleCat) {
+      const curSaleCat = saleCat.value;
+      saleCat.innerHTML = '<option value="">Toutes les catégories</option>' + cats.map((c) => '<option value="'.concat(esc(c), '">').concat(esc(c), "</option>")).join("");
+      if (curSaleCat && cats.includes(curSaleCat)) saleCat.value = curSaleCat;
+      else saleCat.value = "";
+    }
+  }
+  function addCustomCategory() {
+    const raw = $("newCatInput").value.trim();
+    if (!raw) {
+      alert("Entrez le nom de la nouvelle catégorie.");
+      return;
+    }
+    if (!Array.isArray(state.settings.customCategories)) state.settings.customCategories = [];
+    if (!allCategories().some((c) => c.toLowerCase() === raw.toLowerCase())) {
+      state.settings.customCategories.push(raw);
+      state.settings.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      save([{ opId: "settings:app_settings", type: "UPDATE_SETTINGS", entityType: "settings", entityId: "app_settings", payload: state.settings, updatedAt: state.settings.updatedAt }]);
+    }
+    $("newCatInput").value = "";
+    $("newCatRow").classList.add("hidden");
+    renderCategoryOptions(raw);
+  }
+  $("toggleNewCatBtn").addEventListener("click", () => {
+    $("newCatRow").classList.toggle("hidden");
+    if (!$("newCatRow").classList.contains("hidden")) $("newCatInput").focus();
+  });
+  $("addCustomCatBtn").addEventListener("click", addCustomCategory);
+  $("newCatInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addCustomCategory();
+    }
+  });
+  $("pCategory").addEventListener("change", () => {
+    if ($("pCategory").value === "__new__") {
+      $("pCategory").value = "";
+      $("newCatRow").classList.remove("hidden");
+      $("newCatInput").focus();
+    }
+  });
+  function genCode() {
+    return "SP-" + Date.now().toString().slice(-7);
+  }
+  function unitCost(p) {
+    return p.caseCost / Math.max(1, p.perCase);
+  }
+  function previewCost() {
+    let c = +$("pCaseCost").value || 0, n = +$("pPerCase").value || 0;
+    $("unitCostPreview").textContent = n > 0 ? "Prix d’achat par unité : " + money(c / n) : "Prix d’achat par unité : —";
+  }
+  ["pCaseCost", "pPerCase"].forEach((id) => $(id).addEventListener("input", previewCost));
+  function clearProduct() {
+    ["pId", "pName", "pCode", "pCategory", "pCaseCost", "pPerCase", "pCasePrice", "pUnitPrice", "pPhotoData"].forEach((id) => $(id).value = "");
+    $("pPhotoInput").value = "";
+    renderPhotoPreview("");
+    $("pCases").value = 0;
+    $("pMin").value = 2;
+    $("newCatRow").classList.add("hidden");
+    previewCost();
+  }
+  function renderPhotoPreview(dataUrl) {
+    const box = $("pPhotoPreview"), rm = $("pPhotoRemoveBtn");
+    if (!box) return;
+    if (dataUrl && /^data:image\//i.test(dataUrl)) {
+      box.innerHTML = '<img src="'.concat(dataUrl, '" alt="Aperçu produit">');
+      if (rm) rm.classList.remove("hidden");
+    } else {
+      box.textContent = "Aucune photo";
+      if (rm) rm.classList.add("hidden");
+    }
+  }
+  async function compressProductPhoto(file) {
+    const dataUrl = await new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(String(fr.result || ""));
+      fr.onerror = rej;
+      fr.readAsDataURL(file);
+    });
+    const img = await new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = rej;
+      im.src = dataUrl;
+    });
+    const maxSide = 240;
+    const ratio = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+    const w = Math.max(1, Math.round((img.width || 1) * ratio)), h = Math.max(1, Math.round((img.height || 1) * ratio));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, 0, 0, w, h);
+    let out = canvas.toDataURL("image/webp", 0.74);
+    if (!out || !out.startsWith("data:image/webp")) out = canvas.toDataURL("image/jpeg", 0.74);
+    return out;
+  }
+  $("pPhotoInput").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      alert("Sélectionnez un fichier image valide.");
+      return;
+    }
+    try {
+      const compressed = await compressProductPhoto(file);
+      if (compressed.length > 22e4) {
+        alert("Image trop lourde même après compression. Choisissez une photo plus légère.");
+        return;
+      }
+      $("pPhotoData").value = compressed;
+      renderPhotoPreview(compressed);
+    } catch (_) {
+      alert("Impossible de lire cette image.");
+    }
+  });
+  $("pPhotoRemoveBtn").addEventListener("click", () => {
+    $("pPhotoData").value = "";
+    $("pPhotoInput").value = "";
+    renderPhotoPreview("");
+  });
+  function saveProduct() {
+    let name = $("pName").value.trim(), cat = $("pCategory").value.trim(), per = +$("pPerCase").value, cost = +$("pCaseCost").value, casePrice = +$("pCasePrice").value, unitPrice = +$("pUnitPrice").value, cases = +$("pCases").value;
+    if (!name || !cat || cat === "__new__" || per < 1 || cost < 0 || casePrice < 0 || unitPrice < 0 || !$("pPerCase").value || !$("pCaseCost").value || !$("pCasePrice").value || !$("pUnitPrice").value) {
+      alert("Remplissez le nom, la catégorie, les prix et le nombre d’unités par caisse.");
+      return;
+    }
+    let old = state.products.find((p2) => p2.id === $("pId").value);
+    let now = (/* @__PURE__ */ new Date()).toISOString();
+    let photo = String($("pPhotoData").value || "").trim();
+    let p = { id: (old == null ? void 0 : old.id) || uid(), name, code: (old == null ? void 0 : old.code) || genCode(), category: cat, photo, caseCost: cost, perCase: per, casePrice, unitPrice, stock: old ? old.stock + cases * per : cases * per, min: +$("pMin").value || 0, version: ((old == null ? void 0 : old.version) || 0) + 1, updatedAt: now };
+    state.deletedProducts = (state.deletedProducts || []).filter((d) => d.id !== p.id);
+    if (old) state.products = state.products.map((x) => x.id === p.id ? p : x);
+    else state.products.push(p);
+    clearProduct();
+    save([{ opId: "upsert_prod:" + p.id, type: "UPSERT_PRODUCT", entityType: "product", entityId: p.id, payload: p, updatedAt: now }]);
+    alert("Produit enregistré. Code : " + p.code);
+  }
+  function editProduct(id) {
+    let p = state.products.find((x) => x.id === id);
+    if (!p) return;
+    renderCategoryOptions(p.category);
+    $("pId").value = p.id;
+    $("pName").value = p.name;
+    $("pCode").value = p.code;
+    $("pCategory").value = p.category;
+    $("pCaseCost").value = p.caseCost;
+    $("pPerCase").value = p.perCase;
+    $("pCasePrice").value = p.casePrice;
+    $("pUnitPrice").value = p.unitPrice;
+    $("pCases").value = 0;
+    $("pMin").value = p.min;
+    $("pPhotoData").value = p.photo || "";
+    renderPhotoPreview(p.photo || "");
+    previewCost();
+    page("products");
+    window.scrollTo(0, 0);
+  }
+  function deleteProduct(id) {
+    if (!confirm("Supprimer ce produit ?")) return;
+    let now = (/* @__PURE__ */ new Date()).toISOString();
+    state.products = state.products.filter((p) => p.id !== id);
+    cart = cart.filter((l) => l.productId !== id);
+    state.deletedProducts = (state.deletedProducts || []).filter((d) => d.id !== id);
+    state.deletedProducts.push({ id, deletedAt: now });
+    save([{ opId: "del_prod:" + id + ":" + Date.now(), type: "DELETE_PRODUCT", entityType: "product", entityId: id, payload: { id, deletedAt: now }, updatedAt: now }]);
+  }
+  function renderProducts() {
+    let q = $("searchProduct").value.toLowerCase();
+    $("productTable").innerHTML = state.products.filter((p) => (p.name + " " + p.code + " " + p.category).toLowerCase().includes(q)).map((p) => '<tr><td><div class="inv-prod-cell"><div class="inv-thumb-wrap">'.concat(isSafePhoto(p.photo) ? '<img class="inv-thumb" src="'.concat(p.photo, '" alt="').concat(esc(p.name), '">') : "📦", "</div><div>").concat(esc(p.name), "<br><small>").concat(esc(p.category), "</small></div></div></td><td>").concat(esc(p.code), "</td><td>").concat(money(p.caseCost), "</td><td>").concat(money(p.casePrice), "</td><td>").concat(money(p.unitPrice), "</td><td>").concat(p.stock).concat(p.stock <= p.min ? " ⚠️" : "", '</td><td><button data-edit="').concat(p.id, '">Modifier</button> <button class="danger" data-delete="').concat(p.id, '">Supprimer</button></td></tr>')).join("") || '<tr><td colspan="7">Aucun produit enregistré.</td></tr>';
+  }
+  $("productTable").addEventListener("click", (e) => {
+    let ed = e.target.closest("[data-edit]"), del = e.target.closest("[data-delete]");
+    if (ed) editProduct(ed.dataset.edit);
+    if (del) deleteProduct(del.dataset.delete);
+  });
+  $("saveProduct").addEventListener("click", saveProduct);
+  $("clearProduct").addEventListener("click", clearProduct);
+  $("searchProduct").addEventListener("input", renderProducts);
+  let lastFinalizedSale = null;
+  function renderSaleProducts() {
+    var _a, _b;
+    let type = $("saleType").value;
+    let q = (((_a = $("saleSearch")) == null ? void 0 : _a.value) || "").trim().toLowerCase();
+    let catF = (((_b = $("saleCatFilter")) == null ? void 0 : _b.value) || "").trim().toLowerCase();
+    let filtered = state.products.filter((p) => {
+      if (catF && String(p.category || "").trim().toLowerCase() !== catF) return false;
+      if (q && !(p.name + " " + p.code + " " + p.category).toLowerCase().includes(q)) return false;
+      return true;
+    });
+    if ($("saleCatalogCount")) $("saleCatalogCount").textContent = "".concat(filtered.length, " / ").concat(state.products.length, " produit(s)");
+    $("saleProducts").innerHTML = filtered.map((p) => {
+      let inCartQty = cart.filter((l) => l.productId === p.id).reduce((sum, l) => sum + l.qty, 0);
+      return '<button class="product-card'.concat(inCartQty > 0 ? " selected" : "", '" data-add="').concat(p.id, '" ').concat(p.stock <= 0 ? "disabled" : "", ">").concat(inCartQty > 0 ? '<span class="cart-qty-badge">🛒 '.concat(inCartQty, "</span>") : "").concat(isSafePhoto(p.photo) ? '<div class="card-photo-wrap"><img src="'.concat(p.photo, '" alt="').concat(esc(p.name), '"></div>') : "", '<span class="pill">').concat(esc(p.category), "</span><strong>").concat(esc(p.name), "</strong><small>").concat(type === "gros" ? "Caisse : " + money(p.casePrice) + " (" + p.perCase + " unités)" : "Unité : " + money(p.unitPrice), "</small><br><small>Stock : ").concat(p.stock, " unités</small></button>");
+    }).join("") || (state.products.length ? '<p class="muted">Aucun produit ne correspond à ce filtre.</p>' : '<p class="muted">Ajoutez d’abord des produits dans l’inventaire.</p>');
+  }
+  $("saleProducts").addEventListener("click", (e) => {
+    let b = e.target.closest("[data-add]");
+    if (b) addToCart(b.dataset.add);
+  });
+  if ($("saleSearch")) $("saleSearch").addEventListener("input", renderSaleProducts);
+  if ($("saleCatFilter")) $("saleCatFilter").addEventListener("change", renderSaleProducts);
+  $("saleType").value = state.settings.lastType;
+  $("saleType").addEventListener("change", () => {
+    state.settings.lastType = $("saleType").value;
+    state.settings.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    save([{ opId: "settings:app_settings", type: "UPDATE_SETTINGS", entityType: "settings", entityId: "app_settings", payload: state.settings }]);
+    renderSaleProducts();
+    renderCart();
+  });
+  function addToCart(id) {
+    let p = state.products.find((x) => x.id === id);
+    if (!p) return;
+    let m = $("saleType").value;
+    let line = cart.find((x) => x.productId === id && x.mode === m);
+    if (!line) {
+      line = { productId: id, qty: 1, mode: m };
+      cart.push(line);
+    } else line.qty++;
+    lastFinalizedSale = null;
+    renderSaleProducts();
+    renderCart();
+  }
+  function lineUnitCount(l) {
+    let p = state.products.find((x) => x.id === l.productId);
+    if (!p) return 0;
+    return l.mode === "gros" ? p.perCase : 1;
+  }
+  function linePrice(l) {
+    let p = state.products.find((x) => x.id === l.productId);
+    if (!p) return 0;
+    return l.mode === "gros" ? p.casePrice : p.unitPrice;
+  }
+  function lineTotal(l) {
+    return l.qty * linePrice(l);
+  }
+  function buildDraftSaleFromCart() {
+    let totalAmount = total(), rawPaid = +$("amountPaid").value || 0, paid = rawPaid > 0 ? rawPaid : totalAmount;
+    let items = cart.map((l) => {
+      let p = state.products.find((x) => x.id === l.productId);
+      return { productId: p.id, name: p.name, qty: l.qty, unitLabel: l.mode === "gros" ? "caisse(s)" : "unité(s)", units: l.qty * lineUnitCount(l), price: linePrice(l), mode: l.mode };
+    });
+    return { id: "draft", number: "EN PRÉPARATION", date: (/* @__PURE__ */ new Date()).toLocaleString("fr-FR"), client: $("client").value.trim(), type: $("saleType").value, total: totalAmount, paid, balance: Math.max(0, totalAmount - paid), change: Math.max(0, paid - totalAmount), items };
+  }
+  function syncCartBadgesAndLiveFiche() {
+    let itemCount = cart.reduce((sum, l) => sum + l.qty, 0), t = total();
+    const label = "".concat(itemCount, " article").concat(itemCount > 1 ? "s" : "");
+    if ($("cartCountBadge")) $("cartCountBadge").textContent = label;
+    const fBar = $("floatingCartBar");
+    if (fBar) {
+      if (itemCount > 0) {
+        fBar.classList.remove("hidden");
+        if ($("floatingCartTitle")) $("floatingCartTitle").textContent = "🛒 Panier : ".concat(label, " • ").concat(money(t));
+        if ($("floatingCartSub")) $("floatingCartSub").textContent = "Fiche préparée en direct — touchez pour valider";
+      } else {
+        fBar.classList.add("hidden");
+      }
+    }
+    if (!$("receiptArea")) return;
+    if (cart.length > 0) {
+      $("receiptArea").innerHTML = '<div class="draft-fiche-banner">📋 FICHE PRÉPARÉE DIRECTEMENT PAR LE PANIER</div>' + receiptHTML(buildDraftSaleFromCart());
+    } else if (lastFinalizedSale) {
+      $("receiptArea").innerHTML = '<div class="valid-fiche-banner">✅ FICHE VALIDÉE ('.concat(esc(lastFinalizedSale.number), ")</div>") + receiptHTML(lastFinalizedSale);
+    } else {
+      $("receiptArea").innerHTML = '<p class="muted" style="text-align:center;font-size:13px;margin:12px 0 4px">Touchez un produit pour l’ajouter au panier et préparer directement sa fiche ici.</p>';
+    }
+  }
+  function renderCart() {
+    cart = cart.filter((l) => state.products.some((x) => x.id === l.productId));
+    $("cart").innerHTML = cart.map((l, i) => {
+      let p = state.products.find((x) => x.id === l.productId);
+      return '<div class="cartline"><div class="line-name"><b>'.concat(esc(p.name), "</b><br><small>").concat(l.mode === "gros" ? "En gros — caisse" : "En détail — unité", " • ").concat(money(linePrice(l)), " / ").concat(l.mode === "gros" ? "caisse" : "unité", "</small></div><div><label>Qté ").concat(l.mode === "gros" ? "(caisse)" : "(unité)", '</label><div class="qty-row"><button type="button" data-qstep="-1" data-idx="').concat(i, '">−</button><input type="number" min="1" step="1" value="').concat(l.qty, '" data-qty="').concat(i, '"><button type="button" data-qstep="1" data-idx="').concat(i, '">+</button></div></div><div><label>Sous-total</label><b data-linesub="').concat(i, '">').concat(money(lineTotal(l)), '</b></div><button class="danger" data-remove="').concat(i, '">Retirer</button></div>');
+    }).join("") || '<p class="muted" style="padding:8px 0">Panier vide — cliquez sur un produit à gauche.</p>';
+    updateTotals();
+  }
+  $("cart").addEventListener("input", (e) => {
+    let el = e.target.closest("[data-qty]");
+    if (el) {
+      let idx = +el.dataset.qty;
+      cart[idx].qty = Math.max(1, Math.floor(+el.value || 1));
+      const subEl = document.querySelector('[data-linesub="'.concat(idx, '"]'));
+      if (subEl) subEl.textContent = money(lineTotal(cart[idx]));
+      renderSaleProducts();
+      updateTotals();
+    }
+  });
+  $("cart").addEventListener("click", (e) => {
+    let step = e.target.closest("[data-qstep]");
+    if (step) {
+      let i = +step.dataset.idx, d = +step.dataset.qstep;
+      if (cart[i]) {
+        cart[i].qty = Math.max(1, cart[i].qty + d);
+        renderSaleProducts();
+        renderCart();
+      }
+      return;
+    }
+    let el = e.target.closest("[data-remove]");
+    if (el) {
+      cart.splice(+el.dataset.remove, 1);
+      renderSaleProducts();
+      renderCart();
+    }
+  });
+  function total() {
+    return cart.reduce((a, l) => a + lineTotal(l), 0);
+  }
+  function updateTotals() {
+    let t = total(), paid = +$("amountPaid").value || 0;
+    $("saleTotal").textContent = money(t);
+    $("saleBalance").textContent = paid >= t ? "À rendre : " + money(paid - t) : "Reste dû : " + money(t - paid);
+    syncCartBadgesAndLiveFiche();
+  }
+  $("amountPaid").addEventListener("input", updateTotals);
+  $("client").addEventListener("input", () => {
+    if (cart.length > 0) syncCartBadgesAndLiveFiche();
+  });
+  $("exactPaidBtn").addEventListener("click", () => {
+    $("amountPaid").value = total();
+    updateTotals();
+  });
+  if ($("jumpToCartBtn")) $("jumpToCartBtn").addEventListener("click", () => {
+    var _a;
+    (_a = $("posCartBox")) == null ? void 0 : _a.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  function finishSale(autoPrint) {
+    if (!cart.length) {
+      alert("Sélectionnez au moins un produit.");
+      return;
+    }
+    for (let l of cart) {
+      let p = state.products.find((x) => x.id === l.productId), needed = l.qty * lineUnitCount(l);
+      if (!p || needed > p.stock) {
+        alert("Stock insuffisant pour " + ((p == null ? void 0 : p.name) || "un produit"));
+        return;
+      }
+    }
+    let totalAmount = total(), rawPaid = +$("amountPaid").value || 0, paid = rawPaid > 0 ? rawPaid : totalAmount, now = (/* @__PURE__ */ new Date()).toISOString();
+    let touchedProducts = [];
+    let items = cart.map((l) => {
+      let p = state.products.find((x) => x.id === l.productId), units = l.qty * lineUnitCount(l);
+      p.stock = Math.max(0, p.stock - units);
+      p.updatedAt = now;
+      p.version = (p.version || 1) + 1;
+      touchedProducts.push(p);
+      return { productId: p.id, name: p.name, qty: l.qty, unitLabel: l.mode === "gros" ? "caisse(s)" : "unité(s)", units, price: linePrice(l), cost: l.mode === "gros" ? p.caseCost : unitCost(p), mode: l.mode };
+    });
+    let sid = uid(), snum = "SP-" + Date.now().toString().slice(-8);
+    let sale = { id: sid, number: snum, opId: "sale:" + sid + ":" + snum, synced: false, createdAt: now, date: (/* @__PURE__ */ new Date()).toLocaleString("fr-FR"), client: $("client").value.trim(), type: $("saleType").value, total: totalAmount, paid, balance: Math.max(0, totalAmount - paid), change: Math.max(0, paid - totalAmount), items };
+    state.sales.unshift(sale);
+    state.settings.lastType = $("saleType").value;
+    if (!Number.isInteger(state.settings.weekStartDay)) state.settings.weekStartDay = (/* @__PURE__ */ new Date()).getDay();
+    state.settings.updatedAt = now;
+    const ops = [{ opId: sale.opId, type: "CREATE_SALE", entityType: "sale", entityId: sale.id, payload: sale, updatedAt: now }];
+    touchedProducts.forEach((p) => ops.push({ opId: "upsert_prod:" + p.id, type: "UPSERT_PRODUCT", entityType: "product", entityId: p.id, payload: p, updatedAt: now }));
+    lastFinalizedSale = sale;
+    cart = [];
+    $("client").value = "";
+    $("amountPaid").value = 0;
+    save(ops);
+    page("sales");
+    if (autoPrint === true || state.settings.autoPrint === true) setTimeout(() => print58mmReceipt(sale), 120);
+  }
+  let activePrinter = null;
+  function getPaperFormatLabel(fmt) {
+    if (fmt === "80mm") return "80 mm";
+    if (fmt === "a4") return "A4";
+    return "58 mm";
+  }
+  function applyPaperFormatAndPrinterUI() {
+    const fmt = ["58mm", "80mm", "a4"].includes(state.settings.paperFormat) ? state.settings.paperFormat : "58mm";
+    const mode = ["auto", "bluetooth", "usb", "rawbt", "pos", "system"].includes(state.settings.printerMode) ? state.settings.printerMode : "auto";
+    document.body.classList.toggle("paper-80mm", fmt === "80mm");
+    document.body.classList.toggle("paper-a4", fmt === "a4");
+    let dynStyle = document.getElementById("dynamicPagePrintStyle");
+    if (!dynStyle) {
+      dynStyle = document.createElement("style");
+      dynStyle.id = "dynamicPagePrintStyle";
+      document.head.appendChild(dynStyle);
+    }
+    const pageRule = fmt === "80mm" ? "@media print{@page{size:80mm auto;margin:2mm}}" : fmt === "a4" ? "@media print{@page{size:A4 portrait;margin:8mm}}" : "@media print{@page{size:58mm auto;margin:1.5mm}}";
+    dynStyle.textContent = pageRule;
+    const fmtLabel = getPaperFormatLabel(fmt);
+    if ($("previewFormatTitle")) $("previewFormatTitle").textContent = "👁️ Aperçu en direct de votre fiche (".concat(fmtLabel, ")");
+    if ($("finishAndPrintSale")) $("finishAndPrintSale").textContent = "Valider & Imprimer (".concat(fmtLabel, ")");
+    const pBtn = document.getElementById("print58Btn");
+    if (pBtn) pBtn.textContent = "Imprimer reçu (".concat(fmtLabel, ")");
+    const badge = $("printerConnStatusBadge"), posBtn = $("posPrinterStatusBtn"), discBtn = $("disconnectPrinterBtn");
+    const isConn = Boolean(activePrinter);
+    const modeNames = { auto: "Auto / Système", bluetooth: "Bluetooth ESC/POS", usb: "USB / Série", rawbt: "Android RawBT", pos: "Terminal POS 58 mm", system: "Système / Wi-Fi" };
+    if (badge) {
+      badge.classList.toggle("connected", isConn);
+      badge.textContent = isConn ? "🟢 Connecté : ".concat(activePrinter.name, " (").concat(fmtLabel, ")") : "Prêt • ".concat(fmtLabel, " • ").concat(modeNames[mode] || "Système");
+    }
+    if (posBtn) {
+      posBtn.textContent = isConn ? "🟢 🖨️ ".concat(activePrinter.name, " (").concat(fmtLabel, ")") : "🖨️ ".concat(fmtLabel, " • ").concat(mode === "bluetooth" ? "BT" : mode === "usb" ? "USB" : mode === "rawbt" || mode === "pos" ? "RawBT" : "Imprimante");
+    }
+    if (discBtn) discBtn.classList.toggle("hidden", !isConn);
+  }
+  function showPrinterFeedback(text, isErr) {
+    const el = $("printerFeedbackMsg");
+    if (!el) return;
+    el.textContent = text;
+    el.className = isErr ? "err" : "ok";
+    el.classList.remove("hidden");
+  }
+  function asciiClean(str) {
+    return String(str != null ? str : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[œŒ]/g, "oe").replace(/[æÆ]/g, "ae").replace(/[’‘]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—]/g, "-").replace(/[^\x20-\x7E]/g, " ");
+  }
+  function buildEscPosBytes(sale) {
+    const s = sale || lastFinalizedSale || buildDraftSaleFromCart();
+    const fmt = state.settings.printerMode === "pos" ? "58mm" : state.settings.paperFormat || "58mm";
+    const cols = fmt === "80mm" || fmt === "a4" ? 48 : 32;
+    const hr = "-".repeat(cols);
+    const bak = readOfflineHeaderBackup();
+    const rawBiz = (state.settings.business || bak.business || "").trim();
+    const fallbackBiz = (window.__SYSTEM_PRO_CLIENT_BIZ__ || "").trim();
+    const biz = asciiClean(rawBiz && !["SYSTEM PRO", "BYJAY SYSTÈME PRO"].includes(rawBiz.toUpperCase()) ? rawBiz : fallbackBiz || "Mon Commerce");
+    const subtitle = asciiClean((state.settings.shopSubtitle || bak.shopSubtitle || "").trim());
+    const phone = asciiClean((state.settings.shopPhone || bak.shopPhone || "").trim());
+    const addr = asciiClean((state.settings.shopAddress || bak.shopAddress || "").trim());
+    const extra = asciiClean((state.settings.shopExtra || bak.shopExtra || "").trim());
+    const thanks = asciiClean(state.settings.thanks || bak.thanks || "Merci !");
+    const enc = new TextEncoder();
+    const chunks = [];
+    const pushBytes = (...arr) => chunks.push(new Uint8Array(arr));
+    const pushLine = (txt = "") => {
+      chunks.push(enc.encode(asciiClean(txt) + "\n"));
+    };
+    const padLR = (left, right) => {
+      const l = asciiClean(left), r = asciiClean(right);
+      if (l.length + r.length + 1 > cols) return l.slice(0, Math.max(1, cols - r.length - 1)) + " " + r;
+      return l + " ".repeat(cols - l.length - r.length) + r;
+    };
+    pushBytes(27, 64);
+    pushBytes(27, 97, 1);
+    pushBytes(27, 69, 1);
+    pushLine(biz);
+    pushBytes(27, 69, 0);
+    if (subtitle) pushLine(subtitle);
+    if (addr) pushLine(addr);
+    if (phone) pushLine("Tel : " + phone);
+    if (extra) pushLine(extra);
+    pushLine(hr);
+    pushBytes(27, 97, 0);
+    pushLine("No Tx : " + asciiClean(s.number || "—"));
+    pushLine("Date  : " + asciiClean(s.date || (/* @__PURE__ */ new Date()).toLocaleString("fr-FR")));
+    pushLine("Mode  : " + (s.type === "gros" ? "En gros" : "En detail") + (s.client ? " | Client: " + asciiClean(s.client) : ""));
+    pushLine(hr);
+    pushLine(padLR("Article", "Qte   Total"));
+    pushLine(hr);
+    (s.items || []).forEach((i) => {
+      const lineTot = asciiClean(money((Number(i.qty) || 0) * (Number(i.price) || 0)));
+      const right = "".concat(i.qty, "  ").concat(lineTot);
+      pushLine(padLR(i.name || "Article", right));
+      pushLine("  ".concat(asciiClean(money(i.price)), " / ").concat(asciiClean(i.unitLabel || "unite(s)")));
+    });
+    pushLine(hr);
+    pushBytes(27, 69, 1);
+    pushLine(padLR("TOTAL", money(s.total)));
+    pushBytes(27, 69, 0);
+    pushLine(padLR("Paye", money(s.paid)));
+    pushLine(padLR(s.balance > 0 ? "Solde du" : "Monnaie", money(s.balance > 0 ? s.balance : s.change)));
+    pushLine(hr);
+    pushBytes(27, 97, 1);
+    pushLine(thanks);
+    pushBytes(10, 10, 10, 10);
+    pushBytes(29, 86, 66, 0);
+    const totalLen = chunks.reduce((a, c) => a + c.length, 0);
+    const out = new Uint8Array(totalLen);
+    let offset = 0;
+    chunks.forEach((c) => {
+      out.set(c, offset);
+      offset += c.length;
+    });
+    return out;
+  }
+  async function connectBluetoothPrinter() {
+    if (!navigator.bluetooth) {
+      showPrinterFeedback('Web Bluetooth non disponible sur ce navigateur. Sur iPhone/iPad ou PC sans BLE, utilisez le mode "Imprimante Système / Wi-Fi / AirPrint" ou Chrome sur Android/Windows.', true);
+      return false;
+    }
+    try {
+      const services = ["000018f0-0000-1000-8000-00805f9b34fb", "e7810a71-73ae-499d-8c15-faa9aef0c3f2", "49535343-fe7d-4ae5-8fa9-9fafd205e455", "0000ff00-0000-1000-8000-00805f9b34fb", "0000ffe0-0000-1000-8000-00805f9b34fb", "0000fee7-0000-1000-8000-00805f9b34fb"];
+      const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: services });
+      const server = await device.gatt.connect();
+      const discovered = await server.getPrimaryServices();
+      let writeChar = null;
+      for (const srv of discovered) {
+        const chars = await srv.getCharacteristics();
+        for (const ch of chars) {
+          if (ch.properties.write || ch.properties.writeWithoutResponse) {
+            writeChar = ch;
+            break;
+          }
+        }
+        if (writeChar) break;
+      }
+      if (!writeChar) throw new Error("Aucun canal d’écriture thermique trouvé sur cet appareil Bluetooth.");
+      activePrinter = { type: "bluetooth", name: device.name || "Imprimante Bluetooth", device, characteristic: writeChar };
+      device.addEventListener("gattserverdisconnected", () => {
+        if ((activePrinter == null ? void 0 : activePrinter.device) === device) {
+          activePrinter = null;
+          applyPaperFormatAndPrinterUI();
+        }
+      });
+      state.settings.printerName = activePrinter.name;
+      state.settings.printerMode = "bluetooth";
+      if ($("printerConnMode")) $("printerConnMode").value = "bluetooth";
+      writeOfflineHeaderBackup(state.settings);
+      applyPaperFormatAndPrinterUI();
+      showPrinterFeedback('✅ Imprimante Bluetooth "'.concat(activePrinter.name, '" connectée et prête à imprimer !'), false);
+      return true;
+    } catch (err) {
+      if ((err == null ? void 0 : err.name) === "NotFoundError") return false;
+      showPrinterFeedback("Connexion Bluetooth impossible : " + ((err == null ? void 0 : err.message) || "Vérifiez que l’imprimante thermique est allumée."), true);
+      return false;
+    }
+  }
+  async function connectUsbPrinter() {
+    try {
+      if (navigator.serial) {
+        const port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 9600 });
+        activePrinter = { type: "usb", subtype: "serial", name: "Imprimante USB / Série", port };
+        state.settings.printerName = activePrinter.name;
+        state.settings.printerMode = "usb";
+        if ($("printerConnMode")) $("printerConnMode").value = "usb";
+        writeOfflineHeaderBackup(state.settings);
+        applyPaperFormatAndPrinterUI();
+        showPrinterFeedback("✅ Imprimante USB / Série connectée et prête !", false);
+        return true;
+      }
+      if (navigator.usb) {
+        const device = await navigator.usb.requestDevice({ filters: [] });
+        await device.open();
+        if (device.configuration === null) await device.selectConfiguration(1);
+        let ifaceNum = 0, endptNum = 1;
+        for (const iface of device.configuration.interfaces) {
+          for (const alt of iface.alternates) {
+            const ep = alt.endpoints.find((e) => e.direction === "out" && e.type === "bulk");
+            if (ep) {
+              ifaceNum = iface.interfaceNumber;
+              endptNum = ep.endpointNumber;
+              break;
+            }
+          }
+        }
+        await device.claimInterface(ifaceNum);
+        activePrinter = { type: "usb", subtype: "webusb", name: device.productName || "Imprimante USB", device, endpointNumber: endptNum };
+        state.settings.printerName = activePrinter.name;
+        state.settings.printerMode = "usb";
+        if ($("printerConnMode")) $("printerConnMode").value = "usb";
+        writeOfflineHeaderBackup(state.settings);
+        applyPaperFormatAndPrinterUI();
+        showPrinterFeedback('✅ Imprimante USB "'.concat(activePrinter.name, '" connectée et prête !'), false);
+        return true;
+      }
+      showPrinterFeedback('Connexion USB directe non supportée par ce navigateur. Utilisez le mode "Imprimante Système / Wi-Fi / Windows" pour imprimer via le pilote USB installé.', true);
+      return false;
+    } catch (err) {
+      if ((err == null ? void 0 : err.name) === "NotFoundError") return false;
+      showPrinterFeedback("Connexion USB impossible : " + ((err == null ? void 0 : err.message) || "Vérifiez le câble USB."), true);
+      return false;
+    }
+  }
+  async function disconnectActivePrinter() {
+    var _a, _b;
+    try {
+      if ((activePrinter == null ? void 0 : activePrinter.type) === "bluetooth" && ((_b = (_a = activePrinter.device) == null ? void 0 : _a.gatt) == null ? void 0 : _b.connected)) activePrinter.device.gatt.disconnect();
+      else if ((activePrinter == null ? void 0 : activePrinter.subtype) === "serial" && activePrinter.port) await activePrinter.port.close();
+      else if ((activePrinter == null ? void 0 : activePrinter.subtype) === "webusb" && activePrinter.device) await activePrinter.device.close();
+    } catch (_) {
+    }
+    activePrinter = null;
+    applyPaperFormatAndPrinterUI();
+    showPrinterFeedback("Imprimante déconnectée.", false);
+  }
+  async function sendBytesToConnectedPrinter(bytes) {
+    if (!activePrinter) return false;
+    if (activePrinter.type === "bluetooth") {
+      const ch = activePrinter.characteristic;
+      const chunkSize = 96;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        const slice = bytes.slice(i, i + chunkSize);
+        if (ch.properties.writeWithoutResponse) await ch.writeValueWithoutResponse(slice);
+        else await ch.writeValue(slice);
+      }
+      return true;
+    }
+    if (activePrinter.type === "usb" && activePrinter.subtype === "serial") {
+      const writer = activePrinter.port.writable.getWriter();
+      await writer.write(bytes);
+      writer.releaseLock();
+      return true;
+    }
+    if (activePrinter.type === "usb" && activePrinter.subtype === "webusb") {
+      await activePrinter.device.transferOut(activePrinter.endpointNumber, bytes);
+      return true;
+    }
+    return false;
+  }
+  function sendToRawBt(bytes) {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const b64 = btoa(bin);
+    const a = document.createElement("a");
+    a.href = "rawbt:base64," + b64;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function() {
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }, 800);
+    showPrinterFeedback("Envoi à l’imprimante via RawBT… Si rien ne s’imprime, installez l’application gratuite RawBT et choisissez l’imprimante intégrée du terminal (58 mm).", false);
+  }
+  function isAndroidDevice() {
+    return /Android/i.test(navigator.userAgent || "");
+  }
+  function noDirectPrintApis() {
+    return !navigator.bluetooth && !navigator.serial && !navigator.usb;
+  }
+  function shouldUseRawBt(mode) {
+    return mode === "rawbt" || mode === "pos" || mode === "auto" && !activePrinter && isAndroidDevice() && noDirectPrintApis();
+  }
+  async function print58mmReceipt(saleOverride) {
+    applyPaperFormatAndPrinterUI();
+    const targetSale = saleOverride || (cart.length > 0 ? buildDraftSaleFromCart() : lastFinalizedSale || state.sales[0]);
+    const mode = state.settings.printerMode || "auto";
+    const bytes = buildEscPosBytes(targetSale);
+    if (shouldUseRawBt(mode)) {
+      sendToRawBt(bytes);
+      return;
+    }
+    if (mode === "bluetooth" || mode === "auto" && (activePrinter == null ? void 0 : activePrinter.type) === "bluetooth") {
+      if (!activePrinter || activePrinter.type !== "bluetooth") {
+        const ok = await connectBluetoothPrinter();
+        if (!ok) return;
+      }
+      try {
+        await sendBytesToConnectedPrinter(bytes);
+        return;
+      } catch (err) {
+        showPrinterFeedback("Erreur impression Bluetooth, bascule vers impression système : " + ((err == null ? void 0 : err.message) || ""), true);
+      }
+    }
+    if (mode === "usb" || mode === "auto" && (activePrinter == null ? void 0 : activePrinter.type) === "usb") {
+      if (!activePrinter || activePrinter.type !== "usb") {
+        const ok = await connectUsbPrinter();
+        if (!ok) return;
+      }
+      try {
+        await sendBytesToConnectedPrinter(bytes);
+        return;
+      } catch (err) {
+        showPrinterFeedback("Erreur impression USB, bascule vers impression système : " + ((err == null ? void 0 : err.message) || ""), true);
+      }
+    }
+    window.scrollTo(0, 0);
+    document.body.classList.add("printing-receipt");
+    window.print();
+    window.setTimeout(() => document.body.classList.remove("printing-receipt"), 600);
+  }
+  window.addEventListener("afterprint", () => document.body.classList.remove("printing-receipt"));
+  function receiptHTML(s) {
+    const bak = readOfflineHeaderBackup();
+    const rawBiz = (state.settings.business || bak.business || "").trim();
+    const fallbackBiz = (window.__SYSTEM_PRO_CLIENT_BIZ__ || "").trim();
+    const biz = rawBiz && !["SYSTEM PRO", "BYJAY SYSTÈME PRO"].includes(rawBiz.toUpperCase()) ? rawBiz : fallbackBiz || "Mon Commerce";
+    const subtitle = (state.settings.shopSubtitle || bak.shopSubtitle || "").trim();
+    const phone = (state.settings.shopPhone || bak.shopPhone || "").trim();
+    const addr = (state.settings.shopAddress || bak.shopAddress || "").trim();
+    const extra = (state.settings.shopExtra || bak.shopExtra || "").trim();
+    const thanks = state.settings.thanks || bak.thanks || "Merci !";
+    const needsShopInfo = !rawBiz || !phone || !addr;
+    return '<div id="receipt" aria-label="Reçu thermique 58mm">\n  <div class="rcpt-head">\n   <div class="rcpt-sys">'.concat(esc(biz), "</div>\n   ").concat(subtitle ? '<div class="rcpt-shop">'.concat(esc(subtitle), "</div>") : "", "\n   ").concat(addr ? "<div>".concat(esc(addr), "</div>") : "", "\n   ").concat(phone ? "<div>Tél : ".concat(esc(phone), "</div>") : "", "\n   ").concat(extra ? "<div>".concat(esc(extra), "</div>") : "", '\n  </div>\n  <div class="rcpt-meta">\n   <div>N° Tx : <b>').concat(esc(s.number), "</b></div>\n   <div>Date : ").concat(esc(s.date), "</div>\n   <div>Mode : ").concat(s.type === "gros" ? "En gros" : "En détail").concat(s.client ? " • Client : ".concat(esc(s.client)) : "", '</div>\n  </div>\n  <table>\n   <thead><tr><th>Article</th><th class="rcpt-r">Qté</th><th class="rcpt-r">Total</th></tr></thead>\n   <tbody>').concat(s.items.map((i) => "<tr><td>".concat(esc(i.name), '<br><span style="font-size:9.5px">').concat(money(i.price), " / ").concat(esc(i.unitLabel), '</span></td><td class="rcpt-r">').concat(i.qty, '</td><td class="rcpt-r">').concat(money(i.qty * i.price), "</td></tr>")).join(""), '</tbody>\n  </table>\n  <div class="rcpt-totals">\n   <div class="rcpt-row rcpt-grand"><span>TOTAL</span><span>').concat(money(s.total), '</span></div>\n   <div class="rcpt-row"><span>Payé</span><span>').concat(money(s.paid), '</span></div>\n   <div class="rcpt-row"><b>').concat(s.balance > 0 ? "Solde dû" : "Monnaie", "</b><b>").concat(money(s.balance > 0 ? s.balance : s.change), '</b></div>\n  </div>\n  <div class="rcpt-foot">').concat(esc(thanks), '</div>\n </div>\n <div class="actions"><button type="button" id="print58Btn">Imprimer reçu 58 mm</button>').concat(needsShopInfo ? '<button type="button" class="secondary" id="editShopReceiptBtn">Compléter nom / adresse / tél</button>' : "", "</div>");
+  }
+  $("receiptArea").addEventListener("click", (e) => {
+    if (e.target.closest("#print58Btn")) {
+      if (cart.length > 0) finishSale(true);
+      else print58mmReceipt();
+    } else if (e.target.closest("#editShopReceiptBtn")) {
+      page("backup");
+      $("businessName").focus();
+    }
+  });
+  $("finishSale").addEventListener("click", () => finishSale(false));
+  if ($("finishAndPrintSale")) $("finishAndPrintSale").addEventListener("click", () => finishSale(true));
+  $("emptyCart").addEventListener("click", () => {
+    cart = [];
+    lastFinalizedSale = null;
+    renderSaleProducts();
+    renderCart();
+  });
+  function renderHistory() {
+    $("historyTable").innerHTML = state.sales.map((s) => "<tr><td>".concat(s.number, "</td><td>").concat(s.date, "</td><td>").concat(esc(s.client || "—"), "</td><td>").concat(s.type === "gros" ? "En gros" : "En détail", "</td><td>").concat(money(s.total), "</td><td>").concat(money(s.paid), "</td><td>").concat(money(s.balance), '</td><td><button data-receipt="').concat(s.id, '">Reçu</button></td></tr>')).join("") || '<tr><td colspan="8">Aucune vente.</td></tr>';
+  }
+  $("historyTable").addEventListener("click", (e) => {
+    var _a;
+    let b = e.target.closest("[data-receipt]");
+    if (!b) return;
+    let s = state.sales.find((x) => x.id === b.dataset.receipt);
+    if (s) {
+      lastFinalizedSale = s;
+      page("sales");
+      syncCartBadgesAndLiveFiche();
+      (_a = $("posCartBox")) == null ? void 0 : _a.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
+  function saleDate(s) {
+    if (s.createdAt) {
+      let d = new Date(s.createdAt);
+      if (!isNaN(d)) return d;
+    }
+    return /* @__PURE__ */ new Date();
+  }
+  function getWeekStartDay() {
+    if (Number.isInteger(state.settings.weekStartDay) && state.settings.weekStartDay >= 0 && state.settings.weekStartDay <= 6) return state.settings.weekStartDay;
+    if (state.sales.length) {
+      let oldest = state.sales.reduce((min, s) => {
+        let t = saleDate(s).getTime();
+        return t < min ? t : min;
+      }, Infinity);
+      if (Number.isFinite(oldest)) {
+        state.settings.weekStartDay = new Date(oldest).getDay();
+        return state.settings.weekStartDay;
+      }
+    }
+    return (/* @__PURE__ */ new Date()).getDay();
+  }
+  function renderDashboard() {
+    let now = /* @__PURE__ */ new Date();
+    let rev = state.sales.reduce((a, s) => a + s.total, 0);
+    let profit = state.sales.reduce((a, s) => a + s.items.reduce((b, i) => b + (i.price - i.cost) * i.qty, 0), 0);
+    let stock = state.products.reduce((a, p) => a + unitCost(p) * p.stock, 0);
+    let qty = state.products.reduce((a, p) => a + p.stock, 0);
+    let soldCost = state.sales.reduce((a, s) => a + s.items.reduce((b, i) => b + i.cost * i.qty, 0), 0);
+    let purchases = stock + soldCost;
+    let todayKey = now.toLocaleDateString("en-CA");
+    let today = state.sales.filter((s) => saleDate(s).toLocaleDateString("en-CA") === todayKey).reduce((a, s) => a + s.total, 0);
+    $("dRevenue").textContent = money(rev);
+    $("dProfit").textContent = money(profit);
+    $("dStock").textContent = money(stock);
+    $("dQty").textContent = qty;
+    $("dPurchases").textContent = money(purchases);
+    $("dRoi").textContent = (purchases > 0 ? profit / purchases * 100 : 0).toFixed(1) + " %";
+    $("dToday").textContent = money(today);
+    const startWd = getWeekStartDay();
+    const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = (today0.getDay() - startWd + 7) % 7;
+    const cycleStart = new Date(today0.getFullYear(), today0.getMonth(), today0.getDate() - diffDays);
+    const cycleEnd = new Date(cycleStart.getFullYear(), cycleStart.getMonth(), cycleStart.getDate() + 6);
+    const fmtShort = (d) => d.toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit" });
+    if ($("weekChartMeta")) $("weekChartMeta").textContent = "Cycle 7 jours (".concat(fmtShort(cycleStart), " → ").concat(fmtShort(cycleEnd), ") • Vente du jour remise à 0 à 00h00");
+    let days = [];
+    for (let n = 0; n < 7; n++) {
+      let d = new Date(cycleStart.getFullYear(), cycleStart.getMonth(), cycleStart.getDate() + n);
+      let key = d.toLocaleDateString("en-CA");
+      let value = state.sales.filter((s) => saleDate(s).toLocaleDateString("en-CA") === key).reduce((a, s) => a + s.total, 0);
+      days.push({ label: d.toLocaleDateString("fr-FR", { weekday: "short" }), value });
+    }
+    let max = Math.max(1, ...days.map((x) => x.value));
+    $("weekBars").innerHTML = days.map((x) => '<div class="daybar"><b>'.concat(x.value ? money(x.value) : "0", '</b><div class="bar" style="height:').concat(Math.max(2, x.value / max * 115), 'px"></div><small>').concat(x.label, "</small></div>")).join("");
+  }
+  window.__SYSTEM_PRO_REFRESH_DASHBOARD__ = renderDashboard;
+  function exportCSV() {
+    const rows = [["Numero reçu", "Date", "Client", "Type", "Produit", "Quantité", "Unité", "Prix unitaire", "Total ligne", "Montant payé", "Solde dû"]];
+    state.sales.forEach((s) => s.items.forEach((i) => rows.push([s.number, s.date, s.client, s.type === "gros" ? "En gros" : "En détail", i.name, i.qty, i.unitLabel, i.price, i.qty * i.price, s.paid, s.balance])));
+    const csv = "\uFEFF" + rows.map((row) => row.map((v) => '"' + String(v != null ? v : "").replace(/"/g, '""') + '"').join(";")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "SYSTEM_PRO_RAPPORT_VENTES.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
+  }
+  function printPDFReport() {
+    renderDashboard();
+    const original = document.title;
+    document.title = "SYSTEM PRO - Rapport général";
+    const bizTitle = (state.settings.business || "").trim() || (window.__SYSTEM_PRO_CLIENT_BIZ__ || "Mon Commerce");
+    const report = '<div id="pdfReport" style="background:white;color:#111;padding:24px;font-family:Arial">\n <h1>'.concat(esc(bizTitle), "</h1><h2>Rapport général (indicateurs + ventes)</h2><p>Généré le ").concat((/* @__PURE__ */ new Date()).toLocaleString("fr-FR"), "</p>\n <h3>Indicateurs</h3><p>Chiffre d'affaires : ").concat($("dRevenue").textContent, "<br>Bénéfice réalisé estimé : ").concat($("dProfit").textContent, "<br>Total achats marchandises : ").concat($("dPurchases").textContent, "<br>Rentabilité / capital : ").concat($("dRoi").textContent, "<br>Revenu du jour : ").concat($("dToday").textContent, "<br>Valeur du stock : ").concat($("dStock").textContent, '</p>\n <h3>Ventes enregistrées</h3><table style="width:100%;border-collapse:collapse;color:#111"><tr><th>Reçu</th><th>Date</th><th>Client</th><th>Total</th><th>Payé</th><th>Solde</th></tr>\n ').concat(state.sales.map((s) => "<tr><td>".concat(esc(s.number), "</td><td>").concat(esc(s.date), "</td><td>").concat(esc(s.client || "—"), "</td><td>").concat(money(s.total), "</td><td>").concat(money(s.paid), "</td><td>").concat(money(s.balance), "</td></tr>")).join(""), '</table>\n <p style="margin-top:24px">Cycle 7 jours : ').concat(Array.from($("weekBars").children).map((el, i) => "".concat(el.querySelector("small").textContent, ": ").concat(el.querySelector("b").textContent)).join(" | "), "</p></div>");
+    const win = window.open("", "_blank");
+    if (!win) {
+      alert("Autorisez les fenêtres contextuelles pour créer le rapport PDF.");
+      return;
+    }
+    win.document.write("<html><head><title>Rapport SYSTEM PRO</title><style>body{font:14px Arial;padding:20px}table{border-collapse:collapse}td,th{border:1px solid #aaa;padding:6px;text-align:left}h1{color:#0e67be}@media print{button{display:none}}</style></head><body>" + report + "<script>window.onload=()=>window.print();<\/script></body></html>");
+    win.document.close();
+    document.title = original;
+  }
+  function collectIndicators() {
+    renderDashboard();
+    const bak = readOfflineHeaderBackup();
+    const biz = (state.settings.business || bak.business || window.__SYSTEM_PRO_CLIENT_BIZ__ || "Mon Commerce").trim();
+    const rows = [
+      ["Chiffre d'affaires", $("dRevenue").textContent],
+      ["Benefice estime", $("dProfit").textContent],
+      ["Valeur du stock", $("dStock").textContent],
+      ["Articles dispo.", $("dQty").textContent],
+      ["Total achats", $("dPurchases").textContent],
+      ["Rentabilite", $("dRoi").textContent],
+      ["Revenu du jour", $("dToday").textContent]
+    ];
+    const week = Array.from($("weekBars").children).map((el) => [el.querySelector("small").textContent, el.querySelector("b").textContent]);
+    return { biz, phone: (state.settings.shopPhone || bak.shopPhone || "").trim(), addr: (state.settings.shopAddress || bak.shopAddress || "").trim(), rows, week, date: (/* @__PURE__ */ new Date()).toLocaleString("fr-FR") };
+  }
+  function indicatorsReceiptHTML(d) {
+    return '<div id="indReceipt"><div class="ir-c"><div class="ir-t">'.concat(esc(d.biz), "</div>").concat(d.addr ? "<div>".concat(esc(d.addr), "</div>") : "").concat(d.phone ? "<div>Tel : ".concat(esc(d.phone), "</div>") : "", '</div>\n <div class="ir-hr"></div><div class="ir-c"><b>RAPPORT INDICATEURS</b><br>').concat(esc(d.date), '</div><div class="ir-hr"></div>\n ').concat(d.rows.map((r) => '<div class="ir-row"><span>'.concat(esc(r[0]), "</span><b>").concat(esc(r[1]), "</b></div>")).join(""), '\n <div class="ir-hr"></div><div class="ir-c"><b>Cycle 7 jours</b></div>\n ').concat(d.week.map((r) => '<div class="ir-row"><span>'.concat(esc(r[0]), "</span><b>").concat(esc(r[1]), "</b></div>")).join(""), '\n <div class="ir-hr"></div><div class="ir-c">Fin du rapport</div></div>');
+  }
+  function indicatorsEscPos(d) {
+    const cols = 32, hr = "-".repeat(cols), enc = new TextEncoder(), ch = [];
+    const b = (...a) => ch.push(new Uint8Array(a));
+    const ln = (t) => ch.push(enc.encode(asciiClean(t) + "\n"));
+    const lr = (l, r) => {
+      l = asciiClean(l);
+      r = asciiClean(r);
+      return l.length + r.length + 1 > cols ? l.slice(0, Math.max(1, cols - r.length - 1)) + " " + r : l + " ".repeat(cols - l.length - r.length) + r;
+    };
+    b(27, 64);
+    b(27, 97, 1);
+    b(27, 69, 1);
+    ln(d.biz);
+    b(27, 69, 0);
+    if (d.addr) ln(d.addr);
+    if (d.phone) ln("Tel : " + d.phone);
+    ln(hr);
+    ln("RAPPORT INDICATEURS");
+    ln(d.date);
+    ln(hr);
+    b(27, 97, 0);
+    d.rows.forEach((r) => ln(lr(r[0], r[1])));
+    ln(hr);
+    b(27, 97, 1);
+    ln("Cycle 7 jours");
+    b(27, 97, 0);
+    d.week.forEach((r) => ln(lr(r[0], r[1])));
+    ln(hr);
+    b(27, 97, 1);
+    ln("Fin du rapport");
+    b(10, 10, 10, 10);
+    b(29, 86, 66, 0);
+    const out = new Uint8Array(ch.reduce((a, c) => a + c.length, 0));
+    let o = 0;
+    ch.forEach((c) => {
+      out.set(c, o);
+      o += c.length;
+    });
+    return out;
+  }
+  async function printIndicators58() {
+    const d = collectIndicators();
+    $("indPrintArea").innerHTML = indicatorsReceiptHTML(d);
+    const mode = state.settings.printerMode || "auto";
+    try {
+      if (shouldUseRawBt(mode)) {
+        sendToRawBt(indicatorsEscPos(d));
+        return;
+      }
+      if (activePrinter && (mode === "auto" || mode === activePrinter.type)) {
+        await sendBytesToConnectedPrinter(indicatorsEscPos(d));
+        return;
+      }
+    } catch (err) {
+      showPrinterFeedback("Impression directe impossible, bascule vers impression système : " + ((err == null ? void 0 : err.message) || ""), true);
+    }
+    let dyn = document.getElementById("dynamicPagePrintStyle");
+    if (!dyn) {
+      dyn = document.createElement("style");
+      dyn.id = "dynamicPagePrintStyle";
+      document.head.appendChild(dyn);
+    }
+    dyn.textContent = "@media print{@page{size:58mm auto;margin:1.5mm}}";
+    document.body.classList.add("printing-indicators");
+    window.print();
+  }
+  window.addEventListener("afterprint", () => {
+    if (document.body.classList.contains("printing-indicators")) {
+      document.body.classList.remove("printing-indicators");
+      applyPaperFormatAndPrinterUI();
+    }
+  });
+  $("exportCsv").addEventListener("click", exportCSV);
+  $("reportPdf").addEventListener("click", printPDFReport);
+  $("printIndicators58").addEventListener("click", printIndicators58);
+  function renderSettingsReceiptPreview() {
+    const box = $("settingsReceiptPreview");
+    if (!box) return;
+    const sample = {
+      number: "SP-EXEMPLE",
+      date: (/* @__PURE__ */ new Date()).toLocaleString("fr-FR"),
+      type: "detail",
+      client: "Client Démo",
+      total: 150,
+      paid: 250,
+      balance: 0,
+      change: 100,
+      items: [{ name: "Article exemple", qty: 1, unitLabel: "unité(s)", price: 150 }]
+    };
+    box.innerHTML = receiptHTML(sample).replace(/<div class="actions">[\s\S]*?<\/div>$/, "");
+  }
+  function renderAll() {
+    hydrateHeaderIntoState();
+    renderCategoryOptions();
+    renderProducts();
+    renderSaleProducts();
+    renderCart();
+    renderHistory();
+    renderDashboard();
+    const bizVal = (state.settings.business || "").trim() || (window.__SYSTEM_PRO_CLIENT_BIZ__ || "");
+    if (document.activeElement !== $("businessName")) $("businessName").value = bizVal;
+    if ($("shopSubtitle") && document.activeElement !== $("shopSubtitle")) $("shopSubtitle").value = state.settings.shopSubtitle || "";
+    if (document.activeElement !== $("shopPhone")) $("shopPhone").value = state.settings.shopPhone || "";
+    if (document.activeElement !== $("shopAddress")) $("shopAddress").value = state.settings.shopAddress || "";
+    if (document.activeElement !== $("shopExtra")) $("shopExtra").value = state.settings.shopExtra || "";
+    if (document.activeElement !== $("thanks")) $("thanks").value = state.settings.thanks || "Merci pour votre confiance !";
+    if ($("printerPaperFormat")) $("printerPaperFormat").value = state.settings.paperFormat || "58mm";
+    if ($("printerConnMode")) $("printerConnMode").value = state.settings.printerMode || "auto";
+    if ($("printerAutoPrint")) $("printerAutoPrint").value = state.settings.autoPrint ? "1" : "0";
+    applyPaperFormatAndPrinterUI();
+    renderSettingsReceiptPreview();
+  }
+  window.__SYSTEM_PRO_SET_BIZ_DEFAULT__ = (name) => {
+    window.__SYSTEM_PRO_CLIENT_BIZ__ = String(name || "").trim();
+    if (!state.settings.business && window.__SYSTEM_PRO_CLIENT_BIZ__) {
+      state.settings.business = window.__SYSTEM_PRO_CLIENT_BIZ__;
+      writeOfflineHeaderBackup(state.settings);
+      renderAll();
+    }
+  };
+  function applyHeaderInputsToState(persistToDb) {
+    let now = (/* @__PURE__ */ new Date()).toISOString();
+    state.settings.business = $("businessName").value.trim();
+    if ($("shopSubtitle")) state.settings.shopSubtitle = $("shopSubtitle").value.trim();
+    state.settings.shopPhone = $("shopPhone").value.trim();
+    state.settings.shopAddress = $("shopAddress").value.trim();
+    state.settings.shopExtra = $("shopExtra").value.trim();
+    state.settings.thanks = $("thanks").value.trim() || "Merci pour votre confiance !";
+    if ($("printerPaperFormat")) state.settings.paperFormat = $("printerPaperFormat").value;
+    if ($("printerConnMode")) state.settings.printerMode = $("printerConnMode").value;
+    if (state.settings.printerMode === "pos") {
+      state.settings.paperFormat = "58mm";
+      if ($("printerPaperFormat")) $("printerPaperFormat").value = "58mm";
+    }
+    if ($("printerAutoPrint")) state.settings.autoPrint = $("printerAutoPrint").value === "1";
+    state.settings.updatedAt = now;
+    writeOfflineHeaderBackup(state.settings);
+    applyPaperFormatAndPrinterUI();
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ products: state.products, sales: state.sales, settings: state.settings }));
+    } catch (_) {
+    }
+    if (persistToDb) {
+      save([{ opId: "settings:app_settings", type: "UPDATE_SETTINGS", entityType: "settings", entityId: "app_settings", payload: state.settings, updatedAt: now }]);
+    } else {
+      if (dbCtrl) dbCtrl.persistState(state, [{ opId: "settings:app_settings", type: "UPDATE_SETTINGS", entityType: "settings", entityId: "app_settings", payload: state.settings, updatedAt: now }]).catch(() => {
+      });
+      renderSettingsReceiptPreview();
+      syncCartBadgesAndLiveFiche();
+    }
+  }
+  ["businessName", "shopSubtitle", "shopPhone", "shopAddress", "shopExtra", "thanks"].forEach((id) => {
+    if ($(id)) $(id).addEventListener("input", () => applyHeaderInputsToState(false));
+  });
+  ["printerPaperFormat", "printerConnMode", "printerAutoPrint"].forEach((id) => {
+    if ($(id)) $(id).addEventListener("change", () => applyHeaderInputsToState(false));
+  });
+  if ($("connectBtPrinterBtn")) $("connectBtPrinterBtn").addEventListener("click", connectBluetoothPrinter);
+  if ($("connectUsbPrinterBtn")) $("connectUsbPrinterBtn").addEventListener("click", connectUsbPrinter);
+  if ($("disconnectPrinterBtn")) $("disconnectPrinterBtn").addEventListener("click", disconnectActivePrinter);
+  if ($("testPrinterBtn")) $("testPrinterBtn").addEventListener("click", () => {
+    const sample = { number: "TEST-IMPRIMANTE", date: (/* @__PURE__ */ new Date()).toLocaleString("fr-FR"), type: "detail", client: "Test Connexion", total: 150, paid: 150, balance: 0, change: 0, items: [{ name: "Test Impression Fiche", qty: 1, unitLabel: "unité(s)", price: 150 }] };
+    print58mmReceipt(sample);
+  });
+  if ($("posPrinterStatusBtn")) $("posPrinterStatusBtn").addEventListener("click", () => {
+    var _a;
+    page("backup");
+    (_a = $("printerConfigCard")) == null ? void 0 : _a.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  if ($("openHeaderConfigFromPosBtn")) $("openHeaderConfigFromPosBtn").addEventListener("click", () => {
+    var _a;
+    page("backup");
+    (_a = $("businessName")) == null ? void 0 : _a.focus();
+  });
+  $("saveSettings").addEventListener("click", () => {
+    applyHeaderInputsToState(true);
+    const msg = $("receiptHeaderSavedMsg");
+    if (msg) {
+      msg.textContent = "✅ En-tête de la fiche enregistré ! Il apparaîtra sur toutes vos fiches, même hors ligne.";
+      msg.classList.remove("hidden");
+      setTimeout(() => msg.classList.add("hidden"), 5e3);
+    }
+  });
+  $("exportData").addEventListener("click", () => {
+    let blob = new Blob([JSON.stringify({ products: state.products, sales: state.sales, settings: state.settings, exportedAt: (/* @__PURE__ */ new Date()).toISOString(), version: "V40" }, null, 2)], { type: "application/json" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "SYSTEM_PRO_SAUVEGARDE.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
+  });
+  $("importData").addEventListener("change", (e) => {
+    let f = e.target.files[0];
+    if (!f) return;
+    let r = new FileReader();
+    r.onload = () => {
+      try {
+        let x = JSON.parse(r.result);
+        if (!Array.isArray(x.products) || !Array.isArray(x.sales)) throw Error();
+        const normalized = DB ? DB.mergeStates({ products: [], sales: [], deletedProducts: [], settings: x.settings }, x) : x;
+        state = { products: normalized.products, sales: normalized.sales, deletedProducts: normalized.deletedProducts || [], settings: normalized.settings || state.settings };
+        save([{ opId: "import:" + Date.now(), type: "BULK_IMPORT", entityType: "snapshot", entityId: "full", payload: { count: state.sales.length } }]);
+        alert("Sauvegarde importée.");
+      } catch (_) {
+        alert("Fichier invalide.");
+      }
+    };
+    r.readAsText(f);
+  });
+  function renderSyncStatus(info) {
+    const pill = $("netStatusPill"), title = $("syncDetailTitle"), meta = $("syncDetailMeta");
+    if (!pill) return;
+    const s = info || { online: navigator.onLine, engine: dbCtrl ? "IndexedDB" : "localStorage", pendingCount: 0, localSyncedCount: 0, productCount: state.products.length, saleCount: state.sales.length };
+    const cloudReady = Boolean(window.__SYSTEM_PRO_CLOUD_READY__);
+    const cloudMissing = Boolean(window.__SYSTEM_PRO_CLOUD_MISSING__);
+    pill.className = "net-pill" + (s.syncing ? " syncing" : !s.online ? " offline" : "");
+    if (s.syncing) {
+      pill.textContent = "Synchronisation…";
+    } else if (!s.online) {
+      pill.textContent = "Hors ligne • Local OK" + (s.pendingCount ? " (".concat(s.pendingCount, ")") : "");
+    } else if (s.pendingCount > 0) {
+      pill.textContent = "En ligne • ".concat(s.pendingCount, " en attente");
+    } else if (cloudReady) {
+      pill.textContent = "En ligne • Compte synchronisé";
+    } else {
+      pill.textContent = "En ligne • ".concat(s.engine || "IndexedDB");
+    }
+    if (title) {
+      if (!s.online) title.textContent = "Mode hors ligne — Sauvegarde locale protégée";
+      else if (cloudMissing) title.textContent = "Migration SQL requise pour la synchro multi-appareils";
+      else if (cloudReady) title.textContent = "Compte synchronisé sur le cloud (multi-appareils actif)";
+      else title.textContent = "Connexion active — Synchronisation automatique";
+    }
+    if (meta) {
+      const last = s.lastSyncedAt ? new Date(s.lastSyncedAt).toLocaleString("fr-FR") : "Jamais";
+      const cloudNote = cloudMissing ? " • Table SQL client_workspaces manquante" : cloudReady ? " • Cloud actif" : "";
+      meta.textContent = "Moteur : ".concat(s.engine).concat(cloudNote, " • ").concat(state.products.length, " produits • ").concat(state.sales.length, " ventes • En attente : ").concat(s.pendingCount || 0, " • Dernière vérif : ").concat(last);
+    }
+  }
+  const triggerManualSync = () => {
+    if (dbCtrl) dbCtrl.flushSync().then(renderSyncStatus).catch(() => {
+    });
+  };
+  if ($("netStatusPill")) $("netStatusPill").addEventListener("click", triggerManualSync);
+  if ($("syncNowBtn")) $("syncNowBtn").addEventListener("click", triggerManualSync);
+  window.addEventListener("pagehide", () => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ products: state.products, sales: state.sales, settings: state.settings }));
+    } catch (_) {
+    }
+  });
+  renderAll();
+  updateTotals();
+  renderSyncStatus();
+  let lastDayKey = (/* @__PURE__ */ new Date()).toLocaleDateString("en-CA");
+  function checkMidnightReset() {
+    const cur = (/* @__PURE__ */ new Date()).toLocaleDateString("en-CA");
+    if (cur !== lastDayKey) {
+      lastDayKey = cur;
+      renderDashboard();
+    }
+  }
+  function scheduleNextMidnight() {
+    const now = /* @__PURE__ */ new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+    setTimeout(() => {
+      checkMidnightReset();
+      scheduleNextMidnight();
+    }, Math.max(1e3, next.getTime() - now.getTime()));
+  }
+  scheduleNextMidnight();
+  setInterval(checkMidnightReset, 15e3);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkMidnightReset();
+  });
+  window.__SYSTEM_PRO_DBCTRL__ = dbCtrl;
+  window.__SYSTEM_PRO_RESET_STATE__ = (empty) => {
+    try {
+      localStorage.removeItem(RECEIPT_HEADER_KEY);
+    } catch (_) {
+    }
+    state = Object.assign({ products: [], sales: [], deletedProducts: [], settings: { business: "", shopSubtitle: "", shopPhone: "", shopAddress: "", shopExtra: "", thanks: "Merci pour votre confiance !", lastType: "detail", customCategories: [], weekStartDay: null } }, empty || {});
+    cart = [];
+    $("saleType").value = state.settings.lastType || "detail";
+    renderAll();
+    updateTotals();
+    renderSyncStatus();
+  };
+  window.__SYSTEM_PRO_RENDER_SYNC__ = renderSyncStatus;
+  if (dbCtrl) {
+    dbCtrl.onStatus(renderSyncStatus);
+    dbCtrl.onExternalStateChange((fresh) => {
+      if (fresh && Array.isArray(fresh.products) && Array.isArray(fresh.sales)) {
+        state = Object.assign({}, fresh, { deletedProducts: fresh.deletedProducts || [] });
+        renderAll();
+      }
+    });
+    dbCtrl.init().then((hydrated) => {
+      if (hydrated && DB) {
+        state = DB.mergeStates(hydrated, state);
+        $("saleType").value = state.settings.lastType || "detail";
+        renderAll();
+      }
+      return dbCtrl.getStatus().then(renderSyncStatus);
+    }).catch(() => renderSyncStatus());
+  }
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {
+    });
+  }
+})();
+</script>
+<script src="./legacy/client.module.js"></script>
+</body></html>

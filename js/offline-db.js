@@ -59,7 +59,7 @@
     s.thanks = String(s.thanks || DEFAULT_SETTINGS.thanks);
     s.lastType = s.lastType === 'gros' ? 'gros' : 'detail';
     s.paperFormat = ['58mm', '80mm', 'a4'].includes(s.paperFormat) ? s.paperFormat : '58mm';
-    s.printerMode = ['auto', 'bluetooth', 'usb', 'rawbt', 'system'].includes(s.printerMode) ? s.printerMode : 'auto';
+    s.printerMode = ['auto', 'bluetooth', 'usb', 'rawbt', 'pos', 'system'].includes(s.printerMode) ? s.printerMode : 'auto';
     s.autoPrint = Boolean(s.autoPrint);
     s.printerName = String(s.printerName || '').trim();
     const rawCats = Array.isArray(s.customCategories) ? s.customCategories : [];

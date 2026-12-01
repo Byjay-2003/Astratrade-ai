@@ -1,4 +1,4 @@
-const CACHE_NAME = "system-pro-shell-v40-24";
+const CACHE_NAME = "system-pro-shell-v40-25";
 
 const APP_SHELL = [
   "./",
@@ -62,11 +62,8 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    const pageKey = url.pathname.endsWith("/client.html")
-      ? "./client.html"
-      : url.pathname.endsWith("/admin.html")
-        ? "./admin.html"
-        : "./index.html";
+    const pageMatch = url.pathname.match(/\/(client|admin|index)(-legacy)?\.html$/);
+    const pageKey = pageMatch ? "./" + pageMatch[1] + (pageMatch[2] || "") + ".html" : "./index.html";
     event.respondWith(
       fetch(request)
         .then((response) => {
