@@ -63,7 +63,8 @@ export async function getSupabaseClient() {
   clientInstance = createClient(baseUrl, APP_CONFIG.SUPABASE_ANON_KEY, {
     auth: {
       persistSession: true,
-      autoRefreshToken: true
+      autoRefreshToken: true,
+      lock: async (_name, _acquireTimeout, fn) => await fn()
     }
   });
   return clientInstance;
@@ -409,18 +410,18 @@ export async function submitClientPaymentDb(userId, planKey, providerTxId = "", 
   if (!sb || !plan) throw new Error("Plan invalide");
 
   if (userEmail) {
-    await sb
-      .from("profiles")
-      .upsert(
-        {
-          id: userId,
-          email: userEmail,
-          full_name: fullName || userEmail.split("@")[0]
-        },
-        { onConflict: "id", ignoreDuplicates: true }
-      )
-      .then(() => null)
-      .catch(() => null);
+    try {
+      await sb
+        .from("profiles")
+        .upsert(
+          {
+            id: userId,
+            email: userEmail,
+            full_name: fullName || userEmail.split("@")[0]
+          },
+          { onConflict: "id", ignoreDuplicates: true }
+        );
+    } catch (_) {}
   }
 
   const currency = "HTG";
@@ -442,7 +443,7 @@ export async function submitClientPaymentDb(userId, planKey, providerTxId = "", 
     .select()
     .single();
 
-  if (subRes.error && String(subRes.error.message || "").toLowerCase().includes("plan_key")) {
+  if (subRes.error && (subRes.error.code === "23503" || String(subRes.error.message || "").toLowerCase().includes("plan_key"))) {
     effectivePlanKey = "annual";
     subRes = await sb
       .from("subscriptions")

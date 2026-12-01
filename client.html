@@ -1886,22 +1886,30 @@ $("requestSubBtn").addEventListener("click", async () => {
       email: currentCtx.user.email
     };
 
-    const res = await submitClientPaymentDb(
-      currentCtx.user.id,
-      chosen,
-      txRef,
-      currentCtx.user.email,
-      rec.name,
-      plans
+    const res = await withTimeout(
+      submitClientPaymentDb(
+        currentCtx.user.id,
+        chosen,
+        txRef,
+        currentCtx.user.email,
+        rec.name,
+        plans
+      ),
+      15000
     );
 
     $("subRefInput").value = "";
-    await verifyClientSession();
     renderWhatsappCta(currentBundle, rec, chosen, res.amountLabel);
     showSubMsg("Demande enregistrée (En attente). Cliquez sur le bouton WhatsApp ci-dessous pour contacter l’administrateur (+50948325556).", "ok");
     $("whatsappBox").scrollIntoView({ behavior: "smooth", block: "center" });
+    verifyClientSession().catch(() => {});
   } catch (err) {
-    showSubMsg(err?.message || "Impossible d’enregistrer la demande.", "err");
+    const rawMsg = String(err?.message || "");
+    const msg = rawMsg === "timeout"
+      ? "Délai dépassé : vérifiez votre connexion Internet puis réessayez."
+      : (rawMsg || "Impossible d’enregistrer la demande.");
+    showSubMsg(msg, "err");
+    $("subFeedback").scrollIntoView({ behavior: "smooth", block: "center" });
   } finally {
     btn.disabled = false;
     btn.textContent = "Demander un abonnement";
