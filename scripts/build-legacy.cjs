@@ -28,7 +28,7 @@ esbuild.buildSync({
   bundle: true,
   format: 'esm',
   minify: true,
-  target: ['es2020'],
+  target: ['chrome65'],
   outfile: path.join(root, 'js', 'supabase-sdk.mjs')
 });
 console.log('OK js/supabase-sdk.mjs (SDK Supabase local)');

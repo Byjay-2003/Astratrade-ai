@@ -154,6 +154,12 @@ input{width:100%;padding:12px;border-radius:8px;border:1px solid #596170;backgro
 </main>
 
 <script src="./legacy/pwa-actions.js"></script>
+<script>setTimeout(function() {
+  if (!window.__SYSTEM_PRO_MODULE_LOADED__ && location.pathname.indexOf("-legacy") < 0) {
+    location.replace("./index-legacy.html" + location.search + location.hash);
+  }
+}, 2500);
+</script>
 <script src="./legacy/index.module.js"></script>
 </body>
 </html>

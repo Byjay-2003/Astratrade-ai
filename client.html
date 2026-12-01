@@ -1447,10 +1447,33 @@ if(dbCtrl){
   return dbCtrl.getStatus().then(renderSyncStatus);
  }).catch(()=>renderSyncStatus());
 }
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+function forceLocalSignOut(){
+ try{localStorage.removeItem('system_pro_client_cache_v1');}catch(_){}
+ try{
+  const keys=[];
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&(k.indexOf('sb-')===0||k.indexOf('supabase')>=0))keys.push(k);}
+  keys.forEach(k=>{try{localStorage.removeItem(k);}catch(_){}});
+ }catch(_){}
+ try{if(dbCtrl&&dbCtrl.saveMeta)dbCtrl.saveMeta('clientSessionCache',null).catch(()=>{});}catch(_){}
+ window.location.replace(location.pathname.indexOf('-legacy')>=0?'./index-legacy.html':'./');
+}
+window.__SYSTEM_PRO_FORCE_LOGOUT__=forceLocalSignOut;
+if($('logoutClientBtn'))$('logoutClientBtn').addEventListener('click',()=>{
+ setTimeout(()=>{if(!window.__SYSTEM_PRO_LOGOUT_HANDLED__)forceLocalSignOut();},120);
+});
+setTimeout(()=>{
+ if(window.__SYSTEM_PRO_MODULE_LOADED__)return;
+ if(location.pathname.indexOf('-legacy')<0){
+  window.location.replace('./client-legacy.html'+location.search+location.hash);
+ }else if($('accGateAlert')){
+  $('accGateAlert').textContent='Le chargement du compte a échoué sur ce navigateur. Cliquez sur « Actualiser mon statut » ou « Déconnexion » puis reconnectez-vous.';
+ }
+},2500);
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').then(r=>{if(r&&r.update)r.update().catch(()=>{});}).catch(()=>{});}
 })();
 </script>
 <script type="module">
+window.__SYSTEM_PRO_MODULE_LOADED__ = true;
 import { PAYMENT_CONTACT } from "./js/config.js";
 import {
   getAuthContext,
@@ -1892,10 +1915,15 @@ $("openPosAfterUnlockBtn").addEventListener("click", () => {
 });
 $("refreshAccountBtn").addEventListener("click", verifyClientSession);
 $("logoutClientBtn").addEventListener("click", async () => {
+  window.__SYSTEM_PRO_LOGOUT_HANDLED__ = true;
   try { localStorage.removeItem(CLIENT_CACHE_KEY); } catch (_) {}
   try { if (window.__SYSTEM_PRO_DBCTRL__?.saveMeta) await window.__SYSTEM_PRO_DBCTRL__.saveMeta("clientSessionCache", null); } catch (_) {}
-  await signOutUser();
-  window.location.replace("./");
+  try { await withTimeout(signOutUser(), 2000); } catch (_) {}
+  if (typeof window.__SYSTEM_PRO_FORCE_LOGOUT__ === "function") {
+    window.__SYSTEM_PRO_FORCE_LOGOUT__();
+  } else {
+    window.location.replace(window.location.pathname.indexOf("-legacy") >= 0 ? "./index-legacy.html" : "./");
+  }
 });
 window.addEventListener("online", verifyClientSession);
 verifyClientSession();
