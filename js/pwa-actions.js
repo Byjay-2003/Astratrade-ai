@@ -134,7 +134,7 @@
         const fb = modal.querySelector('#spPwaFeedback');
         fb.textContent = 'Lien copié dans le presse-papiers !';
         fb.classList.remove('hidden');
-      } catch (_) {}
+      } catch (_) { }
     });
     modal.querySelector('#spPwaNativeShareBtn').addEventListener('click', async () => {
       const url = modal.querySelector('#spPwaLinkInput').value;
@@ -145,7 +145,7 @@
             text: 'Accédez et installez SYSTEM PRO V40 (gestion commerciale en ligne et hors ligne) :',
             url
           });
-        } catch (_) {}
+        } catch (_) { }
       }
     });
     return modal;
@@ -226,7 +226,7 @@
           openShareModal('thanks');
           return;
         }
-      } catch (_) {}
+      } catch (_) { }
     }
     openShareModal('install');
   }

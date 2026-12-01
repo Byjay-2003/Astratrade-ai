@@ -1,10 +1,11 @@
-const CACHE_NAME = "system-pro-shell-v40-25";
+const CACHE_NAME = "system-pro-shell-v40-26";
 
 const APP_SHELL = [
   "./",
   "./index.html",
   "./client.html",
   "./admin.html",
+  "./fiche.html",
   "./offline.html",
   "./manifest.json",
   "./js/offline-db.js",
@@ -62,7 +63,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    const pageMatch = url.pathname.match(/\/(client|admin|index)(-legacy)?\.html$/);
+    const pageMatch = url.pathname.match(/\/(client|admin|index|fiche)(-legacy)?\.html$/);
     const pageKey = pageMatch ? "./" + pageMatch[1] + (pageMatch[2] || "") + ".html" : "./index.html";
     event.respondWith(
       fetch(request)

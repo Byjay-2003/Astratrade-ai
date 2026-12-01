@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1118">
+<title>SYSTEM PRO — Fiche de vente</title>
+<link rel="icon" type="image/png" href="./icons/icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d1118;color:#f7f7f7;font:14px system-ui,Arial,sans-serif;min-height:100vh;padding:14px 12px 28px}
+.toolbar{max-width:520px;margin:0 auto 14px;background:#161d28;border:1px solid #354154;border-radius:14px;padding:12px}
+.tb-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tb-title{font-weight:800;color:#f0c52e;font-size:15px}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#1c2a3e;color:#8cc4ff;border:1px solid #2e5385}
+.badge.connected{background:#173323;color:#80f0b0;border-color:#2b6b46}
+.tb-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.tb-grid label{display:block;font-size:11.5px;color:#b8bec9;margin-bottom:3px}
+.tb-grid select{width:100%;padding:9px;border-radius:8px;border:1px solid #596170;background:#11151b;color:#fff;font:inherit;min-height:40px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{border:0;border-radius:10px;padding:10px 13px;min-height:42px;background:#f0c52e;color:#111;font-weight:750;font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:1 1 120px;text-decoration:none}
+.btn-print{background:#25D366;color:#082010;font-size:14.5px;flex:1 1 100%}
+.sec{background:#2c3647;color:#fff}
+.danger{background:#e45858;color:#fff}
+.msg{margin-top:8px;padding:9px 11px;border-radius:8px;font-size:12.5px}
+.msg.ok{background:#1a3626;color:#9cf0be}
+.msg.err{background:#3a1d20;color:#ffb0b0}
+.msg.info{background:#242d3d;color:#cfd7e3}
+.hidden{display:none!important}
+.fiche-stage{display:flex;justify-content:center;align-items:flex-start}
+#receipt{position:relative;overflow:hidden;background:#fff;color:#000;width:58mm;max-width:100%;padding:3.5mm 3mm;border-radius:6px;margin:0 auto;font:11.5px/1.35 ui-monospace,Consolas,'Courier New',monospace;box-shadow:0 10px 30px rgba(0,0,0,.5);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#receipt>*:not(.rcpt-bg){position:relative;z-index:1}
+#receipt .rcpt-bg{position:absolute;top:0;right:0;bottom:0;left:0;z-index:0;background-position:center;background-repeat:no-repeat;background-size:cover;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body.paper-80mm #receipt{width:80mm;font-size:12.5px;padding:4mm 3.5mm}
+body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5mm}
+#receipt .rcpt-head{text-align:center;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px}
+#receipt .rcpt-sys{font-weight:800;font-size:13px;letter-spacing:.5px}
+#receipt .rcpt-shop{font-weight:700;font-size:12px;margin-top:2px}
+#receipt .rcpt-meta{font-size:10.5px;margin:4px 0;border-bottom:1px dashed #000;padding-bottom:5px}
+#receipt table{width:100%;border-collapse:collapse;color:#000;font-size:11px}
+#receipt th,#receipt td{border:0;padding:2.5px 0;vertical-align:top;color:#000;text-align:left}
+#receipt th{border-bottom:1px dashed #000;font-size:10.5px}
+#receipt .rcpt-r{text-align:right;white-space:nowrap}
+#receipt .rcpt-totals{border-top:1px dashed #000;margin-top:5px;padding-top:5px;font-size:11.5px}
+#receipt .rcpt-row{display:flex;justify-content:space-between;gap:6px;margin:2px 0}
+#receipt .rcpt-grand{font-size:13px;font-weight:800;border-top:1px solid #000;padding-top:3px;margin-top:3px}
+#receipt .rcpt-foot{text-align:center;border-top:1px dashed #000;margin-top:6px;padding-top:5px;font-size:10.5px}
+.empty-box{max-width:420px;margin:30px auto;background:#161d28;border:1px solid #354154;border-radius:14px;padding:20px;text-align:center}
+@media(max-width:480px){.tb-grid{grid-template-columns:1fr}}
+@media print{
+  html,body{margin:0!important;padding:0!important;background:#fff!important;min-height:0!important}
+  .no-print{display:none!important}
+  .fiche-stage{display:block!important;margin:0!important;padding:0!important}
+  #receipt{width:54mm!important;max-width:54mm!important;margin:0!important;padding:1.5mm!important;box-shadow:none!important;border-radius:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.paper-80mm #receipt{width:74mm!important;max-width:74mm!important;padding:2mm!important}
+  body.paper-a4 #receipt{width:185mm!important;max-width:185mm!important;padding:6mm!important;font-size:13.5px!important}
+}
+</style>
+</head>
+<body>
+<div class="toolbar no-print">
+  <div class="tb-top">
+    <div class="tb-title">🧾 Fiche prête à imprimer</div>
+    <span class="badge" id="printerBadge">Prêt • 58 mm</span>
+  </div>
+  <div class="tb-grid">
+    <div>
+      <label for="fmtSel">Format papier</label>
+      <select id="fmtSel">
+        <option value="58mm">Thermique 58 mm (32 col.)</option>
+        <option value="80mm">Thermique 80 mm (48 col.)</option>
+        <option value="a4">Standard A4 (Bureau)</option>
+      </select>
+    </div>
+    <div>
+      <label for="modeSel">Connexion imprimante</label>
+      <select id="modeSel">
+        <option value="auto">Automatique (BT/USB connecté sinon Système)</option>
+        <option value="bluetooth">Bluetooth Thermique Direct (BLE)</option>
+        <option value="usb">USB / Série Direct (Ordinateur)</option>
+        <option value="pos">Terminal POS Android 58 mm (RawBT)</option>
+        <option value="rawbt">Android RawBT (Bluetooth classique)</option>
+        <option value="system">Système / Wi-Fi / AirPrint / PC</option>
+      </select>
+    </div>
+  </div>
+  <div class="actions">
+    <button type="button" class="btn-print" id="printNowBtn">🖨️ Imprimer la fiche maintenant</button>
+    <button type="button" class="sec" id="btBtn">🔵 Bluetooth</button>
+    <button type="button" class="sec" id="usbBtn">🔌 USB / PC</button>
+    <button type="button" class="sec" id="sysBtn">💻 Système / Wi-Fi</button>
+    <button type="button" class="danger hidden" id="discBtn">Déconnecter</button>
+    <a class="btn sec" id="backBtn" href="./client.html">← Retour à la caisse</a>
+  </div>
+  <div id="printerMsg" class="msg info hidden"></div>
+</div>
+
+<div class="fiche-stage" id="ficheStage"></div>
+
+<script>
+(function () {
+  'use strict';
+  var ACTIVE_KEY = 'system_pro_active_fiche_v1';
+  var STATE_KEY = 'byjay_systeme_pro_v3';
+  var HEADER_KEY = 'system_pro_receipt_header_v1';
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function money(n) {
+    try {
+      return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(n) || 0) + ' HTG';
+    } catch (_) {
+      return String(Math.round((Number(n) || 0) * 100) / 100) + ' HTG';
+    }
+  }
+  function readJson(key) {
+    try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
+  }
+  function isAndroid() { return /Android/i.test(navigator.userAgent || ''); }
+  function isIos() { return /iPad|iPhone|iPod/i.test(navigator.userAgent || ''); }
+
+  var payload = readJson(ACTIVE_KEY) || {};
+  var appState = readJson(STATE_KEY) || {};
+  var headerBak = readJson(HEADER_KEY) || {};
+
+  var sale = payload.sale || (Array.isArray(appState.sales) && appState.sales[0]) || null;
+  var settings = Object.assign({}, headerBak, appState.settings || {}, payload.settings || {});
+  var returnUrl = payload.returnUrl || './client.html';
+  if ($('backBtn')) $('backBtn').setAttribute('href', returnUrl);
+
+  var paperFormat = ['58mm', '80mm', 'a4'].indexOf(settings.paperFormat) >= 0 ? settings.paperFormat : '58mm';
+  var printerMode = ['auto', 'bluetooth', 'usb', 'rawbt', 'pos', 'system'].indexOf(settings.printerMode) >= 0 ? settings.printerMode : 'auto';
+  var activePrinter = null;
+
+  function showMsg(text, kind) {
+    var el = $('printerMsg');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'msg ' + (kind || 'info');
+    el.classList.remove('hidden');
+  }
+
+  function applyFormat() {
+    var fmt = printerMode === 'pos' ? '58mm' : paperFormat;
+    document.body.classList.toggle('paper-80mm', fmt === '80mm');
+    document.body.classList.toggle('paper-a4', fmt === 'a4');
+    var dyn = $('dynPrintPage');
+    if (!dyn) {
+      dyn = document.createElement('style');
+      dyn.id = 'dynPrintPage';
+      document.head.appendChild(dyn);
+    }
+    dyn.textContent = fmt === '80mm'
+      ? '@media print{@page{size:80mm auto;margin:2mm}}'
+      : fmt === 'a4'
+        ? '@media print{@page{size:A4 portrait;margin:8mm}}'
+        : '@media print{@page{size:58mm auto;margin:1.5mm}}';
+
+    var fmtLbl = fmt === '80mm' ? '80 mm' : fmt === 'a4' ? 'A4' : '58 mm';
+    var badge = $('printerBadge');
+    var disc = $('discBtn');
+    if (badge) {
+      badge.classList.toggle('connected', Boolean(activePrinter));
+      badge.textContent = activePrinter
+        ? ('🟢 ' + activePrinter.name + ' (' + fmtLbl + ')')
+        : ('Prêt • ' + fmtLbl + ' • ' + (printerMode === 'pos' || printerMode === 'rawbt' ? 'RawBT' : printerMode === 'bluetooth' ? 'BLE' : printerMode === 'usb' ? 'USB/PC' : 'Système'));
+    }
+    if (disc) disc.classList.toggle('hidden', !activePrinter);
+    if ($('printNowBtn')) $('printNowBtn').textContent = '🖨️ Imprimer la fiche (' + fmtLbl + ')';
+  }
+
+  function savePrinterPrefs() {
+    settings.paperFormat = paperFormat;
+    settings.printerMode = printerMode;
+    try {
+      var curBak = readJson(HEADER_KEY) || {};
+      curBak.paperFormat = paperFormat;
+      curBak.printerMode = printerMode;
+      localStorage.setItem(HEADER_KEY, JSON.stringify(curBak));
+    } catch (_) {}
+    try {
+      var st = readJson(STATE_KEY);
+      if (st && st.settings) {
+        st.settings.paperFormat = paperFormat;
+        st.settings.printerMode = printerMode;
+        localStorage.setItem(STATE_KEY, JSON.stringify(st));
+      }
+    } catch (_) {}
+  }
+
+  function renderFiche() {
+    var stage = $('ficheStage');
+    if (!sale || !Array.isArray(sale.items) || !sale.items.length) {
+      stage.innerHTML = '<div class="empty-box no-print"><h3 style="margin-top:0;color:#f0c52e">Aucune fiche sélectionnée</h3><p style="color:#b8bec9">Retournez à la caisse pour créer ou choisir une fiche de vente.</p><a class="btn" href="' + esc(returnUrl) + '">← Retour à la caisse</a></div>';
+      return;
+    }
+    var rawBiz = String(settings.business || '').trim();
+    var biz = (rawBiz && rawBiz.toUpperCase() !== 'SYSTEM PRO' && rawBiz.toUpperCase() !== 'BYJAY SYSTÈME PRO') ? rawBiz : 'Mon Commerce';
+    var subtitle = String(settings.shopSubtitle || '').trim();
+    var addr = String(settings.shopAddress || '').trim();
+    var phone = String(settings.shopPhone || '').trim();
+    var extra = String(settings.shopExtra || '').trim();
+    var thanks = String(settings.thanks || 'Merci pour votre confiance !');
+    var bgData = String(settings.receiptBg || '');
+    var bgOp = Math.min(60, Math.max(8, Number(settings.receiptBgOpacity) || 25));
+    var bgHtml = /^data:image\/(png|jpeg|jpg|webp);base64,[a-z0-9+/=]+$/i.test(bgData)
+      ? '<div class="rcpt-bg" style="background-image:url(' + bgData + ');opacity:' + (bgOp / 100).toFixed(2) + '"></div>'
+      : '';
+
+    var itemsHtml = sale.items.map(function (i) {
+      return '<tr><td>' + esc(i.name) + '<br><span style="font-size:9.5px">' + money(i.price) + ' / ' + esc(i.unitLabel || 'unité(s)') + '</span></td>'
+        + '<td class="rcpt-r">' + esc(i.qty) + '</td>'
+        + '<td class="rcpt-r">' + money((Number(i.qty) || 0) * (Number(i.price) || 0)) + '</td></tr>';
+    }).join('');
+
+    stage.innerHTML = '<div id="receipt" aria-label="Fiche de vente">' + bgHtml
+      + '<div class="rcpt-head">'
+      + '<div class="rcpt-sys">' + esc(biz) + '</div>'
+      + (subtitle ? '<div class="rcpt-shop">' + esc(subtitle) + '</div>' : '')
+      + (addr ? '<div>' + esc(addr) + '</div>' : '')
+      + (phone ? '<div>Tél : ' + esc(phone) + '</div>' : '')
+      + (extra ? '<div>' + esc(extra) + '</div>' : '')
+      + '</div>'
+      + '<div class="rcpt-meta">'
+      + '<div>N° Tx : <b>' + esc(sale.number || '—') + '</b></div>'
+      + '<div>Date : ' + esc(sale.date || new Date().toLocaleString('fr-FR')) + '</div>'
+      + '<div>Mode : ' + (sale.type === 'gros' ? 'En gros' : 'En détail') + (sale.client ? ' • Client : ' + esc(sale.client) : '') + '</div>'
+      + '</div>'
+      + '<table><thead><tr><th>Article</th><th class="rcpt-r">Qté</th><th class="rcpt-r">Total</th></tr></thead><tbody>' + itemsHtml + '</tbody></table>'
+      + '<div class="rcpt-totals">'
+      + '<div class="rcpt-row rcpt-grand"><span>TOTAL</span><span>' + money(sale.total) + '</span></div>'
+      + '<div class="rcpt-row"><span>Payé</span><span>' + money(sale.paid) + '</span></div>'
+      + '<div class="rcpt-row"><b>' + (Number(sale.balance) > 0 ? 'Solde dû' : 'Monnaie') + '</b><b>' + money(Number(sale.balance) > 0 ? sale.balance : sale.change) + '</b></div>'
+      + '</div>'
+      + '<div class="rcpt-foot">' + esc(thanks) + '</div>'
+      + '</div>';
+  }
+
+  function asciiClean(str) {
+    var s = String(str == null ? '' : str);
+    try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) {}
+    return s.replace(/[œŒ]/g, 'oe').replace(/[æÆ]/g, 'ae').replace(/[’‘]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—]/g, '-').replace(/[^\x20-\x7E]/g, ' ');
+  }
+
+  function buildEscPos(s) {
+    var fmt = printerMode === 'pos' ? '58mm' : paperFormat;
+    var cols = (fmt === '80mm' || fmt === 'a4') ? 48 : 32;
+    var hr = new Array(cols + 1).join('-');
+    var rawBiz = String(settings.business || '').trim();
+    var biz = asciiClean((rawBiz && rawBiz.toUpperCase() !== 'SYSTEM PRO' && rawBiz.toUpperCase() !== 'BYJAY SYSTÈME PRO') ? rawBiz : 'Mon Commerce');
+    var subtitle = asciiClean(settings.shopSubtitle || '');
+    var addr = asciiClean(settings.shopAddress || '');
+    var phone = asciiClean(settings.shopPhone || '');
+    var extra = asciiClean(settings.shopExtra || '');
+    var thanks = asciiClean(settings.thanks || 'Merci !');
+    var chunks = [];
+    function pushBytes(arr) { chunks.push(new Uint8Array(arr)); }
+    function pushLine(txt) {
+      var str = asciiClean(txt || '') + '\n';
+      var buf = new Uint8Array(str.length);
+      for (var i = 0; i < str.length; i++) buf[i] = str.charCodeAt(i) & 0x7F;
+      chunks.push(buf);
+    }
+    function padLR(left, right) {
+      var l = asciiClean(left), r = asciiClean(right);
+      if (l.length + r.length + 1 > cols) return l.slice(0, Math.max(1, cols - r.length - 1)) + ' ' + r;
+      return l + new Array(cols - l.length - r.length + 1).join(' ') + r;
+    }
+    pushBytes([0x1B, 0x40]);
+    pushBytes([0x1B, 0x61, 0x01]);
+    pushBytes([0x1B, 0x45, 0x01]);
+    pushLine(biz);
+    pushBytes([0x1B, 0x45, 0x00]);
+    if (subtitle) pushLine(subtitle);
+    if (addr) pushLine(addr);
+    if (phone) pushLine('Tel : ' + phone);
+    if (extra) pushLine(extra);
+    pushLine(hr);
+    pushBytes([0x1B, 0x61, 0x00]);
+    pushLine('No Tx : ' + asciiClean(s.number || '-'));
+    pushLine('Date  : ' + asciiClean(s.date || ''));
+    pushLine('Mode  : ' + (s.type === 'gros' ? 'En gros' : 'En detail') + (s.client ? ' | Client: ' + asciiClean(s.client) : ''));
+    pushLine(hr);
+    pushLine(padLR('Article', 'Qte   Total'));
+    pushLine(hr);
+    (s.items || []).forEach(function (i) {
+      var lt = asciiClean(money((Number(i.qty) || 0) * (Number(i.price) || 0)));
+      pushLine(padLR(i.name || 'Article', String(i.qty) + '  ' + lt));
+      pushLine('  ' + asciiClean(money(i.price)) + ' / ' + asciiClean(i.unitLabel || 'unite(s)'));
+    });
+    pushLine(hr);
+    pushBytes([0x1B, 0x45, 0x01]);
+    pushLine(padLR('TOTAL', money(s.total)));
+    pushBytes([0x1B, 0x45, 0x00]);
+    pushLine(padLR('Paye', money(s.paid)));
+    pushLine(padLR(Number(s.balance) > 0 ? 'Solde du' : 'Monnaie', money(Number(s.balance) > 0 ? s.balance : s.change)));
+    pushLine(hr);
+    pushBytes([0x1B, 0x61, 0x01]);
+    pushLine(thanks);
+    pushBytes([0x0A, 0x0A, 0x0A, 0x0A]);
+    pushBytes([0x1D, 0x56, 0x42, 0x00]);
+    var totalLen = chunks.reduce(function (a, c) { return a + c.length; }, 0);
+    var out = new Uint8Array(totalLen);
+    var offset = 0;
+    chunks.forEach(function (c) { out.set(c, offset); offset += c.length; });
+    return out;
+  }
+
+  function sendRawBt(bytes) {
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    var a = document.createElement('a');
+    a.href = 'rawbt:base64,' + btoa(bin);
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 800);
+    showMsg('Fiche envoyée vers RawBT (Android). Si rien ne s’imprime, ouvrez RawBT et choisissez votre imprimante 58 mm.', 'ok');
+  }
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function sendDirect(bytes) {
+    if (!activePrinter) return Promise.resolve(false);
+    if (activePrinter.type === 'bluetooth') {
+      var ch = activePrinter.characteristic;
+      var chunk = 64;
+      var chain = Promise.resolve();
+      for (var i = 0; i < bytes.length; i += chunk) {
+        (function (slice) {
+          chain = chain.then(function () {
+            var p = ch.properties.writeWithoutResponse ? ch.writeValueWithoutResponse(slice) : ch.writeValue(slice);
+            return Promise.resolve(p).then(function () { return sleep(20); });
+          });
+        })(bytes.slice(i, i + chunk));
+      }
+      return chain.then(function () { return true; });
+    }
+    if (activePrinter.type === 'usb' && activePrinter.subtype === 'serial') {
+      var writer = activePrinter.port.writable.getWriter();
+      return writer.write(bytes).then(function () { writer.releaseLock(); return true; });
+    }
+    if (activePrinter.type === 'usb' && activePrinter.subtype === 'webusb') {
+      return activePrinter.device.transferOut(activePrinter.endpointNumber, bytes).then(function () { return true; });
+    }
+    return Promise.resolve(false);
+  }
+
+  function connectBluetooth() {
+    if (!navigator.bluetooth) {
+      showMsg(isAndroid()
+        ? 'Web Bluetooth indisponible ici : choisissez le mode "Android RawBT" ou cliquez sur "Système / Wi-Fi".'
+        : (isIos() ? 'Sur iPhone/iPad, utilisez le bouton "Système / Wi-Fi" (AirPrint) pour imprimer cette fiche seule.' : 'Web Bluetooth nécessite Chrome ou Edge. Sinon cliquez sur "Système / Wi-Fi".'), 'err');
+      return Promise.resolve(false);
+    }
+    var services = [
+      '000018f0-0000-1000-8000-00805f9b34fb',
+      'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+      '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+      '0000ff00-0000-1000-8000-00805f9b34fb',
+      '0000ffe0-0000-1000-8000-00805f9b34fb',
+      '0000fee7-0000-1000-8000-00805f9b34fb',
+      '0000ae30-0000-1000-8000-00805f9b34fb',
+      '0000fff0-0000-1000-8000-00805f9b34fb',
+      'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f'
+    ];
+    return navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: services })
+      .then(function (device) {
+        return device.gatt.connect().then(function (server) {
+          return server.getPrimaryServices().then(function (srvs) {
+            var found = null;
+            var p = Promise.resolve();
+            srvs.forEach(function (srv) {
+              p = p.then(function () {
+                if (found) return;
+                return srv.getCharacteristics().then(function (chars) {
+                  for (var j = 0; j < chars.length; j++) {
+                    if (chars[j].properties.write || chars[j].properties.writeWithoutResponse) { found = chars[j]; break; }
+                  }
+                }).catch(function () {});
+              });
+            });
+            return p.then(function () {
+              if (!found) throw new Error('Aucun canal thermique BLE trouvé sur cet appareil.');
+              activePrinter = { type: 'bluetooth', name: device.name || 'Imprimante Bluetooth', device: device, characteristic: found };
+              device.addEventListener('gattserverdisconnected', function () {
+                if (activePrinter && activePrinter.device === device) { activePrinter = null; applyFormat(); }
+              });
+              printerMode = 'bluetooth';
+              if ($('modeSel')) $('modeSel').value = 'bluetooth';
+              savePrinterPrefs();
+              applyFormat();
+              showMsg('✅ Imprimante Bluetooth "' + activePrinter.name + '" connectée !', 'ok');
+              return true;
+            });
+          });
+        });
+      }).catch(function (err) {
+        if (err && err.name === 'NotFoundError') return false;
+        showMsg('Bluetooth impossible : ' + (err && err.message ? err.message : 'Vérifiez que l’imprimante est allumée.'), 'err');
+        return false;
+      });
+  }
+
+  function openSerialWithFallback(port) {
+    var rates = [9600, 115200, 38400];
+    var idx = 0;
+    function next() {
+      if (port.readable || port.writable) return Promise.resolve(true);
+      if (idx >= rates.length) return Promise.reject(new Error('Impossible d’ouvrir le port série.'));
+      var br = rates[idx++];
+      return port.open({ baudRate: br }).then(function () { return true; }).catch(next);
+    }
+    return next();
+  }
+
+  function claimWebUsb(device) {
+    return device.open().then(function () {
+      return device.configuration === null ? device.selectConfiguration(1) : null;
+    }).then(function () {
+      var ifaceNum = 0, endptNum = 1;
+      var ifaces = (device.configuration && device.configuration.interfaces) || [];
+      for (var i = 0; i < ifaces.length; i++) {
+        var alts = ifaces[i].alternates || [];
+        for (var j = 0; j < alts.length; j++) {
+          var eps = alts[j].endpoints || [];
+          for (var k = 0; k < eps.length; k++) {
+            if (eps[k].direction === 'out' && eps[k].type === 'bulk') {
+              ifaceNum = ifaces[i].interfaceNumber;
+              endptNum = eps[k].endpointNumber;
+              break;
+            }
+          }
+        }
+      }
+      return device.claimInterface(ifaceNum).then(function () {
+        activePrinter = { type: 'usb', subtype: 'webusb', name: device.productName || 'Imprimante USB', device: device, endpointNumber: endptNum };
+        return true;
+      });
+    });
+  }
+
+  function connectUsb() {
+    if (navigator.serial) {
+      return navigator.serial.requestPort().then(function (port) {
+        return openSerialWithFallback(port).then(function () {
+          activePrinter = { type: 'usb', subtype: 'serial', name: 'Imprimante USB / Série', port: port };
+          printerMode = 'usb';
+          if ($('modeSel')) $('modeSel').value = 'usb';
+          savePrinterPrefs();
+          applyFormat();
+          showMsg('✅ Imprimante USB / Série connectée !', 'ok');
+          return true;
+        });
+      }).catch(function (err) {
+        if (err && err.name === 'NotFoundError') return false;
+        showMsg('USB/Série impossible : ' + (err && err.message ? err.message : 'Vérifiez le câble USB ou utilisez Système / Wi-Fi.'), 'err');
+        return false;
+      });
+    }
+    if (navigator.usb) {
+      return navigator.usb.requestDevice({ filters: [{ classCode: 7 }] })
+        .catch(function () { return navigator.usb.requestDevice({ filters: [] }); })
+        .then(function (device) {
+          return claimWebUsb(device).then(function () {
+            printerMode = 'usb';
+            if ($('modeSel')) $('modeSel').value = 'usb';
+            savePrinterPrefs();
+            applyFormat();
+            showMsg('✅ Imprimante USB "' + activePrinter.name + '" connectée !', 'ok');
+            return true;
+          });
+        }).catch(function (err) {
+          if (err && err.name === 'NotFoundError') return false;
+          showMsg('WebUSB impossible : ' + (err && err.message ? err.message : 'Utilisez le bouton Système / Wi-Fi pour votre pilote Windows/Mac.'), 'err');
+          return false;
+        });
+    }
+    showMsg('Sur ce navigateur, cliquez sur "💻 Système / Wi-Fi" pour imprimer via le pilote USB / Wi-Fi de votre ordinateur ou téléphone.', 'info');
+    return Promise.resolve(false);
+  }
+
+  function tryAutoReconnectUsb() {
+    if (activePrinter) return;
+    if (navigator.serial && navigator.serial.getPorts) {
+      navigator.serial.getPorts().then(function (ports) {
+        if (!ports || !ports.length || activePrinter) return;
+        return openSerialWithFallback(ports[0]).then(function () {
+          activePrinter = { type: 'usb', subtype: 'serial', name: 'Imprimante USB (auto)', port: ports[0] };
+          applyFormat();
+        }).catch(function () {});
+      }).catch(function () {});
+    } else if (navigator.usb && navigator.usb.getDevices) {
+      navigator.usb.getDevices().then(function (devs) {
+        if (!devs || !devs.length || activePrinter) return;
+        return claimWebUsb(devs[0]).then(function () { applyFormat(); }).catch(function () {});
+      }).catch(function () {});
+    }
+  }
+
+  function disconnectPrinter() {
+    var p = Promise.resolve();
+    try {
+      if (activePrinter && activePrinter.type === 'bluetooth' && activePrinter.device && activePrinter.device.gatt && activePrinter.device.gatt.connected) {
+        activePrinter.device.gatt.disconnect();
+      } else if (activePrinter && activePrinter.subtype === 'serial' && activePrinter.port) {
+        p = activePrinter.port.close().catch(function () {});
+      } else if (activePrinter && activePrinter.subtype === 'webusb' && activePrinter.device) {
+        p = activePrinter.device.close().catch(function () {});
+      }
+    } catch (_) {}
+    p.then(function () {
+      activePrinter = null;
+      applyFormat();
+      showMsg('Imprimante déconnectée.', 'info');
+    });
+  }
+
+  function doPrint(forceSystem) {
+    if (!sale) return;
+    applyFormat();
+    if (forceSystem === true || printerMode === 'system') {
+      window.scrollTo(0, 0);
+      window.print();
+      return;
+    }
+    var bytes = buildEscPos(sale);
+    var useRawBt = printerMode === 'rawbt' || printerMode === 'pos'
+      || (printerMode === 'auto' && !activePrinter && isAndroid() && !navigator.bluetooth && !navigator.serial && !navigator.usb);
+    if (useRawBt) {
+      sendRawBt(bytes);
+      return;
+    }
+    if (printerMode === 'bluetooth' || (printerMode === 'auto' && activePrinter && activePrinter.type === 'bluetooth')) {
+      var btReady = (activePrinter && activePrinter.type === 'bluetooth') ? Promise.resolve(true) : connectBluetooth();
+      btReady.then(function (ok) {
+        if (!ok) return;
+        return sendDirect(bytes).then(function () { showMsg('✅ Fiche imprimée en Bluetooth !', 'ok'); });
+      }).catch(function (err) {
+        showMsg('Erreur Bluetooth, ouverture de l’impression système : ' + (err && err.message ? err.message : ''), 'err');
+        window.print();
+      });
+      return;
+    }
+    if (printerMode === 'usb' || (printerMode === 'auto' && activePrinter && activePrinter.type === 'usb')) {
+      var usbReady = (activePrinter && activePrinter.type === 'usb') ? Promise.resolve(true) : connectUsb();
+      usbReady.then(function (ok) {
+        if (!ok) return;
+        return sendDirect(bytes).then(function () { showMsg('✅ Fiche imprimée sur imprimante USB !', 'ok'); });
+      }).catch(function (err) {
+        showMsg('Erreur USB, ouverture de l’impression système : ' + (err && err.message ? err.message : ''), 'err');
+        window.print();
+      });
+      return;
+    }
+    window.scrollTo(0, 0);
+    window.print();
+  }
+
+  if ($('fmtSel')) {
+    $('fmtSel').value = paperFormat;
+    $('fmtSel').addEventListener('change', function () {
+      paperFormat = $('fmtSel').value;
+      savePrinterPrefs();
+      applyFormat();
+    });
+  }
+  if ($('modeSel')) {
+    $('modeSel').value = printerMode;
+    $('modeSel').addEventListener('change', function () {
+      printerMode = $('modeSel').value;
+      if (printerMode === 'pos') {
+        paperFormat = '58mm';
+        if ($('fmtSel')) $('fmtSel').value = '58mm';
+      }
+      savePrinterPrefs();
+      applyFormat();
+    });
+  }
+  if ($('printNowBtn')) $('printNowBtn').addEventListener('click', function () { doPrint(false); });
+  if ($('btBtn')) $('btBtn').addEventListener('click', connectBluetooth);
+  if ($('usbBtn')) $('usbBtn').addEventListener('click', connectUsb);
+  if ($('sysBtn')) $('sysBtn').addEventListener('click', function () { doPrint(true); });
+  if ($('discBtn')) $('discBtn').addEventListener('click', disconnectPrinter);
+
+  renderFiche();
+  applyFormat();
+  tryAutoReconnectUsb();
+
+  if (/[?&]autoprint=1/.test(window.location.search) && sale) {
+    setTimeout(function () { doPrint(false); }, 350);
+  }
+})();
+</script>
+</body>
+</html>

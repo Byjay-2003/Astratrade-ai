@@ -77,9 +77,14 @@ label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}input,sel
 .qty-row{display:flex;gap:4px;align-items:center}.qty-row button{min-height:44px;min-width:40px;padding:8px 10px;background:#2b3444;color:#fff}.qty-row input{text-align:center;padding:8px 4px}
 .paid-row{display:flex;gap:6px;align-items:stretch}.paid-row button{min-height:46px;padding:0 12px;white-space:nowrap}
 .total{font-size:25px;color:var(--gold);font-weight:800}
-#receipt{background:#fff;color:#000;width:58mm;max-width:100%;padding:3.5mm 3mm;border-radius:6px;margin:14px auto;font:11.5px/1.35 ui-monospace,Consolas,'Courier New',monospace;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#receipt{position:relative;overflow:hidden;background:#fff;color:#000;width:58mm;max-width:100%;padding:3.5mm 3mm;border-radius:6px;margin:14px auto;font:11.5px/1.35 ui-monospace,Consolas,'Courier New',monospace;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 body.paper-80mm #receipt{width:80mm;font-size:12.5px;padding:4mm 3.5mm}
 body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5mm}
+#receipt .rcpt-bg{position:absolute;top:0;right:0;bottom:0;left:0;background-repeat:no-repeat;background-position:center;background-size:cover;pointer-events:none;z-index:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#receipt>*:not(.rcpt-bg){position:relative;z-index:1}
+.bg-photo-box{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border-radius:10px;background:#11161f;border:1px dashed #4b5668}
+.bg-photo-thumb{width:56px;height:72px;border-radius:8px;background:#fff;border:1px solid #354154;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#555;font-size:10px;text-align:center;flex-shrink:0}
+.bg-photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .printer-card{background:#111722;border:1px solid #35445c;border-radius:12px;padding:14px;margin-top:14px}
 .printer-status-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;background:#1c2a3e;color:#8cc4ff;border:1px solid #2e5385}
 .printer-status-badge.connected{background:#173323;color:#80f0b0;border-color:#2b6b46}
@@ -236,8 +241,8 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 <div><label>Monnaie / solde dû</label><div class="total" id="saleBalance">0 HTG</div></div>
 </div>
 <div class="actions">
-<button id="finishSale">Valider et créer le reçu</button>
-<button type="button" id="finishAndPrintSale" style="background:#25D366;color:#082010">Valider & Imprimer 58 mm</button>
+<button id="finishSale">🧾 Faire la fiche</button>
+<button type="button" id="finishAndPrintSale" style="background:#25D366;color:#082010">🖨️ Faire la fiche & Imprimer</button>
 <button class="secondary" id="emptyCart">Vider le panier</button>
 </div>
 <div id="receiptArea"></div>
@@ -376,6 +381,20 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 <input id="shopExtra" placeholder="Ex. NIF : 000-000-000-0 • Ouvert 7j/7 de 8h à 18h">
 <label>Pied de fiche (Message de remerciement / politique retour)</label>
 <input id="thanks" value="Merci pour votre confiance !">
+<div class="bg-photo-box">
+<div class="bg-photo-thumb" id="receiptBgThumb">Aucune photo</div>
+<div style="flex:1 1 200px">
+<label style="margin:0 0 6px">Photo d’arrière-plan de la fiche (logo, motif…)</label>
+<input id="receiptBgData" type="hidden">
+<input id="receiptBgInput" type="file" accept="image/*" hidden>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+<label class="btn secondary" for="receiptBgInput" style="margin:0;min-height:40px;padding:8px 12px;font-size:13.5px;color:#fff">🖼️ Choisir une photo de fond</label>
+<button type="button" class="danger hidden" id="receiptBgRemoveBtn" style="min-height:40px;padding:8px 12px;font-size:13.5px">Retirer</button>
+</div>
+<label for="receiptBgOpacity" style="margin-top:10px">Intensité du fond : <b id="receiptBgOpacityLabel">25 %</b> (ni trop foncé, ni trop pâle)</label>
+<input id="receiptBgOpacity" type="range" min="8" max="60" step="1" value="25" style="padding:0;min-height:30px">
+</div>
+</div>
 <div id="receiptHeaderSavedMsg" class="ok hidden" style="margin-top:10px"></div>
 <div class="actions">
 <button id="saveSettings">💾 Enregistrer l’en-tête de la fiche (En ligne & Hors ligne)</button>
@@ -421,6 +440,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 <button type="button" class="danger hidden" id="disconnectPrinterBtn" style="min-height:42px;font-size:13.5px">Déconnecter</button>
 </div>
 <div id="printerFeedbackMsg" class="hint hidden" style="margin-top:8px;font-size:12.5px"></div>
+<p class="muted" id="printerDeviceGuide" style="margin:8px 0 0;font-size:12px"></p>
 </div>
 </div>
 <div>
@@ -472,7 +492,9 @@ function writeOfflineHeaderBackup(settingsObj){
   paperFormat:['58mm','80mm','a4'].includes(s.paperFormat)?s.paperFormat:(cur.paperFormat||'58mm'),
   printerMode:['auto','bluetooth','usb','rawbt','pos','system'].includes(s.printerMode)?s.printerMode:(cur.printerMode||'auto'),
   autoPrint:s.autoPrint!==undefined?Boolean(s.autoPrint):Boolean(cur.autoPrint),
-  printerName:String(s.printerName||cur.printerName||'').trim()
+  printerName:String(s.printerName||cur.printerName||'').trim(),
+  receiptBg:(s.receiptBg!==undefined?String(s.receiptBg||''):String(cur.receiptBg||'')),
+  receiptBgOpacity:(s.receiptBgOpacity!==undefined?Number(s.receiptBgOpacity)||25:(Number(cur.receiptBgOpacity)||25))
  };
  try{localStorage.setItem(RECEIPT_HEADER_KEY,JSON.stringify(payload));}catch(_){}
  return payload;
@@ -485,6 +507,8 @@ function hydrateHeaderIntoState(){
  if(!['58mm','80mm','a4'].includes(state.settings.paperFormat))state.settings.paperFormat=bak.paperFormat||'58mm';
  if(!['auto','bluetooth','usb','rawbt','pos','system'].includes(state.settings.printerMode))state.settings.printerMode=bak.printerMode||'auto';
  if(state.settings.autoPrint===undefined&&bak.autoPrint!==undefined)state.settings.autoPrint=Boolean(bak.autoPrint);
+ if(state.settings.receiptBg===undefined&&bak.receiptBg)state.settings.receiptBg=bak.receiptBg;
+ if(state.settings.receiptBgOpacity===undefined)state.settings.receiptBgOpacity=Number(bak.receiptBgOpacity)||25;
  writeOfflineHeaderBackup(state.settings);
 }
 hydrateHeaderIntoState();
@@ -663,6 +687,14 @@ $('amountPaid').addEventListener('input',updateTotals);
 $('client').addEventListener('input',()=>{if(cart.length>0)syncCartBadgesAndLiveFiche()});
 $('exactPaidBtn').addEventListener('click',()=>{$('amountPaid').value=total();updateTotals()});
 if($('jumpToCartBtn'))$('jumpToCartBtn').addEventListener('click',()=>{$('posCartBox')?.scrollIntoView({behavior:'smooth',block:'start'})});
+const ACTIVE_FICHE_KEY='system_pro_active_fiche_v1';
+function openDedicatedFiche(sale,autoPrint){
+ if(!sale)return;
+ const returnUrl=location.pathname.indexOf('-legacy')>=0?'./client-legacy.html':'./client.html';
+ const payload={sale,settings:state.settings,header:readOfflineHeaderBackup(),returnUrl,savedAt:new Date().toISOString()};
+ try{localStorage.setItem(ACTIVE_FICHE_KEY,JSON.stringify(payload));}catch(_){}
+ window.location.href='./fiche.html'+(autoPrint?'?autoprint=1':'');
+}
 function finishSale(autoPrint){
  if(!cart.length){alert('Sélectionnez au moins un produit.');return}
  for(let l of cart){let p=state.products.find(x=>x.id===l.productId),needed=l.qty*lineUnitCount(l);if(!p||needed>p.stock){alert('Stock insuffisant pour '+(p?.name||'un produit'));return}}
@@ -675,8 +707,8 @@ function finishSale(autoPrint){
  const ops=[{opId:sale.opId,type:'CREATE_SALE',entityType:'sale',entityId:sale.id,payload:sale,updatedAt:now}];
  touchedProducts.forEach(p=>ops.push({opId:'upsert_prod:'+p.id,type:'UPSERT_PRODUCT',entityType:'product',entityId:p.id,payload:p,updatedAt:now}));
  lastFinalizedSale=sale;
- cart=[];$('client').value='';$('amountPaid').value=0;save(ops);page('sales');
- if(autoPrint===true||state.settings.autoPrint===true)setTimeout(()=>print58mmReceipt(sale),120);
+ cart=[];$('client').value='';$('amountPaid').value=0;save(ops);
+ openDedicatedFiche(sale,autoPrint===true||state.settings.autoPrint===true);
 }
 let activePrinter=null;
 function getPaperFormatLabel(fmt){
@@ -695,9 +727,20 @@ function applyPaperFormatAndPrinterUI(){
  dynStyle.textContent=pageRule;
  const fmtLabel=getPaperFormatLabel(fmt);
  if($('previewFormatTitle'))$('previewFormatTitle').textContent=`👁️ Aperçu en direct de votre fiche (${fmtLabel})`;
- if($('finishAndPrintSale'))$('finishAndPrintSale').textContent=`Valider & Imprimer (${fmtLabel})`;
+ if($('finishAndPrintSale'))$('finishAndPrintSale').textContent=`🖨️ Faire la fiche & Imprimer (${fmtLabel})`;
  const pBtn=document.getElementById('print58Btn');
- if(pBtn)pBtn.textContent=`Imprimer reçu (${fmtLabel})`;
+ if(pBtn)pBtn.textContent=`🧾 Ouvrir la fiche seule (${fmtLabel})`;
+ const guide=$('printerDeviceGuide');
+ if(guide){
+  const ua=navigator.userAgent||'';
+  if(/Android/i.test(ua)){
+   guide.textContent='Android détecté : utilisez Bluetooth Direct (BLE), RawBT (imprimante intégrée POS 58 mm ou Bluetooth classique), ou l’impression Android (page fiche seule).';
+  }else if(/iPad|iPhone|iPod/i.test(ua)){
+   guide.textContent='iPhone / iPad détecté : la fiche s’ouvre sur sa page seule pour une impression AirPrint / Wi-Fi propre.';
+  }else{
+   guide.textContent='Ordinateur (Windows/Mac/Linux) détecté : connectez votre imprimante via USB/Série direct, Bluetooth BLE, ou via votre pilote Windows/Mac (Système / Wi-Fi).';
+  }
+ }
  const badge=$('printerConnStatusBadge'),posBtn=$('posPrinterStatusBtn'),discBtn=$('disconnectPrinterBtn');
  const isConn=Boolean(activePrinter);
  const modeNames={auto:'Auto / Système',bluetooth:'Bluetooth ESC/POS',usb:'USB / Série',rawbt:'Android RawBT',pos:'Terminal POS 58 mm',system:'Système / Wi-Fi'};
@@ -793,7 +836,7 @@ async function connectBluetoothPrinter(){
   return false;
  }
  try{
-  const services=['000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000ff00-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805f9b34fb','0000fee7-0000-1000-8000-00805f9b34fb'];
+  const services=['000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000ff00-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805f9b34fb','0000fee7-0000-1000-8000-00805f9b34fb','0000ae30-0000-1000-8000-00805f9b34fb','0000fff0-0000-1000-8000-00805f9b34fb','bef8d6c9-9c21-4c9e-b632-bd58c1009f9f'];
   const device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:services});
   const server=await device.gatt.connect();
   const discovered=await server.getPrimaryServices();
@@ -821,11 +864,20 @@ async function connectBluetoothPrinter(){
   return false;
  }
 }
+async function openSerialPortSmart(port){
+ if(port.readable||port.writable)return;
+ const rates=[9600,115200,38400];
+ let lastErr=null;
+ for(const br of rates){
+  try{await port.open({baudRate:br});return;}catch(e){lastErr=e;}
+ }
+ throw lastErr||new Error('Impossible d’ouvrir le port série.');
+}
 async function connectUsbPrinter(){
  try{
   if(navigator.serial){
    const port=await navigator.serial.requestPort();
-   await port.open({baudRate:9600});
+   await openSerialPortSmart(port);
    activePrinter={type:'usb',subtype:'serial',name:'Imprimante USB / Série',port};
    state.settings.printerName=activePrinter.name;
    state.settings.printerMode='usb';
@@ -836,7 +888,9 @@ async function connectUsbPrinter(){
    return true;
   }
   if(navigator.usb){
-   const device=await navigator.usb.requestDevice({filters:[]});
+   let device=null;
+   try{device=await navigator.usb.requestDevice({filters:[{classCode:7}]});}
+   catch(e){if(e?.name==='NotFoundError')return false;device=await navigator.usb.requestDevice({filters:[]});}
    await device.open();
    if(device.configuration===null)await device.selectConfiguration(1);
    let ifaceNum=0,endptNum=1;
@@ -864,6 +918,41 @@ async function connectUsbPrinter(){
   return false;
  }
 }
+async function tryAutoReconnectPcPrinter(){
+ if(activePrinter)return;
+ try{
+  if(navigator.serial&&navigator.serial.getPorts){
+   const ports=await navigator.serial.getPorts();
+   if(ports&&ports.length){
+    await openSerialPortSmart(ports[0]);
+    activePrinter={type:'usb',subtype:'serial',name:'Imprimante USB (auto)',port:ports[0]};
+    applyPaperFormatAndPrinterUI();
+    return;
+   }
+  }
+ }catch(_){}
+ try{
+  if(navigator.usb&&navigator.usb.getDevices){
+   const devs=await navigator.usb.getDevices();
+   if(devs&&devs.length){
+    const d=devs[0];
+    await d.open();
+    if(d.configuration===null)await d.selectConfiguration(1);
+    let ifaceNum=0,endptNum=1;
+    for(const iface of d.configuration.interfaces){
+     for(const alt of iface.alternates){
+      const ep=alt.endpoints.find(e=>e.direction==='out'&&e.type==='bulk');
+      if(ep){ifaceNum=iface.interfaceNumber;endptNum=ep.endpointNumber;break;}
+     }
+    }
+    await d.claimInterface(ifaceNum);
+    activePrinter={type:'usb',subtype:'webusb',name:d.productName||'Imprimante USB (auto)',device:d,endpointNumber:endptNum};
+    applyPaperFormatAndPrinterUI();
+   }
+  }
+ }catch(_){}
+}
+setTimeout(tryAutoReconnectPcPrinter,800);
 async function disconnectActivePrinter(){
  try{
   if(activePrinter?.type==='bluetooth'&&activePrinter.device?.gatt?.connected)activePrinter.device.gatt.disconnect();
@@ -878,11 +967,12 @@ async function sendBytesToConnectedPrinter(bytes){
  if(!activePrinter)return false;
  if(activePrinter.type==='bluetooth'){
   const ch=activePrinter.characteristic;
-  const chunkSize=96;
+  const chunkSize=64;
   for(let i=0;i<bytes.length;i+=chunkSize){
    const slice=bytes.slice(i,i+chunkSize);
    if(ch.properties.writeWithoutResponse)await ch.writeValueWithoutResponse(slice);
    else await ch.writeValue(slice);
+   await new Promise(r=>setTimeout(r,20));
   }
   return true;
  }
@@ -963,7 +1053,10 @@ function receiptHTML(s){
  const extra=(state.settings.shopExtra||bak.shopExtra||'').trim();
  const thanks=(state.settings.thanks||bak.thanks||'Merci !');
  const needsShopInfo=!rawBiz||!phone||!addr;
- return `<div id="receipt" aria-label="Reçu thermique 58mm">
+ const bgData=(state.settings.receiptBg!==undefined?state.settings.receiptBg:bak.receiptBg)||'';
+ const bgOp=Math.min(60,Math.max(8,Number(state.settings.receiptBgOpacity!==undefined?state.settings.receiptBgOpacity:bak.receiptBgOpacity)||25));
+ const bgHtml=/^data:image\/(png|jpeg|jpg|webp);base64,[a-z0-9+/=]+$/i.test(bgData)?`<div class="rcpt-bg" style="background-image:url(${bgData});opacity:${(bgOp/100).toFixed(2)}"></div>`:'';
+ return `<div id="receipt" aria-label="Reçu thermique 58mm">${bgHtml}
   <div class="rcpt-head">
    <div class="rcpt-sys">${esc(biz)}</div>
    ${subtitle?`<div class="rcpt-shop">${esc(subtitle)}</div>`:''}
@@ -989,12 +1082,12 @@ function receiptHTML(s){
  </div>
  <div class="actions"><button type="button" id="print58Btn">Imprimer reçu 58 mm</button>${needsShopInfo?'<button type="button" class="secondary" id="editShopReceiptBtn">Compléter nom / adresse / tél</button>':''}</div>`;
 }
-$('receiptArea').addEventListener('click',e=>{if(e.target.closest('#print58Btn')){if(cart.length>0)finishSale(true);else print58mmReceipt();}else if(e.target.closest('#editShopReceiptBtn')){page('backup');$('businessName').focus();}});
+$('receiptArea').addEventListener('click',e=>{if(e.target.closest('#print58Btn')){if(cart.length>0)finishSale(false);else if(lastFinalizedSale)openDedicatedFiche(lastFinalizedSale,false);else print58mmReceipt();}else if(e.target.closest('#editShopReceiptBtn')){page('backup');$('businessName').focus();}});
 $('finishSale').addEventListener('click',()=>finishSale(false));
 if($('finishAndPrintSale'))$('finishAndPrintSale').addEventListener('click',()=>finishSale(true));
 $('emptyCart').addEventListener('click',()=>{cart=[];lastFinalizedSale=null;renderSaleProducts();renderCart()});
-function renderHistory(){$('historyTable').innerHTML=state.sales.map(s=>`<tr><td>${s.number}</td><td>${s.date}</td><td>${esc(s.client||'—')}</td><td>${s.type==='gros'?'En gros':'En détail'}</td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(s.balance)}</td><td><button data-receipt="${s.id}">Reçu</button></td></tr>`).join('')||'<tr><td colspan="8">Aucune vente.</td></tr>'}
-$('historyTable').addEventListener('click',e=>{let b=e.target.closest('[data-receipt]');if(!b)return;let s=state.sales.find(x=>x.id===b.dataset.receipt);if(s){lastFinalizedSale=s;page('sales');syncCartBadgesAndLiveFiche();$('posCartBox')?.scrollIntoView({behavior:'smooth',block:'start'})}});
+function renderHistory(){$('historyTable').innerHTML=state.sales.map(s=>`<tr><td>${s.number}</td><td>${s.date}</td><td>${esc(s.client||'—')}</td><td>${s.type==='gros'?'En gros':'En détail'}</td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(s.balance)}</td><td><button data-receipt="${s.id}">Fiche</button></td></tr>`).join('')||'<tr><td colspan="8">Aucune vente.</td></tr>'}
+$('historyTable').addEventListener('click',e=>{let b=e.target.closest('[data-receipt]');if(!b)return;let s=state.sales.find(x=>x.id===b.dataset.receipt);if(s){lastFinalizedSale=s;openDedicatedFiche(s,false);}});
 function saleDate(s){if(s.createdAt){let d=new Date(s.createdAt);if(!isNaN(d))return d}return new Date()}
 function getWeekStartDay(){
  if(Number.isInteger(state.settings.weekStartDay)&&state.settings.weekStartDay>=0&&state.settings.weekStartDay<=6)return state.settings.weekStartDay;
@@ -1139,6 +1232,10 @@ function renderAll(){
  if(document.activeElement!==$('shopAddress'))$('shopAddress').value=state.settings.shopAddress||'';
  if(document.activeElement!==$('shopExtra'))$('shopExtra').value=state.settings.shopExtra||'';
  if(document.activeElement!==$('thanks'))$('thanks').value=state.settings.thanks||'Merci pour votre confiance !';
+ if($('receiptBgData'))$('receiptBgData').value=state.settings.receiptBg||'';
+ if($('receiptBgOpacity'))$('receiptBgOpacity').value=state.settings.receiptBgOpacity||25;
+ if($('receiptBgOpacityLabel'))$('receiptBgOpacityLabel').textContent=(state.settings.receiptBgOpacity||25)+' %';
+ renderReceiptBgThumb(state.settings.receiptBg||'');
  if($('printerPaperFormat'))$('printerPaperFormat').value=state.settings.paperFormat||'58mm';
  if($('printerConnMode'))$('printerConnMode').value=state.settings.printerMode||'auto';
  if($('printerAutoPrint'))$('printerAutoPrint').value=state.settings.autoPrint?'1':'0';
@@ -1156,6 +1253,8 @@ function applyHeaderInputsToState(persistToDb){
  state.settings.thanks=$('thanks').value.trim()||'Merci pour votre confiance !';
  if($('printerPaperFormat'))state.settings.paperFormat=$('printerPaperFormat').value;
  if($('printerConnMode'))state.settings.printerMode=$('printerConnMode').value;
+ if($('receiptBgData'))state.settings.receiptBg=$('receiptBgData').value||'';
+ if($('receiptBgOpacity'))state.settings.receiptBgOpacity=Math.min(60,Math.max(8,Number($('receiptBgOpacity').value)||25));
  if(state.settings.printerMode==='pos'){state.settings.paperFormat='58mm';if($('printerPaperFormat'))$('printerPaperFormat').value='58mm';}
  if($('printerAutoPrint'))state.settings.autoPrint=$('printerAutoPrint').value==='1';
  state.settings.updatedAt=now;
@@ -1173,6 +1272,44 @@ function applyHeaderInputsToState(persistToDb){
 ['businessName','shopSubtitle','shopPhone','shopAddress','shopExtra','thanks'].forEach(id=>{
  if($(id))$(id).addEventListener('input',()=>applyHeaderInputsToState(false));
 });
+function renderReceiptBgThumb(dataUrl){
+ const box=$('receiptBgThumb'),rm=$('receiptBgRemoveBtn');
+ if(!box)return;
+ if(dataUrl&&/^data:image\//i.test(dataUrl)){box.innerHTML='<img src="'+dataUrl+'" alt="Fond">';if(rm)rm.classList.remove('hidden');}
+ else{box.textContent='Aucune photo';if(rm)rm.classList.add('hidden');}
+}
+async function prepareReceiptBackground(file){
+ const dataUrl=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result||''));fr.onerror=rej;fr.readAsDataURL(file);});
+ const img=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=dataUrl;});
+ const maxW=360;
+ const ratio=Math.min(1,maxW/Math.max(1,img.width||1));
+ const w=Math.max(1,Math.round((img.width||1)*ratio)),h=Math.max(1,Math.round((img.height||1)*ratio));
+ const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+ ctx.drawImage(img,0,0,w,h);
+ const px=ctx.getImageData(0,0,w,h),d=px.data;
+ let lo=255,hi=0;
+ for(let i=0;i<d.length;i+=4){const g=Math.round(d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114);d[i]=d[i+1]=d[i+2]=g;if(g<lo)lo=g;if(g>hi)hi=g;}
+ const span=Math.max(1,hi-lo);
+ for(let i=0;i<d.length;i+=4){const g=Math.round((d[i]-lo)*255/span);d[i]=d[i+1]=d[i+2]=g;}
+ ctx.putImageData(px,0,0);
+ return canvas.toDataURL('image/jpeg',0.55);
+}
+if($('receiptBgInput'))$('receiptBgInput').addEventListener('change',async e=>{
+ const file=e.target.files&&e.target.files[0];
+ if(!file)return;
+ if(!file.type||file.type.indexOf('image/')!==0){alert('Sélectionnez un fichier image valide.');return;}
+ try{
+  const out=await prepareReceiptBackground(file);
+  if(out.length>180000){alert('Image trop lourde. Choisissez une photo plus simple.');return;}
+  $('receiptBgData').value=out;
+  renderReceiptBgThumb(out);
+  applyHeaderInputsToState(false);
+ }catch(_){alert('Impossible de lire cette image.');}
+});
+if($('receiptBgRemoveBtn'))$('receiptBgRemoveBtn').addEventListener('click',()=>{$('receiptBgData').value='';if($('receiptBgInput'))$('receiptBgInput').value='';renderReceiptBgThumb('');applyHeaderInputsToState(false);});
+if($('receiptBgOpacity'))$('receiptBgOpacity').addEventListener('input',()=>{if($('receiptBgOpacityLabel'))$('receiptBgOpacityLabel').textContent=$('receiptBgOpacity').value+' %';applyHeaderInputsToState(false);});
 ['printerPaperFormat','printerConnMode','printerAutoPrint'].forEach(id=>{
  if($(id))$(id).addEventListener('change',()=>applyHeaderInputsToState(false));
 });

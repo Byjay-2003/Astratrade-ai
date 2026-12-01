@@ -1,4 +1,4 @@
-﻿/**
+/**
  * SYSTEM PRO â€” GÃ©nÃ¨re les pages "legacy" compatibles anciens WebView Android
  * (terminaux POS Android 8.x, "V2", etc.).
  *
