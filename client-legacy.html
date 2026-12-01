@@ -608,7 +608,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     return list;
   }
   function renderCategoryOptions(selectedValue) {
-    const sel = $("pCategory"), keep = selectedValue !== void 0 ? selectedValue : sel.value;
+    const sel = $("pCategory"), keep = selectedValue !== void 0 ? selectedValue : sel.value || state.settings.lastCategory || "";
     const cats = allCategories(keep);
     sel.innerHTML = '<option value="">Choisir une catégorie</option>' + cats.map((c) => '<option value="'.concat(esc(c), '">').concat(esc(c), "</option>")).join("") + '<option value="__new__">+ Ajouter une catégorie…</option>';
     if (keep && cats.includes(keep)) sel.value = keep;
@@ -621,6 +621,19 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
       else saleCat.value = "";
     }
   }
+  function rememberLastCategory(cat) {
+    const clean = String(cat || "").trim();
+    if (!clean || clean === "__new__") return;
+    if (state.settings.lastCategory === clean) return;
+    state.settings.lastCategory = clean;
+    state.settings.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ products: state.products, sales: state.sales, settings: state.settings }));
+    } catch (_) {
+    }
+    if (dbCtrl) dbCtrl.persistState(state, [{ opId: "settings:app_settings", type: "UPDATE_SETTINGS", entityType: "settings", entityId: "app_settings", payload: state.settings, updatedAt: state.settings.updatedAt }]).catch(() => {
+    });
+  }
   function addCustomCategory() {
     const raw = $("newCatInput").value.trim();
     if (!raw) {
@@ -630,9 +643,10 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     if (!Array.isArray(state.settings.customCategories)) state.settings.customCategories = [];
     if (!allCategories().some((c) => c.toLowerCase() === raw.toLowerCase())) {
       state.settings.customCategories.push(raw);
-      state.settings.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-      save([{ opId: "settings:app_settings", type: "UPDATE_SETTINGS", entityType: "settings", entityId: "app_settings", payload: state.settings, updatedAt: state.settings.updatedAt }]);
     }
+    state.settings.lastCategory = raw;
+    state.settings.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    save([{ opId: "settings:app_settings", type: "UPDATE_SETTINGS", entityType: "settings", entityId: "app_settings", payload: state.settings, updatedAt: state.settings.updatedAt }]);
     $("newCatInput").value = "";
     $("newCatRow").classList.add("hidden");
     renderCategoryOptions(raw);
@@ -653,7 +667,9 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
       $("pCategory").value = "";
       $("newCatRow").classList.remove("hidden");
       $("newCatInput").focus();
+      return;
     }
+    if ($("pCategory").value) rememberLastCategory($("pCategory").value);
   });
   function genCode() {
     return "SP-" + Date.now().toString().slice(-7);
@@ -667,12 +683,13 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
   }
   ["pCaseCost", "pPerCase"].forEach((id) => $(id).addEventListener("input", previewCost));
   function clearProduct() {
-    ["pId", "pName", "pCode", "pCategory", "pCaseCost", "pPerCase", "pCasePrice", "pUnitPrice", "pPhotoData"].forEach((id) => $(id).value = "");
+    ["pId", "pName", "pCode", "pCaseCost", "pPerCase", "pCasePrice", "pUnitPrice", "pPhotoData"].forEach((id) => $(id).value = "");
     $("pPhotoInput").value = "";
     renderPhotoPreview("");
     $("pCases").value = 0;
     $("pMin").value = 2;
     $("newCatRow").classList.add("hidden");
+    renderCategoryOptions(state.settings.lastCategory || "");
     previewCost();
   }
   function renderPhotoPreview(dataUrl) {
@@ -746,11 +763,13 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     let now = (/* @__PURE__ */ new Date()).toISOString();
     let photo = String($("pPhotoData").value || "").trim();
     let p = { id: (old == null ? void 0 : old.id) || uid(), name, code: (old == null ? void 0 : old.code) || genCode(), category: cat, photo, caseCost: cost, perCase: per, casePrice, unitPrice, stock: old ? old.stock + cases * per : cases * per, min: +$("pMin").value || 0, version: ((old == null ? void 0 : old.version) || 0) + 1, updatedAt: now };
+    state.settings.lastCategory = cat;
+    state.settings.updatedAt = now;
     state.deletedProducts = (state.deletedProducts || []).filter((d) => d.id !== p.id);
     if (old) state.products = state.products.map((x) => x.id === p.id ? p : x);
     else state.products.push(p);
     clearProduct();
-    save([{ opId: "upsert_prod:" + p.id, type: "UPSERT_PRODUCT", entityType: "product", entityId: p.id, payload: p, updatedAt: now }]);
+    save([{ opId: "upsert_prod:" + p.id, type: "UPSERT_PRODUCT", entityType: "product", entityId: p.id, payload: p, updatedAt: now }, { opId: "settings:app_settings", type: "UPDATE_SETTINGS", entityType: "settings", entityId: "app_settings", payload: state.settings, updatedAt: now }]);
     alert("Produit enregistré. Code : " + p.code);
   }
   function editProduct(id) {

@@ -182,6 +182,7 @@ th{color:var(--gold)}
       <button type="button" data-tab="payments">Demandes & Paiements</button>
       <button type="button" data-tab="subscriptions">Historique abonnements</button>
       <button type="button" data-tab="promoters">Promoteurs & Codes Promo</button>
+      <button type="button" data-tab="plans">💰 Prix des plans</button>
       <button type="button" data-tab="settings">Paramètres & Contacts</button>
     </div>
 
@@ -372,6 +373,33 @@ th{color:var(--gold)}
       </div>
     </div>
 
+    <!-- Onglet Prix des plans -->
+    <div id="panel-plans" class="panel hidden">
+      <h3 style="margin-top:0;color:var(--gold)">💰 Modifier les prix des plans d’abonnement (GDS)</h3>
+      <p class="muted" style="margin-top:0;font-size:13px">Les nouveaux tarifs enregistrés ici s’appliquent immédiatement dans l’espace client et lors des nouvelles souscriptions.</p>
+      <div class="formgrid">
+        <div>
+          <label for="cfgPriceFirst">Plan 1 — Première souscription (30 jours) — GDS</label>
+          <input id="cfgPriceFirst" type="number" min="1" step="1" value="1250">
+        </div>
+        <div>
+          <label for="cfgPriceRenewal">Plan 2 — Renouvellement mensuel (30 jours) — GDS</label>
+          <input id="cfgPriceRenewal" type="number" min="1" step="1" value="1000">
+        </div>
+        <div>
+          <label for="cfgPriceAnnual">Plan 3 — Abonnement annuel (12 mois) — GDS</label>
+          <input id="cfgPriceAnnual" type="number" min="1" step="1" value="10000">
+        </div>
+        <div>
+          <label for="cfgPriceSpecial">Plan 4 — Achat (OFFRE SPÉCIALE 5 ans) — GDS</label>
+          <input id="cfgPriceSpecial" type="number" min="1" step="1" value="13500">
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="savePlanPricesBtn">💾 Enregistrer les prix des plans</button>
+      </div>
+    </div>
+
     <!-- Onglet Paramètres & Contacts (aucun numéro inventé) -->
     <div id="panel-settings" class="panel hidden">
       <h3 style="margin-top:0;color:var(--gold)">Coordonnées WhatsApp & Téléphonie (configurables)</h3>
@@ -383,26 +411,6 @@ th{color:var(--gold)}
         <div>
           <label for="cfgSupportPhone">Numéro de téléphone affiché</label>
           <input id="cfgSupportPhone" value="+50948325556" placeholder="Ex. +50948325556">
-        </div>
-      </div>
-
-      <h3 style="margin-top:18px;color:var(--gold)">Tarifs des abonnements (GDS)</h3>
-      <div class="formgrid">
-        <div>
-          <label for="cfgPriceFirst">Première souscription (GDS)</label>
-          <input id="cfgPriceFirst" type="number" min="0" step="1" value="1250">
-        </div>
-        <div>
-          <label for="cfgPriceRenewal">Renouvellement mensuel 30 jours (GDS)</label>
-          <input id="cfgPriceRenewal" type="number" min="0" step="1" value="1000">
-        </div>
-        <div>
-          <label for="cfgPriceAnnual">Abonnement annuel 12 mois (GDS)</label>
-          <input id="cfgPriceAnnual" type="number" min="0" step="1" value="10000">
-        </div>
-        <div>
-          <label for="cfgPriceSpecial">Achat (OFFRE SPÉCIALE) 5 ans (GDS)</label>
-          <input id="cfgPriceSpecial" type="number" min="0" step="1" value="13500">
         </div>
       </div>
 

@@ -13,6 +13,7 @@
     shopExtra: "",
     thanks: "Merci pour votre confiance !",
     lastType: "detail",
+    lastCategory: "",
     paperFormat: "58mm",
     receiptBg: "",
     receiptBgOpacity: 25,
@@ -56,6 +57,7 @@
     s.shopExtra = String(s.shopExtra || "").trim();
     s.thanks = String(s.thanks || DEFAULT_SETTINGS.thanks);
     s.lastType = s.lastType === "gros" ? "gros" : "detail";
+    s.lastCategory = String(s.lastCategory || "").trim();
     s.paperFormat = ["58mm", "80mm", "a4"].includes(s.paperFormat) ? s.paperFormat : "58mm";
     s.printerMode = ["auto", "bluetooth", "usb", "rawbt", "pos", "system"].includes(s.printerMode) ? s.printerMode : "auto";
     s.autoPrint = Boolean(s.autoPrint);
@@ -184,7 +186,7 @@
     const primarySet = remoteIsNewer ? remoteSet : localSet;
     const secondarySet = remoteIsNewer ? localSet : remoteSet;
     const mergedRaw = Object.assign({}, secondarySet, primarySet);
-    ["business", "shopSubtitle", "shopPhone", "shopAddress", "shopExtra", "thanks", "receiptBg", "notaBene"].forEach(function(field) {
+    ["business", "shopSubtitle", "shopPhone", "shopAddress", "shopExtra", "thanks", "receiptBg", "notaBene", "lastCategory"].forEach(function(field) {
       if (!String(primarySet[field] || "").trim() && String(secondarySet[field] || "").trim()) {
         mergedRaw[field] = secondarySet[field];
       }

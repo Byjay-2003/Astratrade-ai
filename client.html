@@ -558,7 +558,7 @@ function allCategories(extraCat){
  return list;
 }
 function renderCategoryOptions(selectedValue){
- const sel=$('pCategory'), keep=selectedValue!==undefined?selectedValue:sel.value;
+ const sel=$('pCategory'), keep=selectedValue!==undefined?selectedValue:(sel.value||state.settings.lastCategory||'');
  const cats=allCategories(keep);
  sel.innerHTML='<option value="">Choisir une catégorie</option>'+cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')+'<option value="__new__">+ Ajouter une catégorie…</option>';
  if(keep&&cats.includes(keep))sel.value=keep;else sel.value='';
@@ -569,26 +569,39 @@ function renderCategoryOptions(selectedValue){
   if(curSaleCat&&cats.includes(curSaleCat))saleCat.value=curSaleCat;else saleCat.value='';
  }
 }
+function rememberLastCategory(cat){
+ const clean=String(cat||'').trim();
+ if(!clean||clean==='__new__')return;
+ if(state.settings.lastCategory===clean)return;
+ state.settings.lastCategory=clean;
+ state.settings.updatedAt=new Date().toISOString();
+ try{localStorage.setItem(KEY,JSON.stringify({products:state.products,sales:state.sales,settings:state.settings}))}catch(_){}
+ if(dbCtrl)dbCtrl.persistState(state,[{opId:'settings:app_settings',type:'UPDATE_SETTINGS',entityType:'settings',entityId:'app_settings',payload:state.settings,updatedAt:state.settings.updatedAt}]).catch(()=>{});
+}
 function addCustomCategory(){
  const raw=$('newCatInput').value.trim();
  if(!raw){alert('Entrez le nom de la nouvelle catégorie.');return}
  if(!Array.isArray(state.settings.customCategories))state.settings.customCategories=[];
  if(!allCategories().some(c=>c.toLowerCase()===raw.toLowerCase())){
   state.settings.customCategories.push(raw);
-  state.settings.updatedAt=new Date().toISOString();
-  save([{opId:'settings:app_settings',type:'UPDATE_SETTINGS',entityType:'settings',entityId:'app_settings',payload:state.settings,updatedAt:state.settings.updatedAt}]);
  }
+ state.settings.lastCategory=raw;
+ state.settings.updatedAt=new Date().toISOString();
+ save([{opId:'settings:app_settings',type:'UPDATE_SETTINGS',entityType:'settings',entityId:'app_settings',payload:state.settings,updatedAt:state.settings.updatedAt}]);
  $('newCatInput').value='';$('newCatRow').classList.add('hidden');renderCategoryOptions(raw);
 }
 $('toggleNewCatBtn').addEventListener('click',()=>{$('newCatRow').classList.toggle('hidden');if(!$('newCatRow').classList.contains('hidden'))$('newCatInput').focus()});
 $('addCustomCatBtn').addEventListener('click',addCustomCategory);
 $('newCatInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addCustomCategory()}});
-$('pCategory').addEventListener('change',()=>{if($('pCategory').value==='__new__'){$('pCategory').value='';$('newCatRow').classList.remove('hidden');$('newCatInput').focus()}});
+$('pCategory').addEventListener('change',()=>{
+ if($('pCategory').value==='__new__'){$('pCategory').value='';$('newCatRow').classList.remove('hidden');$('newCatInput').focus();return;}
+ if($('pCategory').value)rememberLastCategory($('pCategory').value);
+});
 function genCode(){return 'SP-'+Date.now().toString().slice(-7)}
 function unitCost(p){return p.caseCost/Math.max(1,p.perCase)}
 function previewCost(){let c=+$('pCaseCost').value||0,n=+$('pPerCase').value||0;$('unitCostPreview').textContent=n>0?'Prix d’achat par unité : '+money(c/n):'Prix d’achat par unité : —'}
 ['pCaseCost','pPerCase'].forEach(id=>$(id).addEventListener('input',previewCost));
-function clearProduct(){['pId','pName','pCode','pCategory','pCaseCost','pPerCase','pCasePrice','pUnitPrice','pPhotoData'].forEach(id=>$(id).value='');$('pPhotoInput').value='';renderPhotoPreview('');$('pCases').value=0;$('pMin').value=2;$('newCatRow').classList.add('hidden');previewCost()}
+function clearProduct(){['pId','pName','pCode','pCaseCost','pPerCase','pCasePrice','pUnitPrice','pPhotoData'].forEach(id=>$(id).value='');$('pPhotoInput').value='';renderPhotoPreview('');$('pCases').value=0;$('pMin').value=2;$('newCatRow').classList.add('hidden');renderCategoryOptions(state.settings.lastCategory||'');previewCost()}
 function renderPhotoPreview(dataUrl){
  const box=$('pPhotoPreview'),rm=$('pPhotoRemoveBtn');
  if(!box)return;
@@ -633,9 +646,11 @@ function saveProduct(){
  let now=new Date().toISOString();
  let photo=String($('pPhotoData').value||'').trim();
  let p={id:old?.id||uid(),name,code:old?.code||genCode(),category:cat,photo,caseCost:cost,perCase:per,casePrice,unitPrice,stock:old?old.stock+cases*per:cases*per,min:+$('pMin').value||0,version:(old?.version||0)+1,updatedAt:now};
+ state.settings.lastCategory=cat;
+ state.settings.updatedAt=now;
  state.deletedProducts=(state.deletedProducts||[]).filter(d=>d.id!==p.id);
  if(old)state.products=state.products.map(x=>x.id===p.id?p:x);else state.products.push(p);
- clearProduct();save([{opId:'upsert_prod:'+p.id,type:'UPSERT_PRODUCT',entityType:'product',entityId:p.id,payload:p,updatedAt:now}]);alert('Produit enregistré. Code : '+p.code);
+ clearProduct();save([{opId:'upsert_prod:'+p.id,type:'UPSERT_PRODUCT',entityType:'product',entityId:p.id,payload:p,updatedAt:now},{opId:'settings:app_settings',type:'UPDATE_SETTINGS',entityType:'settings',entityId:'app_settings',payload:state.settings,updatedAt:now}]);alert('Produit enregistré. Code : '+p.code);
 }
 function editProduct(id){let p=state.products.find(x=>x.id===id);if(!p)return;renderCategoryOptions(p.category);$('pId').value=p.id;$('pName').value=p.name;$('pCode').value=p.code;$('pCategory').value=p.category;$('pCaseCost').value=p.caseCost;$('pPerCase').value=p.perCase;$('pCasePrice').value=p.casePrice;$('pUnitPrice').value=p.unitPrice;$('pCases').value=0;$('pMin').value=p.min;$('pPhotoData').value=p.photo||'';renderPhotoPreview(p.photo||'');previewCost();page('products');window.scrollTo(0,0)}
 function deleteProduct(id){if(!confirm('Supprimer ce produit ?'))return;let now=new Date().toISOString();state.products=state.products.filter(p=>p.id!==id);cart=cart.filter(l=>l.productId!==id);state.deletedProducts=(state.deletedProducts||[]).filter(d=>d.id!==id);state.deletedProducts.push({id,deletedAt:now});save([{opId:'del_prod:'+id+':'+Date.now(),type:'DELETE_PRODUCT',entityType:'product',entityId:id,payload:{id,deletedAt:now},updatedAt:now}])}
