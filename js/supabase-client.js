@@ -79,29 +79,42 @@ export async function getAuthContext() {
   }
 
   const { data: sessionData } = await sb.auth.getSession();
-  if (!sessionData?.session) {
+  const sessionUser = sessionData?.session?.user || null;
+  if (!sessionData?.session || !sessionUser) {
     return { configured: true, user: null, isAdmin: false };
   }
 
-  const { data, error } = await sb.auth.getUser();
-  if (error || !data?.user) {
-    return { configured: true, user: null, isAdmin: false };
-  }
+  try {
+    const { data, error } = await sb.auth.getUser();
+    if (!error && data?.user) {
+      return {
+        configured: true,
+        user: data.user,
+        isAdmin: data.user.app_metadata?.role === "admin"
+      };
+    }
+    const status = Number(error?.status) || 0;
+    if (status === 401 || status === 403) {
+      return { configured: true, user: null, isAdmin: false };
+    }
+  } catch (_) {}
 
+  // Fallback to locally stored valid session user on transient network errors
   return {
     configured: true,
-    user: data.user,
-    isAdmin: data.user.app_metadata?.role === "admin"
+    user: sessionUser,
+    isAdmin: sessionUser.app_metadata?.role === "admin"
   };
 }
 
 export async function signInWithPassword(email, password) {
   const sb = await getSupabaseClient();
   if (!sb) throw new Error("Supabase non configuré");
+  const cleanEmail = String(email || "").trim().toLowerCase();
   let lastErr = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      const { data, error } = await sb.auth.signInWithPassword({ email: cleanEmail, password });
       if (error) {
         if (attempt === 0 && isNetworkFetchError(error)) {
           lastErr = error;
@@ -110,9 +123,10 @@ export async function signInWithPassword(email, password) {
         }
         throw friendlyAuthError(error, "E-mail ou mot de passe incorrect.");
       }
-      const user = data.user;
+      const user = data.user || data.session?.user || null;
       return {
         user,
+        session: data.session || null,
         isAdmin: user?.app_metadata?.role === "admin"
       };
     } catch (err) {
@@ -130,9 +144,10 @@ export async function signInWithPassword(email, password) {
 export async function signUpWithEmail(fullName, email, password, promoCode = "") {
   const sb = await getSupabaseClient();
   if (!sb) throw new Error("Supabase non configuré");
+  const cleanEmail = String(email || "").trim().toLowerCase();
   const cleanPromo = String(promoCode || "").trim().toUpperCase();
   const metadata = {
-    full_name: fullName || email.split("@")[0]
+    full_name: fullName || cleanEmail.split("@")[0]
   };
   if (cleanPromo) {
     metadata.promo_code = cleanPromo;
@@ -141,7 +156,7 @@ export async function signUpWithEmail(fullName, email, password, promoCode = "")
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const { data, error } = await sb.auth.signUp({
-        email,
+        email: cleanEmail,
         password,
         options: {
           emailRedirectTo: APP_CONFIG.PUBLIC_URL,

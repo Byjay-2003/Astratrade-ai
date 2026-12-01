@@ -1783,33 +1783,33 @@ async function verifyClientSession() {
   }
 
   try {
-    const ctx = await withTimeout(getAuthContext(), 5000);
+    const ctx = await withTimeout(getAuthContext(), 15000);
     if (!ctx.user) {
-      window.location.replace("./");
+      window.location.replace(window.location.pathname.indexOf("-legacy") >= 0 ? "./index-legacy.html" : "./");
       return;
     }
     if (ctx.isAdmin) {
-      window.location.replace("./admin.html");
+      window.location.replace(window.location.pathname.indexOf("-legacy") >= 0 ? "./admin-legacy.html" : "./admin.html");
       return;
     }
     currentCtx = ctx;
-    await attachCloudWorkspaceSync(ctx.user.id);
-    const bundle = await withTimeout(fetchClientBundle(ctx.user), 5000);
+    const bundle = await withTimeout(fetchClientBundle(ctx.user), 15000);
     await writeOfflineClientCache({
       user: { id: ctx.user.id, email: ctx.user.email, user_metadata: ctx.user.user_metadata },
       bundle,
       cachedAt: new Date().toISOString()
     });
     renderClientAccount(bundle, ctx.user);
+    attachCloudWorkspaceSync(ctx.user.id).catch(() => {});
   } catch (_) {
     const cached = await readOfflineClientCache();
     if (cached && cached.user) {
       currentCtx = { user: cached.user, isAdmin: false };
-      await attachCloudWorkspaceSync(cached.user.id);
       renderClientAccount(cached.bundle, cached.user);
+      attachCloudWorkspaceSync(cached.user.id).catch(() => {});
       return;
     }
-    window.location.replace("./");
+    window.location.replace(window.location.pathname.indexOf("-legacy") >= 0 ? "./index-legacy.html" : "./");
   }
 }
 

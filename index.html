@@ -158,20 +158,22 @@ function updateNetworkUI() {
 function cacheClientUser(user) {
   try {
     const prev = JSON.parse(localStorage.getItem(CLIENT_CACHE_KEY) || "null") || {};
+    const sameUser = prev?.user?.id && prev.user.id === user.id;
     localStorage.setItem(CLIENT_CACHE_KEY, JSON.stringify({
       user: { id: user.id, email: user.email, user_metadata: user.user_metadata || {} },
-      bundle: prev.bundle || null,
+      bundle: sameUser ? (prev.bundle || null) : null,
       cachedAt: new Date().toISOString()
     }));
   } catch (_) {}
 }
 
 function routeByRole(user, isAdmin) {
+  const isLegacy = window.location.pathname.indexOf("-legacy") >= 0;
   if (isAdmin) {
-    window.location.replace("./admin.html");
+    window.location.replace(isLegacy ? "./admin-legacy.html" : "./admin.html");
   } else {
     cacheClientUser(user);
-    window.location.replace("./client.html");
+    window.location.replace(isLegacy ? "./client-legacy.html" : "./client.html");
   }
 }
 
