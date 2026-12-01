@@ -34,6 +34,9 @@ button,.btn{border:0;border-radius:10px;padding:10px 13px;min-height:42px;backgr
 body.paper-80mm #receipt{width:80mm;font-size:12.5px;padding:4mm 3.5mm}
 body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5mm}
 #receipt .rcpt-head{text-align:center;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px}
+#receipt .rcpt-brand-row{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:3px}
+#receipt .rcpt-brand-row.logo-right{flex-direction:row-reverse}
+#receipt .rcpt-biz-logo{width:32px;height:32px;object-fit:contain;border-radius:4px;flex-shrink:0;display:block}
 #receipt .rcpt-sys{font-weight:800;font-size:13px;letter-spacing:.5px}
 #receipt .rcpt-shop{font-weight:700;font-size:12px;margin-top:2px}
 #receipt .rcpt-meta{font-size:10.5px;margin:4px 0;border-bottom:1px dashed #000;padding-bottom:5px}
@@ -44,6 +47,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 #receipt .rcpt-totals{border-top:1px dashed #000;margin-top:5px;padding-top:5px;font-size:11.5px}
 #receipt .rcpt-row{display:flex;justify-content:space-between;gap:6px;margin:2px 0}
 #receipt .rcpt-grand{font-size:13px;font-weight:800;border-top:1px solid #000;padding-top:3px;margin-top:3px}
+#receipt .rcpt-nb{border-top:1px dashed #000;margin-top:6px;padding-top:5px;font-size:10px;line-height:1.35;text-align:left;white-space:pre-line}
 #receipt .rcpt-foot{text-align:center;border-top:1px dashed #000;margin-top:6px;padding-top:5px;font-size:10.5px}
 .empty-box{max-width:420px;margin:30px auto;background:#161d28;border:1px solid #354154;border-radius:14px;padding:20px;text-align:center}
 @media(max-width:480px){.tb-grid{grid-template-columns:1fr}}
@@ -204,12 +208,14 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     var addr = String(settings.shopAddress || '').trim();
     var phone = String(settings.shopPhone || '').trim();
     var extra = String(settings.shopExtra || '').trim();
+    var notaBene = String(settings.notaBene || '').trim();
     var thanks = String(settings.thanks || 'Merci pour votre confiance !');
-    var bgData = String(settings.receiptBg || '');
-    var bgOp = Math.min(60, Math.max(8, Number(settings.receiptBgOpacity) || 25));
-    var bgHtml = /^data:image\/(png|jpeg|jpg|webp);base64,[a-z0-9+/=]+$/i.test(bgData)
-      ? '<div class="rcpt-bg" style="background-image:url(' + bgData + ');opacity:' + (bgOp / 100).toFixed(2) + '"></div>'
-      : '';
+    var logoData = String(settings.receiptBg || '');
+    var logoPos = settings.receiptLogoPos === 'right' ? 'right' : 'left';
+    var hasLogo = /^data:image\/(png|jpeg|jpg|webp);base64,[a-z0-9+/=]+$/i.test(logoData);
+    var brandHtml = hasLogo
+      ? '<div class="rcpt-brand-row' + (logoPos === 'right' ? ' logo-right' : '') + '"><img class="rcpt-biz-logo" src="' + logoData + '" alt="Logo"><div class="rcpt-sys">' + esc(biz) + '</div></div>'
+      : '<div class="rcpt-sys">' + esc(biz) + '</div>';
 
     var itemsHtml = sale.items.map(function (i) {
       return '<tr><td>' + esc(i.name) + '<br><span style="font-size:9.5px">' + money(i.price) + ' / ' + esc(i.unitLabel || 'unité(s)') + '</span></td>'
@@ -217,9 +223,9 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
         + '<td class="rcpt-r">' + money((Number(i.qty) || 0) * (Number(i.price) || 0)) + '</td></tr>';
     }).join('');
 
-    stage.innerHTML = '<div id="receipt" aria-label="Fiche de vente">' + bgHtml
+    stage.innerHTML = '<div id="receipt" aria-label="Fiche de vente">'
       + '<div class="rcpt-head">'
-      + '<div class="rcpt-sys">' + esc(biz) + '</div>'
+      + brandHtml
       + (subtitle ? '<div class="rcpt-shop">' + esc(subtitle) + '</div>' : '')
       + (addr ? '<div>' + esc(addr) + '</div>' : '')
       + (phone ? '<div>Tél : ' + esc(phone) + '</div>' : '')
@@ -236,6 +242,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
       + '<div class="rcpt-row"><span>Payé</span><span>' + money(sale.paid) + '</span></div>'
       + '<div class="rcpt-row"><b>' + (Number(sale.balance) > 0 ? 'Solde dû' : 'Monnaie') + '</b><b>' + money(Number(sale.balance) > 0 ? sale.balance : sale.change) + '</b></div>'
       + '</div>'
+      + (notaBene ? '<div class="rcpt-nb"><b>NB :</b> ' + esc(notaBene) + '</div>' : '')
       + '<div class="rcpt-foot">' + esc(thanks) + '</div>'
       + '</div>';
   }
@@ -256,6 +263,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     var addr = asciiClean(settings.shopAddress || '');
     var phone = asciiClean(settings.shopPhone || '');
     var extra = asciiClean(settings.shopExtra || '');
+    var notaBene = asciiClean(settings.notaBene || '');
     var thanks = asciiClean(settings.thanks || 'Merci !');
     var chunks = [];
     function pushBytes(arr) { chunks.push(new Uint8Array(arr)); }
@@ -299,6 +307,11 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     pushLine(padLR('Paye', money(s.paid)));
     pushLine(padLR(Number(s.balance) > 0 ? 'Solde du' : 'Monnaie', money(Number(s.balance) > 0 ? s.balance : s.change)));
     pushLine(hr);
+    if (notaBene) {
+      pushBytes([0x1B, 0x61, 0x00]);
+      pushLine('NB : ' + notaBene);
+      pushLine(hr);
+    }
     pushBytes([0x1B, 0x61, 0x01]);
     pushLine(thanks);
     pushBytes([0x0A, 0x0A, 0x0A, 0x0A]);

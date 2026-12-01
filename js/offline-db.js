@@ -17,6 +17,8 @@
     paperFormat: '58mm',
     receiptBg: '',
     receiptBgOpacity: 25,
+    receiptLogoPos: 'left',
+    notaBene: '',
     printerMode: 'auto',
     autoPrint: false,
     printerName: '',
@@ -66,6 +68,8 @@
     s.receiptBg = typeof s.receiptBg === 'string' && /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(s.receiptBg) && s.receiptBg.length <= 180000 ? s.receiptBg : '';
     var rbo = Number(s.receiptBgOpacity);
     s.receiptBgOpacity = Number.isFinite(rbo) ? Math.min(60, Math.max(8, Math.round(rbo))) : 25;
+    s.receiptLogoPos = s.receiptLogoPos === 'right' ? 'right' : 'left';
+    s.notaBene = String(s.notaBene || '').trim();
     s.printerName = String(s.printerName || '').trim();
     const rawCats = Array.isArray(s.customCategories) ? s.customCategories : [];
     const catSeen = new Set();
@@ -195,7 +199,7 @@
     const primarySet = remoteIsNewer ? remoteSet : localSet;
     const secondarySet = remoteIsNewer ? localSet : remoteSet;
     const mergedRaw = Object.assign({}, secondarySet, primarySet);
-    ['business', 'shopSubtitle', 'shopPhone', 'shopAddress', 'shopExtra', 'thanks', 'receiptBg'].forEach(function (field) {
+    ['business', 'shopSubtitle', 'shopPhone', 'shopAddress', 'shopExtra', 'thanks', 'receiptBg', 'notaBene'].forEach(function (field) {
       if (!String(primarySet[field] || '').trim() && String(secondarySet[field] || '').trim()) {
         mergedRaw[field] = secondarySet[field];
       }

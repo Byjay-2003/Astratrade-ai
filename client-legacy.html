@@ -118,7 +118,9 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 .printer-status-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;background:#1c2a3e;color:#8cc4ff;border:1px solid #2e5385}
 .printer-status-badge.connected{background:#173323;color:#80f0b0;border-color:#2b6b46}
 #receipt .rcpt-head{text-align:center;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px}
-#receipt .rcpt-logo{width:34px;height:34px;object-fit:contain;display:block;margin:0 auto 3px}
+#receipt .rcpt-brand-row{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:3px}
+#receipt .rcpt-brand-row.logo-right{flex-direction:row-reverse}
+#receipt .rcpt-biz-logo{width:32px;height:32px;object-fit:contain;border-radius:4px;flex-shrink:0;display:block}
 #receipt .rcpt-sys{font-weight:800;font-size:13px;letter-spacing:.6px}
 #receipt .rcpt-shop{font-weight:700;font-size:12px;margin-top:2px}
 #receipt .rcpt-meta{font-size:10.5px;margin:4px 0;border-bottom:1px dashed #000;padding-bottom:5px}
@@ -129,6 +131,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 #receipt .rcpt-totals{border-top:1px dashed #000;margin-top:5px;padding-top:5px;font-size:11.5px}
 #receipt .rcpt-row{display:flex;justify-content:space-between;gap:6px;margin:2px 0}
 #receipt .rcpt-grand{font-size:13px;font-weight:800;border-top:1px solid #000;padding-top:3px;margin-top:3px}
+#receipt .rcpt-nb{border-top:1px dashed #000;margin-top:6px;padding-top:5px;font-size:10px;line-height:1.35;text-align:left;white-space:pre-line}
 #receipt .rcpt-foot{text-align:center;border-top:1px dashed #000;margin-top:6px;padding-top:5px;font-size:10.5px}
 @media(max-width:768px){nav{scroll-snap-type:x proximity;padding:10px}input,select,textarea{font-size:16px}}
 @media(max-width:620px){main{padding:10px}.cartline{grid-template-columns:1fr 1fr}.cartline .line-name{grid-column:1/-1}.cartline button[data-remove]{grid-column:2}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -411,17 +414,30 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 <label>Pied de fiche (Message de remerciement / politique retour)</label>
 <input id="thanks" value="Merci pour votre confiance !">
 <div class="bg-photo-box">
-<div class="bg-photo-thumb" id="receiptBgThumb">Aucune photo</div>
+<div class="bg-photo-thumb" id="receiptBgThumb" style="width:62px;height:62px">Aucun logo</div>
 <div style="flex:1 1 200px">
-<label style="margin:0 0 6px">Photo d’arrière-plan de la fiche (logo, motif…)</label>
+<label style="margin:0 0 6px">Logo du commerce (affiché à gauche ou à droite du nom sur la fiche)</label>
 <input id="receiptBgData" type="hidden">
 <input id="receiptBgInput" type="file" accept="image/*" hidden>
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-<label class="btn secondary" for="receiptBgInput" style="margin:0;min-height:40px;padding:8px 12px;font-size:13.5px;color:#fff">🖼️ Choisir une photo de fond</label>
+<label class="btn secondary" for="receiptBgInput" style="margin:0;min-height:40px;padding:8px 12px;font-size:13.5px;color:#fff">🖼️ Choisir le logo du commerce</label>
 <button type="button" class="danger hidden" id="receiptBgRemoveBtn" style="min-height:40px;padding:8px 12px;font-size:13.5px">Retirer</button>
 </div>
-<label for="receiptBgOpacity" style="margin-top:10px">Intensité du fond : <b id="receiptBgOpacityLabel">25 %</b> (ni trop foncé, ni trop pâle)</label>
-<input id="receiptBgOpacity" type="range" min="8" max="60" step="1" value="25" style="padding:0;min-height:30px">
+<label for="receiptLogoPos" style="margin-top:8px">Position du logo par rapport au nom</label>
+<select id="receiptLogoPos" style="min-height:40px;padding:8px 10px">
+<option value="left">⬅️ À gauche du nom du commerce</option>
+<option value="right">➡️ À droite du nom du commerce</option>
+</select>
+</div>
+</div>
+<div style="margin-top:10px">
+<button type="button" class="secondary" id="toggleNotaBeneBtn" style="min-height:40px;padding:8px 12px;font-size:13.5px">📌 Nota Bene (Règles de la fiche avant le remerciement)</button>
+<div id="notaBeneBox" class="hidden" style="margin-top:8px;padding:10px 12px;border-radius:10px;background:#11161f;border:1px solid #354154">
+<label for="receiptNotaBene" style="margin-top:0">Nota Bene (NB) — règles affichées en bas de la fiche avant le message de remerciement</label>
+<textarea id="receiptNotaBene" rows="2" placeholder="Ex. Les marchandises vendues ne sont ni reprises ni échangées après 48h."></textarea>
+<div style="margin-top:6px;display:flex;justify-content:flex-end">
+<button type="button" class="danger" id="clearNotaBeneBtn" style="min-height:34px;padding:5px 10px;font-size:12px">Effacer Nota Bene</button>
+</div>
 </div>
 </div>
 <div id="receiptHeaderSavedMsg" class="ok hidden" style="margin-top:10px"></div>
@@ -531,7 +547,8 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
       autoPrint: s.autoPrint !== void 0 ? Boolean(s.autoPrint) : Boolean(cur.autoPrint),
       printerName: String(s.printerName || cur.printerName || "").trim(),
       receiptBg: s.receiptBg !== void 0 ? String(s.receiptBg || "") : String(cur.receiptBg || ""),
-      receiptBgOpacity: s.receiptBgOpacity !== void 0 ? Number(s.receiptBgOpacity) || 25 : Number(cur.receiptBgOpacity) || 25
+      receiptLogoPos: s.receiptLogoPos === "right" ? "right" : s.receiptLogoPos === "left" ? "left" : cur.receiptLogoPos === "right" ? "right" : "left",
+      notaBene: s.notaBene !== void 0 ? String(s.notaBene || "").trim() : String(cur.notaBene || "").trim()
     };
     try {
       localStorage.setItem(RECEIPT_HEADER_KEY, JSON.stringify(payload));
@@ -541,14 +558,14 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
   }
   function hydrateHeaderIntoState() {
     const bak = readOfflineHeaderBackup();
-    ["business", "shopSubtitle", "shopPhone", "shopAddress", "shopExtra", "thanks", "printerName"].forEach((k) => {
+    ["business", "shopSubtitle", "shopPhone", "shopAddress", "shopExtra", "thanks", "printerName", "notaBene"].forEach((k) => {
       if (!String(state.settings[k] || "").trim() && String(bak[k] || "").trim()) state.settings[k] = bak[k];
     });
     if (!["58mm", "80mm", "a4"].includes(state.settings.paperFormat)) state.settings.paperFormat = bak.paperFormat || "58mm";
     if (!["auto", "bluetooth", "usb", "rawbt", "pos", "system"].includes(state.settings.printerMode)) state.settings.printerMode = bak.printerMode || "auto";
     if (state.settings.autoPrint === void 0 && bak.autoPrint !== void 0) state.settings.autoPrint = Boolean(bak.autoPrint);
     if (state.settings.receiptBg === void 0 && bak.receiptBg) state.settings.receiptBg = bak.receiptBg;
-    if (state.settings.receiptBgOpacity === void 0) state.settings.receiptBgOpacity = Number(bak.receiptBgOpacity) || 25;
+    if (state.settings.receiptLogoPos !== "left" && state.settings.receiptLogoPos !== "right") state.settings.receiptLogoPos = bak.receiptLogoPos === "right" ? "right" : "left";
     writeOfflineHeaderBackup(state.settings);
   }
   hydrateHeaderIntoState();
@@ -1042,6 +1059,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     const phone = asciiClean((state.settings.shopPhone || bak.shopPhone || "").trim());
     const addr = asciiClean((state.settings.shopAddress || bak.shopAddress || "").trim());
     const extra = asciiClean((state.settings.shopExtra || bak.shopExtra || "").trim());
+    const notaBene = asciiClean((state.settings.notaBene || bak.notaBene || "").trim());
     const thanks = asciiClean(state.settings.thanks || bak.thanks || "Merci !");
     const enc = new TextEncoder();
     const chunks = [];
@@ -1084,6 +1102,11 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     pushLine(padLR("Paye", money(s.paid)));
     pushLine(padLR(s.balance > 0 ? "Solde du" : "Monnaie", money(s.balance > 0 ? s.balance : s.change)));
     pushLine(hr);
+    if (notaBene) {
+      pushBytes(27, 97, 0);
+      pushLine("NB : " + notaBene);
+      pushLine(hr);
+    }
     pushBytes(27, 97, 1);
     pushLine(thanks);
     pushBytes(10, 10, 10, 10);
@@ -1355,12 +1378,14 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     const phone = (state.settings.shopPhone || bak.shopPhone || "").trim();
     const addr = (state.settings.shopAddress || bak.shopAddress || "").trim();
     const extra = (state.settings.shopExtra || bak.shopExtra || "").trim();
+    const notaBene = (state.settings.notaBene !== void 0 ? state.settings.notaBene : bak.notaBene || "").trim();
     const thanks = state.settings.thanks || bak.thanks || "Merci !";
     const needsShopInfo = !rawBiz || !phone || !addr;
-    const bgData = (state.settings.receiptBg !== void 0 ? state.settings.receiptBg : bak.receiptBg) || "";
-    const bgOp = Math.min(60, Math.max(8, Number(state.settings.receiptBgOpacity !== void 0 ? state.settings.receiptBgOpacity : bak.receiptBgOpacity) || 25));
-    const bgHtml = /^data:image\/(png|jpeg|jpg|webp);base64,[a-z0-9+/=]+$/i.test(bgData) ? '<div class="rcpt-bg" style="background-image:url('.concat(bgData, ");opacity:").concat((bgOp / 100).toFixed(2), '"></div>') : "";
-    return '<div id="receipt" aria-label="Reçu thermique 58mm">'.concat(bgHtml, '\n  <div class="rcpt-head">\n   <div class="rcpt-sys">').concat(esc(biz), "</div>\n   ").concat(subtitle ? '<div class="rcpt-shop">'.concat(esc(subtitle), "</div>") : "", "\n   ").concat(addr ? "<div>".concat(esc(addr), "</div>") : "", "\n   ").concat(phone ? "<div>Tél : ".concat(esc(phone), "</div>") : "", "\n   ").concat(extra ? "<div>".concat(esc(extra), "</div>") : "", '\n  </div>\n  <div class="rcpt-meta">\n   <div>N° Tx : <b>').concat(esc(s.number), "</b></div>\n   <div>Date : ").concat(esc(s.date), "</div>\n   <div>Mode : ").concat(s.type === "gros" ? "En gros" : "En détail").concat(s.client ? " • Client : ".concat(esc(s.client)) : "", '</div>\n  </div>\n  <table>\n   <thead><tr><th>Article</th><th class="rcpt-r">Qté</th><th class="rcpt-r">Total</th></tr></thead>\n   <tbody>').concat(s.items.map((i) => "<tr><td>".concat(esc(i.name), '<br><span style="font-size:9.5px">').concat(money(i.price), " / ").concat(esc(i.unitLabel), '</span></td><td class="rcpt-r">').concat(i.qty, '</td><td class="rcpt-r">').concat(money(i.qty * i.price), "</td></tr>")).join(""), '</tbody>\n  </table>\n  <div class="rcpt-totals">\n   <div class="rcpt-row rcpt-grand"><span>TOTAL</span><span>').concat(money(s.total), '</span></div>\n   <div class="rcpt-row"><span>Payé</span><span>').concat(money(s.paid), '</span></div>\n   <div class="rcpt-row"><b>').concat(s.balance > 0 ? "Solde dû" : "Monnaie", "</b><b>").concat(money(s.balance > 0 ? s.balance : s.change), '</b></div>\n  </div>\n  <div class="rcpt-foot">').concat(esc(thanks), '</div>\n </div>\n <div class="actions"><button type="button" id="print58Btn">Imprimer reçu 58 mm</button>').concat(needsShopInfo ? '<button type="button" class="secondary" id="editShopReceiptBtn">Compléter nom / adresse / tél</button>' : "", "</div>");
+    const logoData = (state.settings.receiptBg !== void 0 ? state.settings.receiptBg : bak.receiptBg) || "";
+    const logoPos = (state.settings.receiptLogoPos || bak.receiptLogoPos) === "right" ? "right" : "left";
+    const hasLogo = /^data:image\/(png|jpeg|jpg|webp);base64,[a-z0-9+/=]+$/i.test(logoData);
+    const brandHtml = hasLogo ? '<div class="rcpt-brand-row'.concat(logoPos === "right" ? " logo-right" : "", '"><img class="rcpt-biz-logo" src="').concat(logoData, '" alt="Logo"><div class="rcpt-sys">').concat(esc(biz), "</div></div>") : '<div class="rcpt-sys">'.concat(esc(biz), "</div>");
+    return '<div id="receipt" aria-label="Reçu thermique 58mm">\n  <div class="rcpt-head">\n   '.concat(brandHtml, "\n   ").concat(subtitle ? '<div class="rcpt-shop">'.concat(esc(subtitle), "</div>") : "", "\n   ").concat(addr ? "<div>".concat(esc(addr), "</div>") : "", "\n   ").concat(phone ? "<div>Tél : ".concat(esc(phone), "</div>") : "", "\n   ").concat(extra ? "<div>".concat(esc(extra), "</div>") : "", '\n  </div>\n  <div class="rcpt-meta">\n   <div>N° Tx : <b>').concat(esc(s.number), "</b></div>\n   <div>Date : ").concat(esc(s.date), "</div>\n   <div>Mode : ").concat(s.type === "gros" ? "En gros" : "En détail").concat(s.client ? " • Client : ".concat(esc(s.client)) : "", '</div>\n  </div>\n  <table>\n   <thead><tr><th>Article</th><th class="rcpt-r">Qté</th><th class="rcpt-r">Total</th></tr></thead>\n   <tbody>').concat(s.items.map((i) => "<tr><td>".concat(esc(i.name), '<br><span style="font-size:9.5px">').concat(money(i.price), " / ").concat(esc(i.unitLabel), '</span></td><td class="rcpt-r">').concat(i.qty, '</td><td class="rcpt-r">').concat(money(i.qty * i.price), "</td></tr>")).join(""), '</tbody>\n  </table>\n  <div class="rcpt-totals">\n   <div class="rcpt-row rcpt-grand"><span>TOTAL</span><span>').concat(money(s.total), '</span></div>\n   <div class="rcpt-row"><span>Payé</span><span>').concat(money(s.paid), '</span></div>\n   <div class="rcpt-row"><b>').concat(s.balance > 0 ? "Solde dû" : "Monnaie", "</b><b>").concat(money(s.balance > 0 ? s.balance : s.change), "</b></div>\n  </div>\n  ").concat(notaBene ? '<div class="rcpt-nb"><b>NB :</b> '.concat(esc(notaBene), "</div>") : "", '\n  <div class="rcpt-foot">').concat(esc(thanks), '</div>\n </div>\n <div class="actions"><button type="button" id="print58Btn">Imprimer reçu 58 mm</button>').concat(needsShopInfo ? '<button type="button" class="secondary" id="editShopReceiptBtn">Compléter nom / adresse / tél</button>' : "", "</div>");
   }
   $("receiptArea").addEventListener("click", (e) => {
     if (e.target.closest("#print58Btn")) {
@@ -1599,8 +1624,9 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     if (document.activeElement !== $("shopExtra")) $("shopExtra").value = state.settings.shopExtra || "";
     if (document.activeElement !== $("thanks")) $("thanks").value = state.settings.thanks || "Merci pour votre confiance !";
     if ($("receiptBgData")) $("receiptBgData").value = state.settings.receiptBg || "";
-    if ($("receiptBgOpacity")) $("receiptBgOpacity").value = state.settings.receiptBgOpacity || 25;
-    if ($("receiptBgOpacityLabel")) $("receiptBgOpacityLabel").textContent = (state.settings.receiptBgOpacity || 25) + " %";
+    if ($("receiptLogoPos")) $("receiptLogoPos").value = state.settings.receiptLogoPos === "right" ? "right" : "left";
+    if ($("receiptNotaBene") && document.activeElement !== $("receiptNotaBene")) $("receiptNotaBene").value = state.settings.notaBene || "";
+    if ($("notaBeneBox") && state.settings.notaBene) $("notaBeneBox").classList.remove("hidden");
     renderReceiptBgThumb(state.settings.receiptBg || "");
     if ($("printerPaperFormat")) $("printerPaperFormat").value = state.settings.paperFormat || "58mm";
     if ($("printerConnMode")) $("printerConnMode").value = state.settings.printerMode || "auto";
@@ -1627,7 +1653,8 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     if ($("printerPaperFormat")) state.settings.paperFormat = $("printerPaperFormat").value;
     if ($("printerConnMode")) state.settings.printerMode = $("printerConnMode").value;
     if ($("receiptBgData")) state.settings.receiptBg = $("receiptBgData").value || "";
-    if ($("receiptBgOpacity")) state.settings.receiptBgOpacity = Math.min(60, Math.max(8, Number($("receiptBgOpacity").value) || 25));
+    if ($("receiptLogoPos")) state.settings.receiptLogoPos = $("receiptLogoPos").value === "right" ? "right" : "left";
+    if ($("receiptNotaBene")) state.settings.notaBene = $("receiptNotaBene").value.trim();
     if (state.settings.printerMode === "pos") {
       state.settings.paperFormat = "58mm";
       if ($("printerPaperFormat")) $("printerPaperFormat").value = "58mm";
@@ -1649,17 +1676,29 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
       syncCartBadgesAndLiveFiche();
     }
   }
-  ["businessName", "shopSubtitle", "shopPhone", "shopAddress", "shopExtra", "thanks"].forEach((id) => {
+  ["businessName", "shopSubtitle", "shopPhone", "shopAddress", "shopExtra", "thanks", "receiptNotaBene"].forEach((id) => {
     if ($(id)) $(id).addEventListener("input", () => applyHeaderInputsToState(false));
+  });
+  if ($("receiptLogoPos")) $("receiptLogoPos").addEventListener("change", () => applyHeaderInputsToState(false));
+  if ($("toggleNotaBeneBtn")) $("toggleNotaBeneBtn").addEventListener("click", () => {
+    var _a;
+    const box = $("notaBeneBox");
+    if (!box) return;
+    box.classList.toggle("hidden");
+    if (!box.classList.contains("hidden")) (_a = $("receiptNotaBene")) == null ? void 0 : _a.focus();
+  });
+  if ($("clearNotaBeneBtn")) $("clearNotaBeneBtn").addEventListener("click", () => {
+    if ($("receiptNotaBene")) $("receiptNotaBene").value = "";
+    applyHeaderInputsToState(false);
   });
   function renderReceiptBgThumb(dataUrl) {
     const box = $("receiptBgThumb"), rm = $("receiptBgRemoveBtn");
     if (!box) return;
     if (dataUrl && /^data:image\//i.test(dataUrl)) {
-      box.innerHTML = '<img src="' + dataUrl + '" alt="Fond">';
+      box.innerHTML = '<img src="' + dataUrl + '" alt="Logo" style="object-fit:contain">';
       if (rm) rm.classList.remove("hidden");
     } else {
-      box.textContent = "Aucune photo";
+      box.textContent = "Aucun logo";
       if (rm) rm.classList.add("hidden");
     }
   }
@@ -1676,8 +1715,8 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
       im.onerror = rej;
       im.src = dataUrl;
     });
-    const maxW = 360;
-    const ratio = Math.min(1, maxW / Math.max(1, img.width || 1));
+    const maxSide = 180;
+    const ratio = Math.min(1, maxSide / Math.max(1, img.width || 1, img.height || 1));
     const w = Math.max(1, Math.round((img.width || 1) * ratio)), h = Math.max(1, Math.round((img.height || 1) * ratio));
     const canvas = document.createElement("canvas");
     canvas.width = w;
@@ -1686,21 +1725,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(img, 0, 0, w, h);
-    const px = ctx.getImageData(0, 0, w, h), d = px.data;
-    let lo = 255, hi = 0;
-    for (let i = 0; i < d.length; i += 4) {
-      const g = Math.round(d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114);
-      d[i] = d[i + 1] = d[i + 2] = g;
-      if (g < lo) lo = g;
-      if (g > hi) hi = g;
-    }
-    const span = Math.max(1, hi - lo);
-    for (let i = 0; i < d.length; i += 4) {
-      const g = Math.round((d[i] - lo) * 255 / span);
-      d[i] = d[i + 1] = d[i + 2] = g;
-    }
-    ctx.putImageData(px, 0, 0);
-    return canvas.toDataURL("image/jpeg", 0.55);
+    return canvas.toDataURL("image/jpeg", 0.82);
   }
   if ($("receiptBgInput")) $("receiptBgInput").addEventListener("change", async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -1712,7 +1737,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     try {
       const out = await prepareReceiptBackground(file);
       if (out.length > 18e4) {
-        alert("Image trop lourde. Choisissez une photo plus simple.");
+        alert("Image trop lourde. Choisissez un logo plus léger.");
         return;
       }
       $("receiptBgData").value = out;
@@ -1726,10 +1751,6 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     $("receiptBgData").value = "";
     if ($("receiptBgInput")) $("receiptBgInput").value = "";
     renderReceiptBgThumb("");
-    applyHeaderInputsToState(false);
-  });
-  if ($("receiptBgOpacity")) $("receiptBgOpacity").addEventListener("input", () => {
-    if ($("receiptBgOpacityLabel")) $("receiptBgOpacityLabel").textContent = $("receiptBgOpacity").value + " %";
     applyHeaderInputsToState(false);
   });
   ["printerPaperFormat", "printerConnMode", "printerAutoPrint"].forEach((id) => {
