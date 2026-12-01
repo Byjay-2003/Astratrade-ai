@@ -245,7 +245,6 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 </div>
 <div class="actions">
 <button id="finishSale">🧾 Faire la fiche</button>
-<button type="button" id="finishAndPrintSale" style="background:#25D366;color:#082010">🖨️ Faire la fiche & Imprimer</button>
 <button class="secondary" id="emptyCart">Vider le panier</button>
 </div>
 <div id="receiptArea"></div>
@@ -744,7 +743,6 @@ function applyPaperFormatAndPrinterUI(){
  dynStyle.textContent=pageRule;
  const fmtLabel=getPaperFormatLabel(fmt);
  if($('previewFormatTitle'))$('previewFormatTitle').textContent=`👁️ Aperçu en direct de votre fiche (${fmtLabel})`;
- if($('finishAndPrintSale'))$('finishAndPrintSale').textContent=`🖨️ Faire la fiche & Imprimer (${fmtLabel})`;
  const pBtn=document.getElementById('print58Btn');
  if(pBtn)pBtn.textContent=`🧾 Ouvrir la fiche seule (${fmtLabel})`;
  const guide=$('printerDeviceGuide');
@@ -1112,7 +1110,6 @@ function receiptHTML(s){
 }
 $('receiptArea').addEventListener('click',e=>{if(e.target.closest('#print58Btn')){if(cart.length>0)finishSale(false);else if(lastFinalizedSale)openDedicatedFiche(lastFinalizedSale,false);else print58mmReceipt();}else if(e.target.closest('#editShopReceiptBtn')){page('backup');$('businessName').focus();}});
 $('finishSale').addEventListener('click',()=>finishSale(false));
-if($('finishAndPrintSale'))$('finishAndPrintSale').addEventListener('click',()=>finishSale(true));
 $('emptyCart').addEventListener('click',()=>{cart=[];lastFinalizedSale=null;renderSaleProducts();renderCart()});
 function renderHistory(){$('historyTable').innerHTML=state.sales.map(s=>`<tr><td>${s.number}</td><td>${s.date}</td><td>${esc(s.client||'—')}</td><td>${s.type==='gros'?'En gros':'En détail'}</td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(s.balance)}</td><td><button data-receipt="${s.id}">Fiche</button></td></tr>`).join('')||'<tr><td colspan="8">Aucune vente.</td></tr>'}
 $('historyTable').addEventListener('click',e=>{let b=e.target.closest('[data-receipt]');if(!b)return;let s=state.sales.find(x=>x.id===b.dataset.receipt);if(s){lastFinalizedSale=s;openDedicatedFiche(s,false);}});
@@ -1214,21 +1211,19 @@ function indicatorsEscPos(d){
  d.week.forEach(r=>ln(lr(r[0],r[1])));ln(hr);b(0x1B,0x61,0x01);ln('Fin du rapport');b(0x0A,0x0A,0x0A,0x0A);b(0x1D,0x56,0x42,0x00);
  const out=new Uint8Array(ch.reduce((a,c)=>a+c.length,0));let o=0;ch.forEach(c=>{out.set(c,o);o+=c.length});return out;
 }
-async function printIndicators58(){
+function printIndicators58(){
  const d=collectIndicators();
- $('indPrintArea').innerHTML=indicatorsReceiptHTML(d);
- const mode=state.settings.printerMode||'auto';
- try{
-  if(shouldUseRawBt(mode)){sendToRawBt(indicatorsEscPos(d));return}
-  if(activePrinter&&(mode==='auto'||mode===activePrinter.type)){
-   await sendBytesToConnectedPrinter(indicatorsEscPos(d));return;
-  }
- }catch(err){showPrinterFeedback('Impression directe impossible, bascule vers impression système : '+(err?.message||''),true)}
- let dyn=document.getElementById('dynamicPagePrintStyle');
- if(!dyn){dyn=document.createElement('style');dyn.id='dynamicPagePrintStyle';document.head.appendChild(dyn)}
- dyn.textContent='@media print{@page{size:58mm auto;margin:1.5mm}}';
- document.body.classList.add('printing-indicators');
- window.print();
+ const returnUrl=location.pathname.indexOf('-legacy')>=0?'./client-legacy.html':'./client.html';
+ const payload={
+  kind:'indicators',
+  indicators:d,
+  settings:Object.assign({},state.settings,{paperFormat:'58mm'}),
+  header:readOfflineHeaderBackup(),
+  returnUrl,
+  savedAt:new Date().toISOString()
+ };
+ try{localStorage.setItem(ACTIVE_FICHE_KEY,JSON.stringify(payload));}catch(_){}
+ window.location.href='./fiche.html?kind=indicators';
 }
 window.addEventListener('afterprint',()=>{if(document.body.classList.contains('printing-indicators')){document.body.classList.remove('printing-indicators');applyPaperFormatAndPrinterUI();}});
 $('exportCsv').addEventListener('click',exportCSV);

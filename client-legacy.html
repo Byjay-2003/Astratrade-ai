@@ -274,7 +274,6 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 </div>
 <div class="actions">
 <button id="finishSale">🧾 Faire la fiche</button>
-<button type="button" id="finishAndPrintSale" style="background:#25D366;color:#082010">🖨️ Faire la fiche & Imprimer</button>
 <button class="secondary" id="emptyCart">Vider le panier</button>
 </div>
 <div id="receiptArea"></div>
@@ -1010,7 +1009,6 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     dynStyle.textContent = pageRule;
     const fmtLabel = getPaperFormatLabel(fmt);
     if ($("previewFormatTitle")) $("previewFormatTitle").textContent = "👁️ Aperçu en direct de votre fiche (".concat(fmtLabel, ")");
-    if ($("finishAndPrintSale")) $("finishAndPrintSale").textContent = "🖨️ Faire la fiche & Imprimer (".concat(fmtLabel, ")");
     const pBtn = document.getElementById("print58Btn");
     if (pBtn) pBtn.textContent = "🧾 Ouvrir la fiche seule (".concat(fmtLabel, ")");
     const guide = $("printerDeviceGuide");
@@ -1398,7 +1396,6 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     }
   });
   $("finishSale").addEventListener("click", () => finishSale(false));
-  if ($("finishAndPrintSale")) $("finishAndPrintSale").addEventListener("click", () => finishSale(true));
   $("emptyCart").addEventListener("click", () => {
     cart = [];
     lastFinalizedSale = null;
@@ -1557,31 +1554,22 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     });
     return out;
   }
-  async function printIndicators58() {
+  function printIndicators58() {
     const d = collectIndicators();
-    $("indPrintArea").innerHTML = indicatorsReceiptHTML(d);
-    const mode = state.settings.printerMode || "auto";
+    const returnUrl = location.pathname.indexOf("-legacy") >= 0 ? "./client-legacy.html" : "./client.html";
+    const payload = {
+      kind: "indicators",
+      indicators: d,
+      settings: Object.assign({}, state.settings, { paperFormat: "58mm" }),
+      header: readOfflineHeaderBackup(),
+      returnUrl,
+      savedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
     try {
-      if (shouldUseRawBt(mode)) {
-        sendToRawBt(indicatorsEscPos(d));
-        return;
-      }
-      if (activePrinter && (mode === "auto" || mode === activePrinter.type)) {
-        await sendBytesToConnectedPrinter(indicatorsEscPos(d));
-        return;
-      }
-    } catch (err) {
-      showPrinterFeedback("Impression directe impossible, bascule vers impression système : " + ((err == null ? void 0 : err.message) || ""), true);
+      localStorage.setItem(ACTIVE_FICHE_KEY, JSON.stringify(payload));
+    } catch (_) {
     }
-    let dyn = document.getElementById("dynamicPagePrintStyle");
-    if (!dyn) {
-      dyn = document.createElement("style");
-      dyn.id = "dynamicPagePrintStyle";
-      document.head.appendChild(dyn);
-    }
-    dyn.textContent = "@media print{@page{size:58mm auto;margin:1.5mm}}";
-    document.body.classList.add("printing-indicators");
-    window.print();
+    window.location.href = "./fiche.html?kind=indicators";
   }
   window.addEventListener("afterprint", () => {
     if (document.body.classList.contains("printing-indicators")) {
