@@ -24,6 +24,7 @@
     printerName: "",
     customCategories: [],
     weekStartDay: null,
+    salesResetAt: "",
     updatedAt: ""
   });
   function nowIso() {
@@ -80,6 +81,7 @@
     });
     const wsd = s.weekStartDay === null || s.weekStartDay === void 0 || s.weekStartDay === "" ? null : Number(s.weekStartDay);
     s.weekStartDay = Number.isInteger(wsd) && wsd >= 0 && wsd <= 6 ? wsd : null;
+    s.salesResetAt = String(s.salesResetAt || "").trim();
     s.updatedAt = s.updatedAt || "";
     return s;
   }
@@ -192,10 +194,17 @@
       }
     });
     mergedRaw.customCategories = [].concat(primarySet.customCategories || [], secondarySet.customCategories || []);
+    const resetMs = Math.max(toMs(localSet.salesResetAt), toMs(remoteSet.salesResetAt));
+    if (resetMs > 0) {
+      mergedRaw.salesResetAt = toMs(remoteSet.salesResetAt) >= toMs(localSet.salesResetAt) ? remoteSet.salesResetAt : localSet.salesResetAt;
+    }
     const mergedSettings = normalizeSettings(mergedRaw);
+    const mergedSales = deduplicateSales(local.sales, remote.sales).filter(function(s) {
+      return !resetMs || toMs(s.createdAt) > resetMs;
+    });
     return {
       products: Array.from(prodMap.values()),
-      sales: deduplicateSales(local.sales, remote.sales),
+      sales: mergedSales,
       settings: mergedSettings,
       deletedProducts: Array.from(tombstoneMap.values())
     };
@@ -773,6 +782,17 @@
         const tx = db.transaction("meta", "readonly");
         const row = await reqToPromise(tx.objectStore("meta").get(String(key)));
         return row ? row.value : null;
+      },
+      clearSalesHistory: async function(nextSettings) {
+        const cleanSettings = normalizeSettings(nextSettings);
+        if (hasIndexedDB() || opts.indexedDB) {
+          const db = await getDb();
+          const tx = db.transaction(["sales", "settings"], "readwrite");
+          tx.objectStore("sales").clear();
+          tx.objectStore("settings").put(cleanSettings);
+          await txDone(tx);
+        }
+        emitStatus();
       },
       clearWorkspaceForAccountSwitch: async function() {
         const empty = {

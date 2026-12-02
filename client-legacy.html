@@ -197,6 +197,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 <button id="reportPdf" title="Indicateurs + liste détaillée des ventes">📄 Rapport général (indicateurs + ventes)</button>
 <button id="printIndicators58" class="secondary" title="Indicateurs seulement, format 58 mm, impression uniquement">🖨️ Imprimer indicateurs (58 mm)</button>
 <button id="exportCsv" class="secondary">Exporter CSV</button>
+<button type="button" id="resetDashSalesBtn" class="danger" title="Remet le tableau de bord à zéro et efface l'historique des ventes et reçus (conserve produits et stock)">🗑️ Réinitialiser tableau de bord & ventes</button>
 </div>
 <p class="muted" style="font-size:12.5px;margin:8px 0 0">Le rapport des indicateurs est réservé à l’impression thermique 58 mm (aucun téléchargement).</p>
 </div>
@@ -291,7 +292,11 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 </section>
 
 <section id="history">
-<h2>Historique des ventes</h2><div class="tablewrap"><table><thead><tr><th>Reçu</th><th>Date</th><th>Client</th><th>Type</th><th>Total</th><th>Payé</th><th>Solde dû</th><th>Action</th></tr></thead><tbody id="historyTable"></tbody></table></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+<h2 style="margin:0">Historique des ventes & reçus</h2>
+<button type="button" id="resetHistoryBtn" class="danger" style="min-height:40px;padding:8px 13px;font-size:13.5px">🗑️ Effacer l’historique & reçus</button>
+</div>
+<div class="tablewrap"><table><thead><tr><th>Reçu</th><th>Date</th><th>Client</th><th>Type</th><th>Total</th><th>Payé</th><th>Solde dû</th><th>Action</th></tr></thead><tbody id="historyTable"></tbody></table></div>
 </section>
 
 <section id="account" class="active">
@@ -1599,6 +1604,38 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
   $("exportCsv").addEventListener("click", exportCSV);
   $("reportPdf").addEventListener("click", printPDFReport);
   $("printIndicators58").addEventListener("click", printIndicators58);
+  async function resetDashboardAndSalesHistory() {
+    if (!confirm("Voulez-vous vraiment réinitialiser le tableau de bord et effacer tout l’historique des ventes et reçus ?\n\nVos produits, votre stock et vos paramètres d’en-tête seront conservés.")) return;
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    state.sales = [];
+    lastFinalizedSale = null;
+    state.settings.weekStartDay = null;
+    state.settings.salesResetAt = now;
+    state.settings.updatedAt = now;
+    try {
+      localStorage.removeItem(ACTIVE_FICHE_KEY);
+    } catch (_) {
+    }
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ products: state.products, sales: [], settings: state.settings }));
+    } catch (_) {
+    }
+    if (dbCtrl && typeof dbCtrl.clearSalesHistory === "function") {
+      try {
+        await dbCtrl.clearSalesHistory(state.settings);
+      } catch (_) {
+      }
+    }
+    save([{ opId: "reset_sales:" + Date.now(), type: "UPDATE_SETTINGS", entityType: "settings", entityId: "app_settings", payload: state.settings, updatedAt: now }]);
+    syncCartBadgesAndLiveFiche();
+    if (dbCtrl && typeof dbCtrl.flushSync === "function") {
+      dbCtrl.flushSync().catch(() => {
+      });
+    }
+    alert("Tableau de bord, historique des ventes et reçus réinitialisés à zéro.");
+  }
+  if ($("resetDashSalesBtn")) $("resetDashSalesBtn").addEventListener("click", resetDashboardAndSalesHistory);
+  if ($("resetHistoryBtn")) $("resetHistoryBtn").addEventListener("click", resetDashboardAndSalesHistory);
   function renderSettingsReceiptPreview() {
     const box = $("settingsReceiptPreview");
     if (!box) return;
