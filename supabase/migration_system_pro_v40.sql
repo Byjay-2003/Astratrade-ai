@@ -10,8 +10,8 @@ insert into public.plans (key, label, duration_days, price_htg, is_active)
 values
   ('first', 'Première souscription', 30, 1250, true),
   ('renewal', 'Renouvellement mensuel', 30, 1000, true),
-  ('annual', 'Abonnement annuel', 365, 10000, true),
-  ('special', 'Achat (OFFRE SPÉCIALE)', 1825, 13500, true)
+  ('annual', 'Abonnement 3 mois', 90, 2500, true),
+  ('special', 'Achat (OFFRE SPÉCIALE)', 99999, 1, true)
 on conflict (key) do update
 set
   label = excluded.label,

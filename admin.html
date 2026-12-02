@@ -358,12 +358,12 @@ th{color:var(--gold)}
           <input id="cfgPriceRenewal" type="number" min="1" step="1" value="1000">
         </div>
         <div>
-          <label for="cfgPriceAnnual">Plan 3 — Abonnement annuel (12 mois) — GDS</label>
-          <input id="cfgPriceAnnual" type="number" min="1" step="1" value="10000">
+          <label for="cfgPriceAnnual">Plan 3 — Abonnement 3 mois (90 jours) — GDS</label>
+          <input id="cfgPriceAnnual" type="number" min="1" step="1" value="2500">
         </div>
         <div>
-          <label for="cfgPriceSpecial">Plan 4 — Achat (OFFRE SPÉCIALE 5 ans) — GDS</label>
-          <input id="cfgPriceSpecial" type="number" min="1" step="1" value="13500">
+          <label>Plan 4 — Achat (OFFRE SPÉCIALE • Durée illimitée)</label>
+          <div class="hint" style="margin:0;padding:10px;font-size:12.5px">Aucun montant fixe : le client contacte l’administrateur pour négocier. Durée illimitée (blocable uniquement par l’admin).</div>
         </div>
       </div>
       <div class="actions">
@@ -504,8 +504,7 @@ function loadAdminSettings(bundle) {
   $("cfgSupportPhone").value = cfg.supportPhone || saved.supportPhone || "+50948325556";
   $("cfgPriceFirst").value = plans.first?.htg ?? saved.priceFirst ?? 1250;
   $("cfgPriceRenewal").value = plans.renewal?.htg ?? saved.priceRenewal ?? 1000;
-  $("cfgPriceAnnual").value = plans.annual?.htg ?? saved.priceAnnual ?? 10000;
-  if ($("cfgPriceSpecial")) $("cfgPriceSpecial").value = plans.special?.htg ?? saved.priceSpecial ?? 13500;
+  $("cfgPriceAnnual").value = plans.annual?.htg ?? saved.priceAnnual ?? 2500;
 }
 
 function renderUsersTable() {
@@ -523,9 +522,9 @@ function renderUsersTable() {
         const st = statusMeta(u.status, u.expiresAt);
         const reg = u.createdAt ? new Date(u.createdAt).toLocaleDateString("fr-FR") : "—";
         const start = u.startedAt ? new Date(u.startedAt).toLocaleDateString("fr-FR") : "—";
-        const exp = u.expiresAt ? new Date(u.expiresAt).toLocaleDateString("fr-FR") : "—";
+        const exp = u.expiresAt ? new Date(u.expiresAt).toLocaleDateString("fr-FR") : (st.key === "active" ? "Illimitée" : "—");
         const daysLeft = u.expiresAt ? Math.ceil((new Date(u.expiresAt).getTime() - Date.now()) / 86400000) : null;
-        const leftTxt = st.key === "active" && daysLeft !== null ? ` (${Math.max(0, daysLeft)} j restants)` : "";
+        const leftTxt = st.key === "active" ? (daysLeft !== null ? ` (${Math.max(0, daysLeft)} j restants)` : " (Illimité)") : "";
         const paidCount = Number(u.paidCount) || 0;
         const paidTotal = new Intl.NumberFormat("fr-FR").format(Number(u.paidTotalHtg) || 0);
         return `<tr>
@@ -540,8 +539,8 @@ function renderUsersTable() {
             <div class="row-actions">
               <button type="button" class="sm" data-uact="activate30" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Activer 30j</button>
               <button type="button" class="sm secondary" data-uact="renew30" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Renouveler 30j</button>
-              <button type="button" class="sm secondary" data-uact="activate365" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Annuel</button>
-              <button type="button" class="sm secondary" data-uact="activate1825" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Offre 5 ans</button>
+              <button type="button" class="sm secondary" data-uact="activate90" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">3 mois (90j)</button>
+              <button type="button" class="sm secondary" data-uact="activate_unlimited" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Achat (Illimité)</button>
               ${st.key === "cut"
                 ? `<button type="button" class="sm" data-uact="reactivate" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Réactiver</button>`
                 : `<button type="button" class="sm danger" data-uact="cut" data-uid="${esc(u.id)}" data-sub="${esc(u.latestSubscriptionId || "")}">Suspendre</button>`}
@@ -1024,14 +1023,13 @@ $("savePlanPricesBtn").addEventListener("click", async () => {
     const prices = {
       priceFirst: Math.max(1, Math.round(Number($("cfgPriceFirst").value) || 1250)),
       priceRenewal: Math.max(1, Math.round(Number($("cfgPriceRenewal").value) || 1000)),
-      priceAnnual: Math.max(1, Math.round(Number($("cfgPriceAnnual").value) || 10000)),
-      priceSpecial: Math.max(1, Math.round(Number($("cfgPriceSpecial")?.value) || 13500))
+      priceAnnual: Math.max(1, Math.round(Number($("cfgPriceAnnual").value) || 2500))
     };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(ADMIN_CFG_KEY) || "null") || {}; } catch (_) {}
     localStorage.setItem(ADMIN_CFG_KEY, JSON.stringify({ ...saved, ...prices, updatedAt: new Date().toISOString() }));
     await adminUpdatePlanPricesDb(prices);
-    showActionMsg(`✅ Nouveaux prix des plans enregistrés : 1er=${prices.priceFirst} GDS | Renouvellement=${prices.priceRenewal} GDS | Annuel=${prices.priceAnnual} GDS | Offre 5 ans=${prices.priceSpecial} GDS.`);
+    showActionMsg(`✅ Nouveaux prix des plans enregistrés : 1er=${prices.priceFirst} GDS | Renouvellement=${prices.priceRenewal} GDS | 3 mois=${prices.priceAnnual} GDS | Achat=Sur négociation (Illimité).`);
     await bootAdmin();
   } catch (err) {
     showActionMsg(err?.message || "Impossible de mettre à jour les prix des plans.", "err");
@@ -1048,8 +1046,7 @@ $("saveAdminConfigBtn").addEventListener("click", async () => {
       supportPhone: $("cfgSupportPhone").value.trim(),
       priceFirst: Math.max(1, Number($("cfgPriceFirst").value) || 1250),
       priceRenewal: Math.max(1, Number($("cfgPriceRenewal").value) || 1000),
-      priceAnnual: Math.max(1, Number($("cfgPriceAnnual").value) || 10000),
-      priceSpecial: Math.max(1, Number($("cfgPriceSpecial")?.value) || 13500),
+      priceAnnual: Math.max(1, Number($("cfgPriceAnnual").value) || 2500),
       updatedAt: new Date().toISOString()
     };
     localStorage.setItem(ADMIN_CFG_KEY, JSON.stringify(localCfg));

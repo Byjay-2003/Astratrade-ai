@@ -3,8 +3,8 @@ import { APP_CONFIG, PAYMENT_CONTACT, isSupabaseConfigured } from "./config.js";
 const PLAN_META = {
   first: { key: "first", label: "Première souscription", durationDays: 30, htg: 1250 },
   renewal: { key: "renewal", label: "Renouvellement mensuel", durationDays: 30, htg: 1000 },
-  annual: { key: "annual", label: "Abonnement annuel", durationDays: 365, htg: 10000 },
-  special: { key: "special", label: "Achat (OFFRE SPÉCIALE)", durationDays: 1825, htg: 13500 }
+  annual: { key: "annual", label: "Abonnement 3 mois", durationDays: 90, htg: 2500 },
+  special: { key: "special", label: "Achat (OFFRE SPÉCIALE)", durationDays: null, htg: null, negotiated: true, unlimited: true }
 };
 
 let clientInstance = null;
@@ -20,7 +20,7 @@ async function loadSupabaseCreateClient() {
   try {
     const mod = await import("./supabase-sdk.mjs");
     if (mod && typeof mod.createClient === "function") return mod.createClient;
-  } catch (_) {}
+  } catch (_) { }
   const mod = await import("https://esm.sh/@supabase/supabase-js@2");
   return mod.createClient;
 }
@@ -98,7 +98,7 @@ export async function getAuthContext() {
     if (status === 401 || status === 403) {
       return { configured: true, user: null, isAdmin: false };
     }
-  } catch (_) {}
+  } catch (_) { }
 
   // Fallback to locally stored valid session user on transient network errors
   return {
@@ -239,7 +239,26 @@ export async function fetchPlansDb() {
   const { data, error } = await sb.from("plans").select("key, label, duration_days, price_htg, is_active");
   if (error || !Array.isArray(data)) return defaults;
   data.forEach((row) => {
-    if (defaults[row.key]) {
+    if (row.key === "special") {
+      defaults.special = {
+        key: "special",
+        label: row.label || defaults.special.label,
+        durationDays: null,
+        htg: null,
+        negotiated: true,
+        unlimited: true
+      };
+    } else if (row.key === "annual") {
+      const dbDays = Number(row.duration_days);
+      const dbPrice = Number(row.price_htg);
+      const isLegacyAnnualRow = dbDays === 365 && (dbPrice === 10000 || dbPrice === 10250);
+      defaults.annual = {
+        key: "annual",
+        label: isLegacyAnnualRow ? defaults.annual.label : (row.label || defaults.annual.label),
+        durationDays: isLegacyAnnualRow ? 90 : (dbDays || 90),
+        htg: isLegacyAnnualRow ? 2500 : (dbPrice || 2500)
+      };
+    } else if (defaults[row.key]) {
       defaults[row.key] = {
         key: row.key,
         label: row.label || defaults[row.key].label,
@@ -274,11 +293,11 @@ export async function syncClientWorkspaceDb({ userId, localState, operations = [
 
   const remoteSnapshot = existing
     ? {
-        products: Array.isArray(existing.products) ? existing.products : [],
-        sales: Array.isArray(existing.sales) ? existing.sales : [],
-        settings: existing.settings && typeof existing.settings === "object" ? existing.settings : {},
-        deletedProducts: Array.isArray(existing.deleted_products) ? existing.deleted_products : []
-      }
+      products: Array.isArray(existing.products) ? existing.products : [],
+      sales: Array.isArray(existing.sales) ? existing.sales : [],
+      settings: existing.settings && typeof existing.settings === "object" ? existing.settings : {},
+      deletedProducts: Array.isArray(existing.deleted_products) ? existing.deleted_products : []
+    }
     : { products: [], sales: [], settings: {}, deletedProducts: [] };
 
   const merged = typeof mergeStatesFn === "function"
@@ -421,11 +440,13 @@ export async function submitClientPaymentDb(userId, planKey, providerTxId = "", 
           },
           { onConflict: "id", ignoreDuplicates: true }
         );
-    } catch (_) {}
+    } catch (_) { }
   }
 
   const currency = "HTG";
-  const amountLabel = `${Number(plan.htg).toLocaleString("fr-FR")} GDS`;
+  const isNegotiated = plan.key === "special" || plan.negotiated === true || plan.htg === null;
+  const amountLabel = isNegotiated ? "Sur négociation" : `${Number(plan.htg).toLocaleString("fr-FR")} GDS`;
+  const amountHtgDb = isNegotiated ? 1 : Math.max(1, Number(plan.htg) || 1);
 
   let method = "WhatsApp";
   let effectivePlanKey = plan.key;
@@ -486,7 +507,7 @@ export async function submitClientPaymentDb(userId, planKey, providerTxId = "", 
     plan_key: effectivePlanKey,
     provider: method,
     amount_label: effectivePlanKey !== plan.key ? `${amountLabel} • ${plan.label}` : amountLabel,
-    amount_htg: Number(plan.htg),
+    amount_htg: amountHtgDb,
     currency,
     status: "pending"
   };
@@ -676,17 +697,20 @@ export async function adminUserActionDb(userId, latestSubscriptionId, action) {
   if (!sb) return;
   const now = Date.now();
 
-  if (action === "activate30" || action === "renew30" || action === "activate365" || action === "activate1825") {
+  if (action === "activate30" || action === "renew30" || action === "activate90" || action === "activate365" || action === "activate_unlimited" || action === "activate1825") {
     const plansMap = await fetchPlansDb();
-    const key = action === "activate1825" ? "special" : action === "activate365" ? "annual" : action === "renew30" ? "renewal" : "first";
+    const isUnlimited = action === "activate_unlimited" || action === "activate1825";
+    const key = isUnlimited ? "special" : (action === "activate90" || action === "activate365") ? "annual" : action === "renew30" ? "renewal" : "first";
     const plan = plansMap[key] || PLAN_META[key];
-    const days = Number(plan.durationDays) || (key === "special" ? 1825 : key === "annual" ? 365 : 30);
+    const days = isUnlimited ? null : (Number(plan.durationDays) || (key === "annual" ? 90 : 30));
 
     if (key === "special") {
-      await sb.from("plans").upsert(
-        { key: "special", label: plan.label, duration_days: 1825, price_htg: Number(plan.htg) || 13500, is_active: true },
-        { onConflict: "key" }
-      ).then(() => null).catch(() => null);
+      try {
+        await sb.from("plans").upsert(
+          { key: "special", label: plan.label, duration_days: 99999, price_htg: 1, is_active: true },
+          { onConflict: "key" }
+        );
+      } catch (_) {}
     }
 
     let baseMs = now;
@@ -704,10 +728,10 @@ export async function adminUserActionDb(userId, latestSubscriptionId, action) {
       user_id: userId,
       plan_key: plan.key,
       status: "active",
-      amount_label: `${Number(plan.htg).toLocaleString("fr-FR")} GDS`,
+      amount_label: isUnlimited ? "Sur négociation" : `${Number(plan.htg).toLocaleString("fr-FR")} GDS`,
       payment_method: "Admin",
       started_at: new Date(now).toISOString(),
-      expires_at: new Date(baseMs + days * 24 * 60 * 60 * 1000).toISOString()
+      expires_at: isUnlimited ? null : new Date(baseMs + days * 24 * 60 * 60 * 1000).toISOString()
     });
     if (error) throw error;
     return;
@@ -727,7 +751,7 @@ export async function adminUserActionDb(userId, latestSubscriptionId, action) {
       .select("expires_at")
       .eq("id", latestSubscriptionId)
       .single();
-    const hasFuture = sub?.expires_at && new Date(sub.expires_at).getTime() > now;
+    const hasFuture = !sub?.expires_at || new Date(sub.expires_at).getTime() > now;
     const { error } = await sb
       .from("subscriptions")
       .update({ status: hasFuture ? "active" : "expired" })
@@ -753,12 +777,14 @@ export async function adminPaymentActionDb(payment, action) {
   if (payErr) throw payErr;
 
   if (action === "verify" && payment.subscriptionId) {
-    const isSpecial5Y =
+    const amtUpper = String(payment.amountLabel || "").toUpperCase();
+    const isSpecialUnlimited =
       payment.planKey === "special" ||
-      Number(payment.htgValue) === 13500 ||
-      String(payment.amountLabel || "").toUpperCase().includes("OFFRE SP");
-    const days = isSpecial5Y ? 1825 : (PLAN_META[payment.planKey]?.durationDays || 30);
-    const expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
+      amtUpper.includes("NÉGOCIATION") ||
+      amtUpper.includes("NEGOCIATION") ||
+      amtUpper.includes("OFFRE SP");
+    const days = isSpecialUnlimited ? null : (PLAN_META[payment.planKey]?.durationDays || 30);
+    const expiresAt = isSpecialUnlimited ? null : new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
     const { error: subErr } = await sb
       .from("subscriptions")
       .update({
@@ -783,14 +809,14 @@ export async function adminPaymentActionDb(payment, action) {
   }
 }
 
-export async function adminUpdatePlanPricesDb({ priceFirst, priceRenewal, priceAnnual, priceSpecial }) {
+export async function adminUpdatePlanPricesDb({ priceFirst, priceRenewal, priceAnnual }) {
   const sb = await getSupabaseClient();
   if (!sb) return;
   const rows = [
     { key: "first", label: "Première souscription", duration_days: 30, price_htg: Math.max(1, Math.round(Number(priceFirst) || 1250)), is_active: true },
     { key: "renewal", label: "Renouvellement mensuel", duration_days: 30, price_htg: Math.max(1, Math.round(Number(priceRenewal) || 1000)), is_active: true },
-    { key: "annual", label: "Abonnement annuel", duration_days: 365, price_htg: Math.max(1, Math.round(Number(priceAnnual) || 10000)), is_active: true },
-    { key: "special", label: "Achat (OFFRE SPÉCIALE)", duration_days: 1825, price_htg: Math.max(1, Math.round(Number(priceSpecial) || 13500)), is_active: true }
+    { key: "annual", label: "Abonnement 3 mois", duration_days: 90, price_htg: Math.max(1, Math.round(Number(priceAnnual) || 2500)), is_active: true },
+    { key: "special", label: "Achat (OFFRE SPÉCIALE)", duration_days: 99999, price_htg: 1, is_active: true }
   ];
   const { error } = await sb.from("plans").upsert(rows, { onConflict: "key" });
   if (error) throw error;
@@ -1206,7 +1232,7 @@ export async function adminValidatePromoterPayoutDb(promoter, paidAmountGds = 0)
     payoutCount: nextCount,
     lastPaidAt: nowIso
   };
-  try { localStorage.setItem(PROMOTER_PAYOUT_FALLBACK_KEY, JSON.stringify(fbMap)); } catch {}
+  try { localStorage.setItem(PROMOTER_PAYOUT_FALLBACK_KEY, JSON.stringify(fbMap)); } catch { }
 
   const { error } = await sb
     .from("promoters")

@@ -316,28 +316,28 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 </button>
 
 <button type="button" class="plan-card" data-plan="annual">
-<span class="plan-tag" style="background:#1c6b43">PLAN 3 • 12 MOIS</span>
-<strong style="font-size:17px">Abonnement annuel</strong>
-<div class="plan-price" id="priceLabelAnnual">10 000 GDS</div>
-<small class="muted">Durée : 12 mois (365 jours)</small>
+<span class="plan-tag" style="background:#1c6b43">PLAN 3 • 3 MOIS</span>
+<strong style="font-size:17px">Abonnement 3 mois</strong>
+<div class="plan-price" id="priceLabelAnnual">2 500 GDS</div>
+<small class="muted">Durée : 3 mois (90 jours)</small>
 <ul class="plan-perks">
-<li>Accès complet pendant une année complète</li>
-<li>Tarif annuel avantageux en une fois</li>
+<li>Accès complet pendant 3 mois (90 jours)</li>
+<li>Tarif trimestriel avantageux en une fois</li>
 <li>Priorité d’assistance administrateur</li>
 </ul>
 </button>
 
 <button type="button" class="plan-card" data-plan="special">
-<span class="plan-tag" style="background:#b87300">PLAN 4 • OFFRE SPÉCIALE 5 ANS</span>
+<span class="plan-tag" style="background:#b87300">PLAN 4 • OFFRE D’ACHAT • ILLIMITÉ</span>
 <strong style="font-size:17px">Achat (OFFRE SPÉCIALE)</strong>
-<div class="plan-price" id="priceLabelSpecial">13 500 GDS</div>
-<small class="muted">Durée : 5 ans (1 825 jours)</small>
+<div class="plan-price" id="priceLabelSpecial" style="font-size:20px">Sur négociation</div>
+<small class="muted">Durée : Illimitée (aucune expiration)</small>
 <ul class="plan-perks">
-<li>Accès complet pendant 5 ans (Caisse, Stock, Fiches & Cloud)</li>
-<li>Fonctionnement en ligne & hors ligne illimité</li>
-<li>Priorité maximale d’assistance administrateur</li>
+<li>Accès complet illimité (Caisse, Stock, Fiches & Cloud)</li>
+<li>Fonctionnement en ligne & hors ligne sans limite de durée</li>
+<li>Contactez l’administrateur pour négocier votre tarif</li>
 </ul>
-<div class="hint" style="margin:6px 0 0;padding:7px 9px;font-size:12px;width:100%">💡 Pour le renouvellement, contactez-nous pour un rabais spécial.</div>
+<div class="hint" style="margin:6px 0 0;padding:7px 9px;font-size:12px;width:100%">💡 Durée illimitée : seul l’administrateur peut bloquer l’accès si nécessaire. Contactez l’admin sur WhatsApp pour négocier.</div>
 </button>
 </div>
 
@@ -1557,7 +1557,7 @@ function formatRemainingTime(rawStatus, expiresAt, startedAt, planKey) {
   if (!Number.isFinite(expMs)) return "Actif";
   const rawDiff = expMs - Date.now();
   if (rawDiff <= 0) return "Expiré";
-  const maxDurationMs = (planKey === "special" ? 1825 : planKey === "annual" ? 365 : 30) * 86400000;
+  const maxDurationMs = (planKey === "annual" ? 90 : 30) * 86400000;
   const startMs = startedAt ? new Date(startedAt).getTime() : 0;
   const capMs = startMs > 0 && expMs > startMs ? Math.min(maxDurationMs, expMs - startMs) : maxDurationMs;
   const diff = Math.min(capMs, rawDiff);
@@ -1606,8 +1606,8 @@ function getLivePlans(bundle) {
   return {
     first: src.first || { key: "first", label: "Première souscription", durationDays: 30, htg: 1250 },
     renewal: src.renewal || { key: "renewal", label: "Renouvellement mensuel", durationDays: 30, htg: 1000 },
-    annual: src.annual || { key: "annual", label: "Abonnement annuel", durationDays: 365, htg: 10000 },
-    special: src.special || { key: "special", label: "Achat (OFFRE SPÉCIALE)", durationDays: 1825, htg: 13500 }
+    annual: src.annual || { key: "annual", label: "Abonnement 3 mois", durationDays: 90, htg: 2500 },
+    special: src.special || { key: "special", label: "Achat (OFFRE SPÉCIALE)", durationDays: null, htg: null, negotiated: true, unlimited: true }
   };
 }
 
@@ -1638,7 +1638,7 @@ function updatePlanCards(bundle) {
   $("priceLabelFirst").textContent = `${Number(plans.first.htg).toLocaleString("fr-FR")} GDS`;
   $("priceLabelRenewal").textContent = `${Number(plans.renewal.htg).toLocaleString("fr-FR")} GDS`;
   $("priceLabelAnnual").textContent = `${Number(plans.annual.htg).toLocaleString("fr-FR")} GDS`;
-  if ($("priceLabelSpecial")) $("priceLabelSpecial").textContent = `${Number(plans.special.htg).toLocaleString("fr-FR")} GDS`;
+  if ($("priceLabelSpecial")) $("priceLabelSpecial").textContent = "Sur négociation";
 
   const renewCard = document.querySelector('[data-plan="renewal"]');
   if (renewCard) {
@@ -1659,18 +1659,28 @@ function updatePlanCards(bundle) {
 function renderWhatsappCta(bundle, rec, planKey, amountText) {
   const plans = getLivePlans(bundle);
   const plan = plans[planKey] || plans.first;
-  const amount = amountText || `${Number(plan.htg).toLocaleString("fr-FR")} GDS`;
+  const isSpecial = planKey === "special" || plan.negotiated === true || plan.htg === null;
+  const amount = amountText || (isSpecial ? "Sur négociation (Durée illimitée)" : `${Number(plan.htg).toLocaleString("fr-FR")} GDS`);
   const { waDigits, waDisplay, supportPhone } = getConfiguredContacts(bundle);
 
-  const msg = [
-    "Bonjour Administrateur SYSTEM PRO,",
-    "Je viens d'effectuer une demande d'abonnement :",
-    `- Client : ${rec.name}`,
-    `- Identifiant : ${rec.id} (${rec.email})`,
-    `- Plan choisi : ${plan.label}`,
-    `- Montant à payer : ${amount}`,
-    "Merci de vérifier et activer mon accès."
-  ].join("\n");
+  const msg = isSpecial
+    ? [
+        "Bonjour Administrateur SYSTEM PRO,",
+        "Je souhaite négocier l’offre d’achat (Durée illimitée) :",
+        `- Client : ${rec.name}`,
+        `- Identifiant : ${rec.id} (${rec.email})`,
+        `- Offre : ${plan.label}`,
+        "Merci de me contacter pour discuter du tarif et activer mon accès illimité."
+      ].join("\n")
+    : [
+        "Bonjour Administrateur SYSTEM PRO,",
+        "Je viens d'effectuer une demande d'abonnement :",
+        `- Client : ${rec.name}`,
+        `- Identifiant : ${rec.id} (${rec.email})`,
+        `- Plan choisi : ${plan.label}`,
+        `- Montant à payer : ${amount}`,
+        "Merci de vérifier et activer mon accès."
+      ].join("\n");
 
   $("whatsappBox").classList.remove("hidden");
   $("whatsappSummary").textContent = `Client : ${rec.name} (${rec.id}) • Offre : ${plan.label} • Montant : ${amount}`;
@@ -1743,7 +1753,7 @@ function renderClientAccount(bundle, user) {
   $("accStatusBadge").className = `status-badge ${st.cls}`;
   $("accPlan").textContent = rec.planLabel || "Aucun plan";
   $("accAmount").textContent = rec.amountLabel || "—";
-  $("accExpiry").textContent = rec.expiresAt ? new Date(rec.expiresAt).toLocaleDateString("fr-FR") : "—";
+  $("accExpiry").textContent = rec.expiresAt ? new Date(rec.expiresAt).toLocaleDateString("fr-FR") : (st.key === "active" ? "Illimitée" : "—");
   const remText = formatRemainingTime(rec.status, rec.expiresAt, rec.startedAt, rec.planKey);
   if ($("accRemaining")) $("accRemaining").textContent = remText;
   if ($("dSubRemaining")) $("dSubRemaining").textContent = remText;
