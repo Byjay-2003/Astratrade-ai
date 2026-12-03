@@ -208,6 +208,14 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 
 <section id="products">
 <h2>Ajouter un produit</h2><div class="panel">
+<div id="prodSaleModeBar" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;margin-bottom:12px;border-radius:10px;background:#11161f;border:1px solid #354154">
+<span style="font-size:13px;font-weight:700;color:var(--gold)">Mode du système :</span>
+<div style="display:flex;gap:6px;flex-wrap:wrap">
+<button type="button" class="secondary" data-sale-scope="detail" style="min-height:36px;padding:6px 12px;font-size:13px">En détail</button>
+<button type="button" class="secondary" data-sale-scope="gros" style="min-height:36px;padding:6px 12px;font-size:13px">En gros</button>
+<button type="button" class="secondary" data-sale-scope="both" style="min-height:36px;padding:6px 12px;font-size:13px">Les deux</button>
+</div>
+</div>
 <input type="hidden" id="pId">
 <div class="formgrid">
 <div><label>Nom du produit</label><input id="pName" placeholder="Ex. Coca-Cola"></div>
@@ -775,6 +783,12 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     const caseWrap = $("pCasePriceWrap"), unitWrap = $("pUnitPriceWrap");
     if (caseWrap) caseWrap.classList.toggle("hidden", scope === "detail");
     if (unitWrap) unitWrap.classList.toggle("hidden", scope === "gros");
+    document.querySelectorAll("#prodSaleModeBar [data-sale-scope]").forEach((btn) => {
+      const active = btn.dataset.saleScope === scope;
+      btn.classList.toggle("secondary", !active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    if ($("saleModeScope") && $("saleModeScope").value !== scope) $("saleModeScope").value = scope;
     const stSel = $("saleType");
     if (stSel) {
       const curVal = stSel.value || state.settings.lastType || "detail";
@@ -792,6 +806,26 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
       }
     }
   }
+  function setSaleModeScope(nextScope) {
+    const scope = ["detail", "gros", "both"].includes(nextScope) ? nextScope : "both";
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    state.settings.saleModeScope = scope;
+    state.settings.updatedAt = now;
+    if ($("saleModeScope")) $("saleModeScope").value = scope;
+    writeOfflineHeaderBackup(state.settings);
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ products: state.products, sales: state.sales, settings: state.settings }));
+    } catch (_) {
+    }
+    applySaleModeScopeUI();
+    renderSaleProducts();
+    renderCart();
+    if (dbCtrl) dbCtrl.persistState(state, [{ opId: "settings:app_settings", type: "UPDATE_SETTINGS", entityType: "settings", entityId: "app_settings", payload: state.settings, updatedAt: now }]).catch(() => {
+    });
+  }
+  document.querySelectorAll("#prodSaleModeBar [data-sale-scope]").forEach((btn) => {
+    btn.addEventListener("click", () => setSaleModeScope(btn.dataset.saleScope));
+  });
   function saveProduct() {
     const scope = getSaleModeScope();
     let name = $("pName").value.trim(), cat = $("pCategory").value.trim(), per = +$("pPerCase").value, cost = +$("pCaseCost").value, cases = +$("pCases").value;
