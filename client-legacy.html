@@ -198,6 +198,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 <button id="printIndicators58" class="secondary" title="Indicateurs seulement, format 58 mm, impression uniquement">🖨️ Imprimer indicateurs (58 mm)</button>
 <button id="exportCsv" class="secondary">Exporter CSV</button>
 <button type="button" id="resetDashSalesBtn" class="danger" title="Remet le tableau de bord à zéro et efface l'historique des ventes et reçus (conserve produits et stock)">🗑️ Réinitialiser tableau de bord & ventes</button>
+<button type="button" id="wipeAllClientDataBtn" class="danger" style="background:#8a1f1f" title="Efface TOUTES les données (produits, stock, ventes, reçus et historique)">⚠️ Effacer toutes les données</button>
 </div>
 <p class="muted" style="font-size:12.5px;margin:8px 0 0">Le rapport des indicateurs est réservé à l’impression thermique 58 mm (aucun téléchargement).</p>
 </div>
@@ -214,8 +215,8 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 <div><label>Catégorie</label><div style="display:flex;gap:6px;align-items:stretch"><select id="pCategory"><option value="">Choisir une catégorie</option><option>Produits alimentaires</option><option>Cosmétiques</option><option>Boissons</option><option>Produits mécaniques</option><option>Produits électroniques</option></select><button type="button" class="secondary" id="toggleNewCatBtn" style="min-height:46px;padding:0 12px;white-space:nowrap" title="Ajouter une nouvelle catégorie">+ Catégorie</button></div><div id="newCatRow" class="hidden" style="display:flex;gap:6px;margin-top:6px"><input id="newCatInput" placeholder="Ex. Vêtements, Quincaillerie…"><button type="button" id="addCustomCatBtn" style="min-height:46px;padding:0 12px;white-space:nowrap">Ajouter</button></div></div>
 <div><label>Prix d'achat d'une caisse (HTG)</label><input id="pCaseCost" type="number" min="0" step="any"></div>
 <div><label>Unités dans une caisse</label><input id="pPerCase" type="number" min="1" step="1" placeholder="Ex. 12"></div>
-<div><label>Prix de vente d'une caisse (HTG)</label><input id="pCasePrice" type="number" min="0" step="any"></div>
-<div><label>Prix de vente d'une unité (HTG)</label><input id="pUnitPrice" type="number" min="0" step="any"></div>
+<div id="pCasePriceWrap"><label>Prix de vente d'une caisse (HTG)</label><input id="pCasePrice" type="number" min="0" step="any"></div>
+<div id="pUnitPriceWrap"><label>Prix de vente d'une unité (HTG)</label><input id="pUnitPrice" type="number" min="0" step="any"></div>
 <div><label>Nombre de caisses achetées</label><input id="pCases" type="number" min="0" step="1" value="0"></div>
 <div><label>Seuil d'alerte (unités)</label><input id="pMin" type="number" min="0" step="1" value="2"></div>
 </div>
@@ -417,6 +418,12 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
 <input id="shopExtra" placeholder="Ex. NIF : 000-000-000-0 • Ouvert 7j/7 de 8h à 18h">
 <label>Pied de fiche (Message de remerciement / politique retour)</label>
 <input id="thanks" value="Merci pour votre confiance !">
+<label for="saleModeScope">Mode de vente du commerce (formulaire produits & caisse)</label>
+<select id="saleModeScope">
+<option value="both">Les deux (En détail & En gros)</option>
+<option value="detail">En détail seulement (affiche uniquement le prix unitaire)</option>
+<option value="gros">En gros seulement (affiche uniquement le prix de la caisse)</option>
+</select>
 <div class="bg-photo-box">
 <div class="bg-photo-thumb" id="receiptBgThumb" style="width:62px;height:62px">Aucun logo</div>
 <div style="flex:1 1 200px">
@@ -548,6 +555,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
       thanks: String(s.thanks || cur.thanks || "Merci pour votre confiance !"),
       paperFormat: ["58mm", "80mm", "a4"].includes(s.paperFormat) ? s.paperFormat : cur.paperFormat || "58mm",
       printerMode: ["auto", "bluetooth", "usb", "rawbt", "pos", "system"].includes(s.printerMode) ? s.printerMode : cur.printerMode || "auto",
+      saleModeScope: ["detail", "gros", "both"].includes(s.saleModeScope) ? s.saleModeScope : cur.saleModeScope || "both",
       autoPrint: s.autoPrint !== void 0 ? Boolean(s.autoPrint) : Boolean(cur.autoPrint),
       printerName: String(s.printerName || cur.printerName || "").trim(),
       receiptBg: s.receiptBg !== void 0 ? String(s.receiptBg || "") : String(cur.receiptBg || ""),
@@ -567,6 +575,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     });
     if (!["58mm", "80mm", "a4"].includes(state.settings.paperFormat)) state.settings.paperFormat = bak.paperFormat || "58mm";
     if (!["auto", "bluetooth", "usb", "rawbt", "pos", "system"].includes(state.settings.printerMode)) state.settings.printerMode = bak.printerMode || "auto";
+    if (!["detail", "gros", "both"].includes(state.settings.saleModeScope)) state.settings.saleModeScope = bak.saleModeScope || "both";
     if (state.settings.autoPrint === void 0 && bak.autoPrint !== void 0) state.settings.autoPrint = Boolean(bak.autoPrint);
     if (state.settings.receiptBg === void 0 && bak.receiptBg) state.settings.receiptBg = bak.receiptBg;
     if (state.settings.receiptLogoPos !== "left" && state.settings.receiptLogoPos !== "right") state.settings.receiptLogoPos = bak.receiptLogoPos === "right" ? "right" : "left";
@@ -758,12 +767,43 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     $("pPhotoInput").value = "";
     renderPhotoPreview("");
   });
+  function getSaleModeScope() {
+    return ["detail", "gros", "both"].includes(state.settings.saleModeScope) ? state.settings.saleModeScope : "both";
+  }
+  function applySaleModeScopeUI() {
+    const scope = getSaleModeScope();
+    const caseWrap = $("pCasePriceWrap"), unitWrap = $("pUnitPriceWrap");
+    if (caseWrap) caseWrap.classList.toggle("hidden", scope === "detail");
+    if (unitWrap) unitWrap.classList.toggle("hidden", scope === "gros");
+    const stSel = $("saleType");
+    if (stSel) {
+      const curVal = stSel.value || state.settings.lastType || "detail";
+      if (scope === "detail") {
+        stSel.innerHTML = '<option value="detail">En détail (unité)</option>';
+        stSel.value = "detail";
+        state.settings.lastType = "detail";
+      } else if (scope === "gros") {
+        stSel.innerHTML = '<option value="gros">En gros (caisse)</option>';
+        stSel.value = "gros";
+        state.settings.lastType = "gros";
+      } else {
+        stSel.innerHTML = '<option value="detail">En détail (unité)</option><option value="gros">En gros (caisse)</option>';
+        stSel.value = curVal === "gros" ? "gros" : "detail";
+      }
+    }
+  }
   function saveProduct() {
-    let name = $("pName").value.trim(), cat = $("pCategory").value.trim(), per = +$("pPerCase").value, cost = +$("pCaseCost").value, casePrice = +$("pCasePrice").value, unitPrice = +$("pUnitPrice").value, cases = +$("pCases").value;
-    if (!name || !cat || cat === "__new__" || per < 1 || cost < 0 || casePrice < 0 || unitPrice < 0 || !$("pPerCase").value || !$("pCaseCost").value || !$("pCasePrice").value || !$("pUnitPrice").value) {
-      alert("Remplissez le nom, la catégorie, les prix et le nombre d’unités par caisse.");
+    const scope = getSaleModeScope();
+    let name = $("pName").value.trim(), cat = $("pCategory").value.trim(), per = +$("pPerCase").value, cost = +$("pCaseCost").value, cases = +$("pCases").value;
+    const needCase = scope !== "detail", needUnit = scope !== "gros";
+    let casePrice = needCase ? +$("pCasePrice").value : 0;
+    let unitPrice = needUnit ? +$("pUnitPrice").value : 0;
+    if (!name || !cat || cat === "__new__" || per < 1 || cost < 0 || !$("pPerCase").value || !$("pCaseCost").value || needCase && (casePrice < 0 || !$("pCasePrice").value) || needUnit && (unitPrice < 0 || !$("pUnitPrice").value)) {
+      alert("Remplissez le nom, la catégorie, le prix d’achat, le nombre d’unités par caisse et le prix de vente demandé.");
       return;
     }
+    if (!needCase) casePrice = Math.round(unitPrice * per * 100) / 100;
+    if (!needUnit) unitPrice = Math.round(casePrice / Math.max(1, per) * 100) / 100;
     let old = state.products.find((p2) => p2.id === $("pId").value);
     let now = (/* @__PURE__ */ new Date()).toISOString();
     let photo = String($("pPhotoData").value || "").trim();
@@ -1636,6 +1676,48 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
   }
   if ($("resetDashSalesBtn")) $("resetDashSalesBtn").addEventListener("click", resetDashboardAndSalesHistory);
   if ($("resetHistoryBtn")) $("resetHistoryBtn").addEventListener("click", resetDashboardAndSalesHistory);
+  async function wipeAllClientData() {
+    if (!confirm("⚠️ ATTENTION : Voulez-vous effacer TOUTES vos données (produits, stock, ventes, reçus, historique et catégories personnalisées) ?\n\nCette action est irréversible.")) return;
+    if (!confirm("Confirmez une deuxième fois : supprimer définitivement tous les produits, le stock et tout l’historique des ventes ?")) return;
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const tombs = (state.deletedProducts || []).slice();
+    (state.products || []).forEach((p) => {
+      if (p && p.id && !tombs.some((t) => t.id === p.id)) tombs.push({ id: p.id, deletedAt: now });
+    });
+    state.products = [];
+    state.sales = [];
+    state.deletedProducts = tombs;
+    cart = [];
+    lastFinalizedSale = null;
+    state.settings.weekStartDay = null;
+    state.settings.salesResetAt = now;
+    state.settings.customCategories = [];
+    state.settings.lastCategory = "";
+    state.settings.updatedAt = now;
+    try {
+      localStorage.removeItem(ACTIVE_FICHE_KEY);
+    } catch (_) {
+    }
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ products: [], sales: [], settings: state.settings }));
+    } catch (_) {
+    }
+    if (dbCtrl && typeof dbCtrl.clearAllBusinessData === "function") {
+      try {
+        await dbCtrl.clearAllBusinessData(state.settings, tombs);
+      } catch (_) {
+      }
+    }
+    clearProduct();
+    save([{ opId: "wipe_all:" + Date.now(), type: "UPDATE_SETTINGS", entityType: "settings", entityId: "app_settings", payload: state.settings, updatedAt: now }]);
+    syncCartBadgesAndLiveFiche();
+    if (dbCtrl && typeof dbCtrl.flushSync === "function") {
+      dbCtrl.flushSync().catch(() => {
+      });
+    }
+    alert("Toutes vos données (produits, stock, ventes et reçus) ont été effacées.");
+  }
+  if ($("wipeAllClientDataBtn")) $("wipeAllClientDataBtn").addEventListener("click", wipeAllClientData);
   function renderSettingsReceiptPreview() {
     const box = $("settingsReceiptPreview");
     if (!box) return;
@@ -1654,6 +1736,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
   }
   function renderAll() {
     hydrateHeaderIntoState();
+    applySaleModeScopeUI();
     renderCategoryOptions();
     renderProducts();
     renderSaleProducts();
@@ -1675,6 +1758,8 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     if ($("printerPaperFormat")) $("printerPaperFormat").value = state.settings.paperFormat || "58mm";
     if ($("printerConnMode")) $("printerConnMode").value = state.settings.printerMode || "auto";
     if ($("printerAutoPrint")) $("printerAutoPrint").value = state.settings.autoPrint ? "1" : "0";
+    if ($("saleModeScope")) $("saleModeScope").value = getSaleModeScope();
+    applySaleModeScopeUI();
     applyPaperFormatAndPrinterUI();
     renderSettingsReceiptPreview();
   }
@@ -1696,6 +1781,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     state.settings.thanks = $("thanks").value.trim() || "Merci pour votre confiance !";
     if ($("printerPaperFormat")) state.settings.paperFormat = $("printerPaperFormat").value;
     if ($("printerConnMode")) state.settings.printerMode = $("printerConnMode").value;
+    if ($("saleModeScope")) state.settings.saleModeScope = $("saleModeScope").value;
     if ($("receiptBgData")) state.settings.receiptBg = $("receiptBgData").value || "";
     if ($("receiptLogoPos")) state.settings.receiptLogoPos = $("receiptLogoPos").value === "right" ? "right" : "left";
     if ($("receiptNotaBene")) state.settings.notaBene = $("receiptNotaBene").value.trim();
@@ -1797,8 +1883,13 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     renderReceiptBgThumb("");
     applyHeaderInputsToState(false);
   });
-  ["printerPaperFormat", "printerConnMode", "printerAutoPrint"].forEach((id) => {
-    if ($(id)) $(id).addEventListener("change", () => applyHeaderInputsToState(false));
+  ["printerPaperFormat", "printerConnMode", "printerAutoPrint", "saleModeScope"].forEach((id) => {
+    if ($(id)) $(id).addEventListener("change", () => {
+      applyHeaderInputsToState(false);
+      applySaleModeScopeUI();
+      renderSaleProducts();
+      renderCart();
+    });
   });
   if ($("connectBtPrinterBtn")) $("connectBtPrinterBtn").addEventListener("click", connectBluetoothPrinter);
   if ($("connectUsbPrinterBtn")) $("connectUsbPrinterBtn").addEventListener("click", connectUsbPrinter);

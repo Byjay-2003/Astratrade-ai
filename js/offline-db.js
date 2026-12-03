@@ -14,6 +14,7 @@
     shopExtra: '',
     thanks: 'Merci pour votre confiance !',
     lastType: 'detail',
+    saleModeScope: 'both',
     lastCategory: '',
     paperFormat: '58mm',
     receiptBg: '',
@@ -64,6 +65,7 @@
     s.shopExtra = String(s.shopExtra || '').trim();
     s.thanks = String(s.thanks || DEFAULT_SETTINGS.thanks);
     s.lastType = s.lastType === 'gros' ? 'gros' : 'detail';
+    s.saleModeScope = ['detail', 'gros', 'both'].includes(s.saleModeScope) ? s.saleModeScope : 'both';
     s.lastCategory = String(s.lastCategory || '').trim();
     s.paperFormat = ['58mm', '80mm', 'a4'].includes(s.paperFormat) ? s.paperFormat : '58mm';
     s.printerMode = ['auto', 'bluetooth', 'usb', 'rawbt', 'pos', 'system'].includes(s.printerMode) ? s.printerMode : 'auto';
@@ -825,6 +827,24 @@
           const db = await getDb();
           const tx = db.transaction(['sales', 'settings'], 'readwrite');
           tx.objectStore('sales').clear();
+          tx.objectStore('settings').put(cleanSettings);
+          await txDone(tx);
+        }
+        emitStatus();
+      },
+      clearAllBusinessData: async function (nextSettings, tombstones) {
+        const cleanSettings = normalizeSettings(nextSettings);
+        const tombs = Array.isArray(tombstones) ? tombstones : [];
+        writeLegacyMirror({ products: [], sales: [], settings: cleanSettings });
+        if (hasIndexedDB() || opts.indexedDB) {
+          const db = await getDb();
+          const tx = db.transaction(['products', 'sales', 'deletedProducts', 'settings'], 'readwrite');
+          tx.objectStore('products').clear();
+          tx.objectStore('sales').clear();
+          const dStore = tx.objectStore('deletedProducts');
+          tombs.forEach(function (t) {
+            if (t && t.id) dStore.put({ id: String(t.id), deletedAt: t.deletedAt || nowIso() });
+          });
           tx.objectStore('settings').put(cleanSettings);
           await txDone(tx);
         }
