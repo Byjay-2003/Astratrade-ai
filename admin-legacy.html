@@ -248,7 +248,29 @@ th{color:var(--gold)}
         </div>
       </div>
       <div class="actions" style="margin:0 0 12px">
+        <button type="button" class="sm" id="toggleNegEntryBtn">💰 Ajouter montant négocié</button>
         <button type="button" class="danger sm" id="clearPaymentsHistoryBtn">Effacer tout l’historique des paiements</button>
+      </div>
+      <div id="negEntryBox" class="hidden" style="padding:14px;border-radius:12px;background:#111722;border:1px solid #4d3f18;margin-bottom:14px">
+        <strong style="color:var(--gold);display:block;margin-bottom:8px">💰 Enregistrer une entrée (Transaction de négociation)</strong>
+        <div class="formgrid">
+          <div>
+            <label for="negClientSelect">Client concerné</label>
+            <select id="negClientSelect"><option value="">Choisir un client…</option></select>
+          </div>
+          <div>
+            <label for="negAmountInput">Montant entré / négocié (GDS)</label>
+            <input id="negAmountInput" type="number" min="1" step="1" placeholder="Ex. 15000">
+          </div>
+          <div>
+            <label for="negNoteInput">Note / Référence (facultatif)</label>
+            <input id="negNoteInput" placeholder="Ex. MonCash, espèces, accord spécial…">
+          </div>
+        </div>
+        <div class="actions" style="margin-top:10px">
+          <button type="button" class="sm" id="saveNegEntryBtn">💾 Enregistrer l’entrée & Activer l’offre illimitée</button>
+          <button type="button" class="sm secondary" id="cancelNegEntryBtn">Annuler</button>
+        </div>
       </div>
       <div class="tablewrap">
         <table>

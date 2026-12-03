@@ -610,13 +610,16 @@ export async function fetchAdminBundle() {
   const payments = paymentsRes.data || [];
   const profileById = new Map(profiles.map((p) => [p.id, p]));
 
+  const realPaymentHtg = (pay) => {
+    const num = Number(pay.amount_htg || 0);
+    if (num <= 1 && /n[eé]gociation/i.test(String(pay.amount_label || ""))) return 0;
+    return Number(num || String(pay.amount_label || "").replace(/[^\d]/g, "") || 0);
+  };
+
   const users = profiles.map((p) => {
     const userSubs = subs.filter((s) => s.user_id === p.id);
     const userVerifiedPayments = payments.filter((pay) => pay.user_id === p.id && pay.status === "verified");
-    const paidTotalHtg = userVerifiedPayments.reduce(
-      (sum, pay) => sum + Number(pay.amount_htg || String(pay.amount_label || "").replace(/[^\d]/g, "") || 0),
-      0
-    );
+    const paidTotalHtg = userVerifiedPayments.reduce((sum, pay) => sum + realPaymentHtg(pay), 0);
     const latest = userSubs[0] || null;
     const latestPay = payments.find((pay) => pay.user_id === p.id) || null;
     let status = latest?.status || "inactive";
@@ -653,7 +656,7 @@ export async function fetchAdminBundle() {
     method: pay.provider,
     providerTxId: pay.provider_tx_id || "",
     amountLabel: pay.amount_label,
-    htgValue: Number(pay.amount_htg || String(pay.amount_label || "").replace(/[^\d]/g, "") || 0),
+    htgValue: realPaymentHtg(pay),
     status: pay.status,
     verifiedAt: pay.verified_at || null,
     createdAt: pay.created_at
@@ -692,10 +695,11 @@ export async function fetchAdminBundle() {
   };
 }
 
-export async function adminUserActionDb(userId, latestSubscriptionId, action) {
+export async function adminUserActionDb(userId, latestSubscriptionId, action, negotiatedAmount = 0) {
   const sb = await getSupabaseClient();
   if (!sb) return;
   const now = Date.now();
+  const negAmt = Math.max(0, Math.round(Number(negotiatedAmount) || 0));
 
   if (action === "activate30" || action === "renew30" || action === "activate90" || action === "activate365" || action === "activate_unlimited" || action === "activate1825") {
     const plansMap = await fetchPlansDb();
@@ -724,16 +728,45 @@ export async function adminUserActionDb(userId, latestSubscriptionId, action) {
       if (prevExp > now) baseMs = prevExp;
     }
 
-    const { error } = await sb.from("subscriptions").insert({
-      user_id: userId,
-      plan_key: plan.key,
-      status: "active",
-      amount_label: isUnlimited ? "Sur négociation" : `${Number(plan.htg).toLocaleString("fr-FR")} GDS`,
-      payment_method: "Admin",
-      started_at: new Date(now).toISOString(),
-      expires_at: isUnlimited ? null : new Date(baseMs + days * 24 * 60 * 60 * 1000).toISOString()
-    });
+    const amountLabel = isUnlimited
+      ? (negAmt > 0 ? `${negAmt.toLocaleString("fr-FR")} GDS (Négocié)` : "Sur négociation")
+      : `${Number(plan.htg).toLocaleString("fr-FR")} GDS`;
+
+    const { data: insertedSub, error } = await sb
+      .from("subscriptions")
+      .insert({
+        user_id: userId,
+        plan_key: plan.key,
+        status: "active",
+        amount_label: amountLabel,
+        payment_method: "Admin",
+        started_at: new Date(now).toISOString(),
+        expires_at: isUnlimited ? null : new Date(baseMs + days * 24 * 60 * 60 * 1000).toISOString()
+      })
+      .select("id")
+      .single();
     if (error) throw error;
+
+    if (isUnlimited && negAmt > 0) {
+      const nowIso = new Date(now).toISOString();
+      const payRow = {
+        user_id: userId,
+        subscription_id: insertedSub?.id || null,
+        plan_key: plan.key,
+        provider: "WhatsApp",
+        amount_label: amountLabel,
+        amount_htg: negAmt,
+        currency: "HTG",
+        status: "verified",
+        verified_at: nowIso
+      };
+      let payRes = await sb.from("payments").insert(payRow);
+      if (payRes.error && String(payRes.error.message || "").toLowerCase().includes("provider")) {
+        payRow.provider = "MonCash";
+        payRes = await sb.from("payments").insert(payRow);
+      }
+      if (payRes.error) throw payRes.error;
+    }
     return;
   }
 
@@ -758,6 +791,85 @@ export async function adminUserActionDb(userId, latestSubscriptionId, action) {
       .eq("id", latestSubscriptionId);
     if (error) throw error;
   }
+}
+
+export async function adminSetNegotiatedAmountDb(payment, amountHtg) {
+  const sb = await getSupabaseClient();
+  if (!sb || !payment?.id) throw new Error("Paiement introuvable.");
+  const amount = Math.round(Number(amountHtg) || 0);
+  if (amount <= 0) throw new Error("Entrez un montant valide supérieur à 0 GDS.");
+  const amountLabel = `${amount.toLocaleString("fr-FR")} GDS (Négocié)`;
+
+  const { error: payErr } = await sb
+    .from("payments")
+    .update({ amount_htg: amount, amount_label: amountLabel })
+    .eq("id", payment.id);
+  if (payErr) throw payErr;
+
+  if (payment.subscriptionId) {
+    await sb
+      .from("subscriptions")
+      .update({ amount_label: amountLabel })
+      .eq("id", payment.subscriptionId);
+  }
+  return { amount, amountLabel };
+}
+
+export async function adminRecordNegotiatedPaymentDb({ userId, amountHtg, note = "", activateUnlimited = true }) {
+  const sb = await getSupabaseClient();
+  if (!sb || !userId) throw new Error("Sélectionnez un client.");
+  const amount = Math.round(Number(amountHtg) || 0);
+  if (amount <= 0) throw new Error("Entrez un montant valide supérieur à 0 GDS.");
+  const nowIso = new Date().toISOString();
+  const amountLabel = `${amount.toLocaleString("fr-FR")} GDS (Négocié)`;
+
+  try {
+    await sb.from("plans").upsert(
+      { key: "special", label: "Achat (OFFRE SPÉCIALE)", duration_days: 99999, price_htg: 1, is_active: true },
+      { onConflict: "key" }
+    );
+  } catch (_) {}
+
+  let subId = null;
+  if (activateUnlimited) {
+    const { data: sub, error: subErr } = await sb
+      .from("subscriptions")
+      .insert({
+        user_id: userId,
+        plan_key: "special",
+        status: "active",
+        amount_label: amountLabel,
+        payment_method: "Admin",
+        started_at: nowIso,
+        expires_at: null
+      })
+      .select("id")
+      .single();
+    if (subErr) throw subErr;
+    subId = sub?.id || null;
+  }
+
+  const payRow = {
+    user_id: userId,
+    subscription_id: subId,
+    plan_key: "special",
+    provider: "WhatsApp",
+    amount_label: amountLabel,
+    amount_htg: amount,
+    currency: "HTG",
+    status: "verified",
+    verified_at: nowIso
+  };
+  if (String(note || "").trim()) {
+    payRow.provider_tx_id = `NEG-${Date.now().toString().slice(-6)}-${String(note).trim().slice(0, 40)}`;
+  }
+  let payRes = await sb.from("payments").insert(payRow);
+  if (payRes.error && String(payRes.error.message || "").toLowerCase().includes("provider")) {
+    payRow.provider = "MonCash";
+    payRes = await sb.from("payments").insert(payRow);
+  }
+  if (payRes.error) throw payRes.error;
+  return { amount, amountLabel, subscriptionId: subId };
 }
 
 export async function adminPaymentActionDb(payment, action) {

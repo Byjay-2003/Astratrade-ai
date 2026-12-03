@@ -219,7 +219,29 @@ th{color:var(--gold)}
         </div>
       </div>
       <div class="actions" style="margin:0 0 12px">
+        <button type="button" class="sm" id="toggleNegEntryBtn">💰 Ajouter montant négocié</button>
         <button type="button" class="danger sm" id="clearPaymentsHistoryBtn">Effacer tout l’historique des paiements</button>
+      </div>
+      <div id="negEntryBox" class="hidden" style="padding:14px;border-radius:12px;background:#111722;border:1px solid #4d3f18;margin-bottom:14px">
+        <strong style="color:var(--gold);display:block;margin-bottom:8px">💰 Enregistrer une entrée (Transaction de négociation)</strong>
+        <div class="formgrid">
+          <div>
+            <label for="negClientSelect">Client concerné</label>
+            <select id="negClientSelect"><option value="">Choisir un client…</option></select>
+          </div>
+          <div>
+            <label for="negAmountInput">Montant entré / négocié (GDS)</label>
+            <input id="negAmountInput" type="number" min="1" step="1" placeholder="Ex. 15000">
+          </div>
+          <div>
+            <label for="negNoteInput">Note / Référence (facultatif)</label>
+            <input id="negNoteInput" placeholder="Ex. MonCash, espèces, accord spécial…">
+          </div>
+        </div>
+        <div class="actions" style="margin-top:10px">
+          <button type="button" class="sm" id="saveNegEntryBtn">💾 Enregistrer l’entrée & Activer l’offre illimitée</button>
+          <button type="button" class="sm secondary" id="cancelNegEntryBtn">Annuler</button>
+        </div>
       </div>
       <div class="tablewrap">
         <table>
@@ -415,6 +437,8 @@ import {
   fetchAdminBundle,
   adminUserActionDb,
   adminPaymentActionDb,
+  adminSetNegotiatedAmountDb,
+  adminRecordNegotiatedPaymentDb,
   adminDeletePaymentDb,
   adminClearPaymentsHistoryDb,
   adminDeleteSubscriptionDb,
@@ -517,6 +541,15 @@ function renderUsersTable() {
     return matchText && matchSt;
   });
 
+  const negSel = $("negClientSelect");
+  if (negSel) {
+    const prevVal = negSel.value;
+    negSel.innerHTML = '<option value="">Choisir un client…</option>' + (bundleCache.users || []).map((u) =>
+      `<option value="${esc(u.id)}">${esc(u.name)} (${esc(u.email)})</option>`
+    ).join("");
+    if (prevVal) negSel.value = prevVal;
+  }
+
   $("adminUsersBody").innerHTML = rows.length
     ? rows.map((u) => {
         const st = statusMeta(u.status, u.expiresAt);
@@ -578,6 +611,7 @@ function renderPaymentsTable() {
           <td><span class="status-badge ${st.cls}">${esc(st.label)}</span></td>
           <td>
             <div class="row-actions">
+              <button type="button" class="sm secondary" data-pact="set_amount" data-pid="${esc(p.id)}">💰 Montant négocié</button>
               <button type="button" class="sm secondary" data-pact="verify_only" data-pid="${esc(p.id)}">Paiement vérifié</button>
               <button type="button" class="sm" data-pact="verify" data-pid="${esc(p.id)}">Vérifier & Activer</button>
               <button type="button" class="sm danger" data-pact="reject" data-pid="${esc(p.id)}">Refuser</button>
@@ -908,14 +942,21 @@ $("adminUsersBody").addEventListener("click", async (e) => {
     const label = btn.dataset.email || btn.dataset.uid;
     if (!confirm(`Supprimer définitivement le compte "${label}" et tout son historique (paiements et abonnements) ?`)) return;
   }
+  let negAmount = 0;
+  if (act === "activate_unlimited") {
+    const raw = prompt("Montant entré / négocié en GDS pour cette offre d’achat illimitée (laissez vide si aucun montant à enregistrer) :", "");
+    if (raw === null) return;
+    const cleaned = Number(String(raw).replace(/[^\d]/g, ""));
+    if (cleaned > 0) negAmount = cleaned;
+  }
   btn.disabled = true;
   try {
     if (act === "delete_account") {
       await adminDeleteUserAccountDb(btn.dataset.uid);
       showActionMsg("Compte utilisateur supprimé définitivement.");
     } else {
-      await adminUserActionDb(btn.dataset.uid, btn.dataset.sub || null, act);
-      showActionMsg("Compte utilisateur mis à jour.");
+      await adminUserActionDb(btn.dataset.uid, btn.dataset.sub || null, act, negAmount);
+      showActionMsg(negAmount > 0 ? `Offre illimitée activée avec un montant négocié de ${negAmount.toLocaleString("fr-FR")} GDS.` : "Compte utilisateur mis à jour.");
     }
     await bootAdmin();
   } catch (err) {
@@ -932,15 +973,32 @@ $("adminPaymentsBody").addEventListener("click", async (e) => {
   if (!payment) return;
   const act = btn.dataset.pact;
   if (act === "delete" && !confirm(`Supprimer cette ligne d’historique de paiement (${payment.userEmail}) ?`)) return;
+  let customAmt = 0;
+  if (act === "set_amount") {
+    const raw = prompt(`Entrez le montant négocié (en GDS) pour ${payment.userName || payment.userEmail} :`, payment.htgValue > 1 ? String(payment.htgValue) : "");
+    if (raw === null) return;
+    customAmt = Math.round(Number(String(raw).replace(/[^\d]/g, "")) || 0);
+    if (customAmt <= 0) { showActionMsg("Montant invalide : entrez un nombre supérieur à 0 GDS.", "err"); return; }
+  } else if (act === "verify" && (payment.planKey === "special" || /n[eé]gociation/i.test(payment.amountLabel || "")) && Number(payment.htgValue) <= 1) {
+    const raw = prompt(`Montant négocié reçu en GDS pour ${payment.userName || payment.userEmail} (laissez vide pour garder « Sur négociation ») :`, "");
+    if (raw === null) return;
+    customAmt = Math.round(Number(String(raw).replace(/[^\d]/g, "")) || 0);
+  }
   btn.disabled = true;
   try {
     if (act === "delete") {
       await adminDeletePaymentDb(payment.id);
       showActionMsg("Paiement supprimé de l’historique.");
+    } else if (act === "set_amount") {
+      const res = await adminSetNegotiatedAmountDb(payment, customAmt);
+      showActionMsg(`✅ Montant négocié enregistré : ${res.amountLabel}.`);
     } else {
+      if (customAmt > 0) {
+        await adminSetNegotiatedAmountDb(payment, customAmt);
+      }
       await adminPaymentActionDb(payment, act);
       const msgs = {
-        verify: "Paiement vérifié et abonnement activé.",
+        verify: customAmt > 0 ? `Paiement de ${customAmt.toLocaleString("fr-FR")} GDS vérifié et offre illimitée activée.` : "Paiement vérifié et abonnement activé.",
         verify_only: "Statut passé à Paiement vérifié (en attente d'activation).",
         reject: "Demande refusée."
       };
@@ -967,6 +1025,35 @@ $("adminSubsBody").addEventListener("click", async (e) => {
     showActionMsg(err?.message || "Impossible de supprimer l’abonnement.", "err");
   } finally {
     btn.disabled = false;
+  }
+});
+
+$("toggleNegEntryBtn").addEventListener("click", () => {
+  $("negEntryBox").classList.toggle("hidden");
+  if (!$("negEntryBox").classList.contains("hidden")) $("negAmountInput")?.focus();
+});
+$("cancelNegEntryBtn").addEventListener("click", () => $("negEntryBox").classList.add("hidden"));
+$("saveNegEntryBtn").addEventListener("click", async () => {
+  const userId = $("negClientSelect").value;
+  const amountHtg = Math.round(Number($("negAmountInput").value) || 0);
+  const note = $("negNoteInput").value.trim();
+  if (!userId) { showActionMsg("Sélectionnez le client concerné.", "err"); return; }
+  if (amountHtg <= 0) { showActionMsg("Entrez un montant valide supérieur à 0 GDS.", "err"); return; }
+  const btn = $("saveNegEntryBtn");
+  btn.disabled = true;
+  btn.textContent = "Enregistrement…";
+  try {
+    const res = await adminRecordNegotiatedPaymentDb({ userId, amountHtg, note, activateUnlimited: true });
+    $("negAmountInput").value = "";
+    $("negNoteInput").value = "";
+    $("negEntryBox").classList.add("hidden");
+    showActionMsg(`✅ Entrée négociée enregistrée (${res.amountLabel}) et accès illimité activé !`);
+    await bootAdmin();
+  } catch (err) {
+    showActionMsg(err?.message || "Impossible d’enregistrer le montant négocié.", "err");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "💾 Enregistrer l’entrée & Activer l’offre illimitée";
   }
 });
 
