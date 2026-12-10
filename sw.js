@@ -1,4 +1,4 @@
-const CACHE_NAME = "system-pro-shell-v40-38";
+const CACHE_NAME = "system-pro-shell-v40-39";
 
 const APP_SHELL = [
   "./",
@@ -10,10 +10,12 @@ const APP_SHELL = [
   "./manifest.json",
   "./js/offline-db.js",
   "./js/pwa-actions.js",
+  "./legacy/pwa-actions.js",
   "./js/config.js",
   "./js/supabase-sdk.mjs",
   "./js/supabase-client.js",
   "./icons/logo.png",
+  "./icons/noel-2027-sticker.png",
   "./icons/icon.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

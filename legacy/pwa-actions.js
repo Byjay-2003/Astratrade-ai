@@ -12,7 +12,7 @@
     if (document.getElementById("sp-pwa-styles")) return;
     const style = document.createElement("style");
     style.id = "sp-pwa-styles";
-    style.textContent = "\n      .pwa-actions-wrap{display:flex;align-items:center;gap:6px;flex-wrap:wrap}\n      .pwa-action-btn{border:1px solid #3c4a60;border-radius:999px;min-height:38px;padding:7px 12px;font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;touch-action:manipulation;white-space:nowrap;width:auto!important}\n      .pwa-install-btn{background:#0e67be;color:#fff;border-color:#2980d9}\n      .pwa-install-btn.installed{background:#1d3b2b;color:#6ef0a6;border-color:#2d6f4b}\n      .pwa-share-btn{background:#242e3d;color:#f7f7f7}\n      .pwa-thanks-btn{background:linear-gradient(135deg,#3a2e12,#261e0b);color:#f0c52e;border-color:#806620}\n      .sp-pwa-backdrop{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(6,10,16,.78);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999}\n      .sp-pwa-backdrop.hidden{display:none!important}\n      .sp-pwa-dialog{width:100%;max-width:440px;background:#161d28;border:1px solid #3a414d;border-radius:15px;padding:18px;color:#f7f7f7;box-shadow:0 20px 50px rgba(0,0,0,.6)}\n      .sp-pwa-row{display:flex;gap:8px;align-items:center;margin-top:10px}\n      .sp-pwa-row input{flex:1;min-width:0;padding:10px;border-radius:8px;border:1px solid #596170;background:#11151b;color:#fff;font:13px ui-monospace,Consolas,monospace;min-height:42px}\n      .sp-pwa-btn{border:0;border-radius:9px;padding:10px 14px;min-height:42px;background:#f0c52e;color:#111;font-weight:750;font-size:13.5px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto!important}\n      .sp-pwa-btn.sec{background:#323c4c;color:#fff}\n      .sp-pwa-btn.wa{background:#25D366;color:#0b2413}\n      .sp-pwa-msg{margin-top:10px;padding:9px 11px;border-radius:8px;background:#1a3626;color:#9cf0be;font-size:13px}\n      .sp-pwa-guide{margin-top:10px;padding:11px;border-radius:9px;background:#1f2836;border:1px solid #354154;font-size:13px;line-height:1.5;color:#dbe2ec}\n      @media print{.pwa-actions-wrap,.sp-pwa-backdrop{display:none!important}}\n    ";
+    style.textContent = "\n      .pwa-actions-wrap{display:flex;align-items:center;gap:6px;flex-wrap:wrap}\n      .pwa-action-btn{border:1px solid #3c4a60;border-radius:999px;min-height:38px;padding:7px 12px;font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;touch-action:manipulation;white-space:nowrap;width:auto!important}\n      .pwa-install-btn{background:#0e67be;color:#fff;border-color:#2980d9}\n      .pwa-install-btn.installed{background:#1d3b2b;color:#6ef0a6;border-color:#2d6f4b}\n      .pwa-share-btn{background:#242e3d;color:#f7f7f7}\n      .pwa-thanks-btn{background:linear-gradient(135deg,#3a2e12,#261e0b);color:#f0c52e;border-color:#806620}\n      .sp-pwa-backdrop{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(6,10,16,.78);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999}\n      .sp-pwa-backdrop.hidden{display:none!important}\n      .sp-pwa-dialog{width:100%;max-width:440px;background:#161d28;border:1px solid #3a414d;border-radius:15px;padding:18px;color:#f7f7f7;box-shadow:0 20px 50px rgba(0,0,0,.6)}\n      .sp-pwa-row{display:flex;gap:8px;align-items:center;margin-top:10px}\n      .sp-pwa-row input{flex:1;min-width:0;padding:10px;border-radius:8px;border:1px solid #596170;background:#11151b;color:#fff;font:13px ui-monospace,Consolas,monospace;min-height:42px}\n      .sp-pwa-btn{border:0;border-radius:9px;padding:10px 14px;min-height:42px;background:#f0c52e;color:#111;font-weight:750;font-size:13.5px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto!important}\n      .sp-pwa-btn.sec{background:#323c4c;color:#fff}\n      .sp-pwa-btn.wa{background:#25D366;color:#0b2413}\n      .sp-pwa-msg{margin-top:10px;padding:9px 11px;border-radius:8px;background:#1a3626;color:#9cf0be;font-size:13px}\n      .sp-pwa-guide{margin-top:10px;padding:11px;border-radius:9px;background:#1f2836;border:1px solid #354154;font-size:13px;line-height:1.5;color:#dbe2ec}\n      .sp-holiday-sticker{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:9500;width:190px;max-width:34vw;background:transparent!important;pointer-events:none;user-select:none;-webkit-user-select:none;transition:opacity .35s ease,transform .35s ease,bottom .25s ease}\n      .sp-holiday-sticker.sp-holiday-lifted{bottom:calc(86px + env(safe-area-inset-bottom,0px))}\n      .sp-holiday-sticker.sp-holiday-closing{opacity:0;transform:scale(.82) translateY(14px)}\n      .sp-holiday-inner{position:relative;width:100%;background:transparent;animation:spHolidayFloat 3.6s ease-in-out infinite}\n      .sp-holiday-img{display:block;width:100%;height:auto;background:transparent;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45)) drop-shadow(0 0 10px rgba(240,197,46,.28));animation:spHolidayGlow 2.8s ease-in-out infinite alternate}\n      .sp-holiday-close{position:absolute;top:-6px;right:-4px;width:24px;height:24px;min-height:24px!important;min-width:24px!important;padding:0!important;margin:0;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(15,20,29,.84);color:#fff;font-size:13px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 3px 10px rgba(0,0,0,.45);transition:background .18s ease,transform .18s ease;z-index:2;touch-action:manipulation}\n      .sp-holiday-close:hover,.sp-holiday-close:focus-visible{background:#c62828;transform:scale(1.08);outline:none}\n      .sp-holiday-spark{position:absolute;font-size:13px;line-height:1;pointer-events:none;text-shadow:0 0 8px rgba(255,220,90,.9);animation:spHolidayTwinkle 2.2s ease-in-out infinite}\n      .sp-holiday-spark.s1{top:-6px;left:10%;color:#ffe066;animation-delay:0s}\n      .sp-holiday-spark.s2{top:18%;right:4%;color:#fff;font-size:11px;animation-delay:.75s}\n      .sp-holiday-spark.s3{bottom:10%;left:2%;color:#ffd43b;font-size:12px;animation-delay:1.4s}\n      @keyframes spHolidayFloat{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-7px) rotate(1.2deg)}}\n      @keyframes spHolidayGlow{0%{filter:drop-shadow(0 6px 14px rgba(0,0,0,.45)) drop-shadow(0 0 8px rgba(240,197,46,.22))}100%{filter:drop-shadow(0 8px 16px rgba(0,0,0,.5)) drop-shadow(0 0 15px rgba(255,215,70,.48))}}\n      @keyframes spHolidayTwinkle{0%,100%{opacity:.25;transform:scale(.75) rotate(0deg)}50%{opacity:1;transform:scale(1.2) rotate(18deg)}}\n      @media (max-width:900px){.sp-holiday-sticker{width:152px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}}\n      @media (max-width:560px){.sp-holiday-sticker{width:118px;max-width:32vw;right:8px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}.sp-holiday-close{width:22px;height:22px;min-height:22px!important;min-width:22px!important;font-size:12px}.sp-holiday-spark{font-size:10px}}\n      @media (prefers-reduced-motion:reduce){.sp-holiday-inner,.sp-holiday-img,.sp-holiday-spark{animation:none!important}}\n      @media print{.pwa-actions-wrap,.sp-pwa-backdrop,.sp-holiday-sticker{display:none!important}}\n    ";
     document.head.appendChild(style);
   }
   function getAppUrl() {
@@ -173,9 +173,86 @@
     refreshInstallButtons();
     openShareModal("thanks");
   });
+  const HOLIDAY_DISMISS_KEY = "sp_holiday_2027_closed";
+  const HOLIDAY_EXPIRES_AT = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
+  function mountHolidaySticker() {
+    if (Date.now() >= HOLIDAY_EXPIRES_AT) return;
+    try {
+      if (window.sessionStorage && sessionStorage.getItem(HOLIDAY_DISMISS_KEY) === "1") return;
+    } catch (_) {
+    }
+    if (document.getElementById("spHolidaySticker") || !document.body) return;
+    const wrap = document.createElement("div");
+    wrap.id = "spHolidaySticker";
+    wrap.className = "sp-holiday-sticker";
+    wrap.setAttribute("role", "complementary");
+    wrap.setAttribute("aria-label", "Joyeux Noël et Bonne Année 2027 - SYSTEM PRO");
+    wrap.innerHTML = '<div class="sp-holiday-inner"><button type="button" class="sp-holiday-close" id="spHolidayCloseBtn" title="Fermer" aria-label="Fermer le sticker de Noël">✕</button><span class="sp-holiday-spark s1" aria-hidden="true">✦</span><span class="sp-holiday-spark s2" aria-hidden="true">❄</span><span class="sp-holiday-spark s3" aria-hidden="true">✨</span><img class="sp-holiday-img" src="./icons/noel-2027-sticker.png" alt="Joyeux Noël et Bonne Année 2027 - SYSTEM PRO" decoding="async" draggable="false"></div>';
+    document.body.appendChild(wrap);
+    let expiryTimer = null;
+    let expiryInterval = null;
+    let liftObserver = null;
+    function syncLiftForFloatingBar() {
+      const cartBar2 = document.getElementById("floatingCartBar");
+      const lifted = Boolean(cartBar2 && !cartBar2.classList.contains("hidden"));
+      wrap.classList.toggle("sp-holiday-lifted", lifted);
+    }
+    function removeSticker(rememberDismiss) {
+      if (expiryTimer) {
+        clearTimeout(expiryTimer);
+        expiryTimer = null;
+      }
+      if (expiryInterval) {
+        clearInterval(expiryInterval);
+        expiryInterval = null;
+      }
+      if (liftObserver) {
+        try {
+          liftObserver.disconnect();
+        } catch (_) {
+        }
+        liftObserver = null;
+      }
+      if (rememberDismiss) {
+        try {
+          if (window.sessionStorage) sessionStorage.setItem(HOLIDAY_DISMISS_KEY, "1");
+        } catch (_) {
+        }
+      }
+      wrap.classList.add("sp-holiday-closing");
+      setTimeout(() => {
+        if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      }, 360);
+    }
+    const closeBtn = wrap.querySelector("#spHolidayCloseBtn");
+    if (closeBtn) {
+      closeBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        removeSticker(true);
+      });
+    }
+    syncLiftForFloatingBar();
+    const cartBar = document.getElementById("floatingCartBar");
+    if (cartBar && typeof MutationObserver !== "undefined") {
+      liftObserver = new MutationObserver(syncLiftForFloatingBar);
+      liftObserver.observe(cartBar, { attributes: true, attributeFilter: ["class"] });
+    }
+    function checkHolidayExpiry() {
+      if (Date.now() >= HOLIDAY_EXPIRES_AT) {
+        removeSticker(false);
+      }
+    }
+    const remainingMs = HOLIDAY_EXPIRES_AT - Date.now();
+    if (remainingMs > 0 && remainingMs <= 2147483647) {
+      expiryTimer = setTimeout(checkHolidayExpiry, remainingMs + 50);
+    }
+    expiryInterval = setInterval(checkHolidayExpiry, 6e4);
+  }
   function bindButtons() {
     injectStyles();
     refreshInstallButtons();
+    mountHolidaySticker();
     document.querySelectorAll("#pwaInstallBtn, [data-pwa-install]").forEach((btn) => {
       if (btn.dataset.pwaBound) return;
       btn.dataset.pwaBound = "1";
