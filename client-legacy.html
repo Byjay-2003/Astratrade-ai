@@ -551,9 +551,11 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
       return {};
     }
   }
-  function writeOfflineHeaderBackup(settingsObj) {
+  function writeOfflineHeaderBackup(settingsObj, allowEmptyLogo) {
     const s = settingsObj || state.settings || {};
     const cur = readOfflineHeaderBackup();
+    const sLogo = String(s.receiptBg || "").trim();
+    const cLogo = String(cur.receiptBg || "").trim();
     const payload = {
       business: String(s.business || cur.business || "").trim(),
       shopSubtitle: String(s.shopSubtitle || cur.shopSubtitle || "").trim(),
@@ -566,7 +568,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
       saleModeScope: ["detail", "gros", "both"].includes(s.saleModeScope) ? s.saleModeScope : cur.saleModeScope || "both",
       autoPrint: s.autoPrint !== void 0 ? Boolean(s.autoPrint) : Boolean(cur.autoPrint),
       printerName: String(s.printerName || cur.printerName || "").trim(),
-      receiptBg: s.receiptBg !== void 0 ? String(s.receiptBg || "") : String(cur.receiptBg || ""),
+      receiptBg: allowEmptyLogo ? sLogo : sLogo || cLogo,
       receiptLogoPos: s.receiptLogoPos === "right" ? "right" : s.receiptLogoPos === "left" ? "left" : cur.receiptLogoPos === "right" ? "right" : "left",
       notaBene: s.notaBene !== void 0 ? String(s.notaBene || "").trim() : String(cur.notaBene || "").trim()
     };
@@ -585,7 +587,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     if (!["auto", "bluetooth", "usb", "rawbt", "pos", "system"].includes(state.settings.printerMode)) state.settings.printerMode = bak.printerMode || "auto";
     if (!["detail", "gros", "both"].includes(state.settings.saleModeScope)) state.settings.saleModeScope = bak.saleModeScope || "both";
     if (state.settings.autoPrint === void 0 && bak.autoPrint !== void 0) state.settings.autoPrint = Boolean(bak.autoPrint);
-    if (state.settings.receiptBg === void 0 && bak.receiptBg) state.settings.receiptBg = bak.receiptBg;
+    if (!String(state.settings.receiptBg || "").trim() && String(bak.receiptBg || "").trim()) state.settings.receiptBg = bak.receiptBg;
     if (state.settings.receiptLogoPos !== "left" && state.settings.receiptLogoPos !== "right") state.settings.receiptLogoPos = bak.receiptLogoPos === "right" ? "right" : "left";
     writeOfflineHeaderBackup(state.settings);
   }
@@ -1041,8 +1043,10 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
   const ACTIVE_FICHE_KEY = "system_pro_active_fiche_v1";
   function openDedicatedFiche(sale, autoPrint) {
     if (!sale) return;
+    const bak = readOfflineHeaderBackup();
+    const mergedSettings = Object.assign({}, bak, state.settings, { receiptBg: String(state.settings.receiptBg || bak.receiptBg || "").trim() });
     const returnUrl = location.pathname.indexOf("-legacy") >= 0 ? "./client-legacy.html" : "./client.html";
-    const payload = { sale, settings: state.settings, header: readOfflineHeaderBackup(), returnUrl, savedAt: (/* @__PURE__ */ new Date()).toISOString() };
+    const payload = { sale, settings: mergedSettings, header: bak, returnUrl, savedAt: (/* @__PURE__ */ new Date()).toISOString() };
     try {
       localStorage.setItem(ACTIVE_FICHE_KEY, JSON.stringify(payload));
     } catch (_) {
@@ -1142,7 +1146,60 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
   function asciiClean(str) {
     return String(str != null ? str : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[œŒ]/g, "oe").replace(/[æÆ]/g, "ae").replace(/[’‘]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—]/g, "-").replace(/[^\x20-\x7E]/g, " ");
   }
-  function buildEscPosBytes(sale) {
+  function buildClientLogoEscPosBytes(logoData, fmt) {
+    const clean = String(logoData || "").trim();
+    if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=\s]+$/i.test(clean)) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      try {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const maxW = fmt === "80mm" || fmt === "a4" ? 168 : 128, maxH = 96;
+            const iw = img.naturalWidth || img.width || 64, ih = img.naturalHeight || img.height || 64;
+            const ratio = Math.min(maxW / iw, maxH / ih, 1);
+            const rw = Math.max(8, Math.round(iw * ratio)), rh = Math.max(8, Math.round(ih * ratio));
+            const bytesPerRow = Math.ceil(rw / 8), pw = bytesPerRow * 8;
+            const canvas = document.createElement("canvas");
+            canvas.width = pw;
+            canvas.height = rh;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              resolve(null);
+              return;
+            }
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, pw, rh);
+            ctx.drawImage(img, Math.floor((pw - rw) / 2), 0, rw, rh);
+            const px = ctx.getImageData(0, 0, pw, rh).data;
+            const header = [27, 97, 1, 29, 118, 48, 0, bytesPerRow & 255, bytesPerRow >> 8 & 255, rh & 255, rh >> 8 & 255];
+            const out = new Uint8Array(header.length + bytesPerRow * rh + 1);
+            for (let h = 0; h < header.length; h++) out[h] = header[h];
+            let off = header.length;
+            for (let y = 0; y < rh; y++) {
+              for (let bx = 0; bx < bytesPerRow; bx++) {
+                let byteVal = 0;
+                for (let bit = 0; bit < 8; bit++) {
+                  const x = bx * 8 + bit, i4 = (y * pw + x) * 4, a = px[i4 + 3] / 255;
+                  const r = px[i4] * a + 255 * (1 - a), g = px[i4 + 1] * a + 255 * (1 - a), b = px[i4 + 2] * a + 255 * (1 - a);
+                  if (0.299 * r + 0.587 * g + 0.114 * b < 175) byteVal |= 128 >> bit;
+                }
+                out[off++] = byteVal;
+              }
+            }
+            out[off] = 10;
+            resolve(out);
+          } catch (_) {
+            resolve(null);
+          }
+        };
+        img.onerror = () => resolve(null);
+        img.src = clean;
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+  function buildEscPosBytes(sale, logoBytes) {
     const s = sale || lastFinalizedSale || buildDraftSaleFromCart();
     const fmt = state.settings.printerMode === "pos" ? "58mm" : state.settings.paperFormat || "58mm";
     const cols = fmt === "80mm" || fmt === "a4" ? 48 : 32;
@@ -1169,6 +1226,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
       return l + " ".repeat(cols - l.length - r.length) + r;
     };
     pushBytes(27, 64);
+    if (logoBytes && logoBytes.length) chunks.push(logoBytes);
     pushBytes(27, 97, 1);
     pushBytes(27, 69, 1);
     pushLine(biz);
@@ -1430,7 +1488,11 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     applyPaperFormatAndPrinterUI();
     const targetSale = saleOverride || (cart.length > 0 ? buildDraftSaleFromCart() : lastFinalizedSale || state.sales[0]);
     const mode = state.settings.printerMode || "auto";
-    const bytes = buildEscPosBytes(targetSale);
+    const bak = readOfflineHeaderBackup();
+    const logoData = String(state.settings.receiptBg || bak.receiptBg || "").trim();
+    const fmt = mode === "pos" ? "58mm" : state.settings.paperFormat || "58mm";
+    const logoBytes = await buildClientLogoEscPosBytes(logoData, fmt);
+    const bytes = buildEscPosBytes(targetSale, logoBytes);
     if (shouldUseRawBt(mode)) {
       sendToRawBt(bytes);
       return;
@@ -1914,6 +1976,8 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
   if ($("receiptBgRemoveBtn")) $("receiptBgRemoveBtn").addEventListener("click", () => {
     $("receiptBgData").value = "";
     if ($("receiptBgInput")) $("receiptBgInput").value = "";
+    state.settings.receiptBg = "";
+    writeOfflineHeaderBackup(state.settings, true);
     renderReceiptBgThumb("");
     applyHeaderInputsToState(false);
   });

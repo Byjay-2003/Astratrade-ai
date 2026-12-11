@@ -55,7 +55,9 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
   html,body{margin:0!important;padding:0!important;background:#fff!important;min-height:0!important}
   .no-print{display:none!important}
   .fiche-stage{display:block!important;margin:0!important;padding:0!important}
-  #receipt{width:54mm!important;max-width:54mm!important;margin:0!important;padding:1.5mm!important;box-shadow:none!important;border-radius:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #receipt{width:54mm!important;max-width:54mm!important;margin:0!important;padding:1.5mm!important;box-shadow:none!important;border-radius:0!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  #receipt .rcpt-brand-row{display:flex!important;align-items:center!important;justify-content:center!important;gap:6px!important}
+  #receipt .rcpt-biz-logo{display:block!important;visibility:visible!important;opacity:1!important;width:34px!important;height:34px!important;object-fit:contain!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
   body.paper-80mm #receipt{width:74mm!important;max-width:74mm!important;padding:2mm!important}
   body.paper-a4 #receipt{width:185mm!important;max-width:185mm!important;padding:6mm!important;font-size:13.5px!important}
 }
@@ -134,7 +136,14 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
   var isIndicators = payload.kind === 'indicators' || /[?&]kind=indicators/.test(window.location.search);
   var indicatorsData = isIndicators ? (payload.indicators || null) : null;
   var sale = isIndicators ? null : (payload.sale || (Array.isArray(appState.sales) && appState.sales[0]) || null);
-  var settings = Object.assign({}, headerBak, appState.settings || {}, payload.settings || {});
+  var settings = Object.assign({}, headerBak, appState.settings || {}, payload.header || {}, payload.settings || {});
+  var resolvedLogo = String(
+    (payload.settings && payload.settings.receiptBg) ||
+    (payload.header && payload.header.receiptBg) ||
+    (appState.settings && appState.settings.receiptBg) ||
+    (headerBak && headerBak.receiptBg) || ''
+  ).trim();
+  if (resolvedLogo) settings.receiptBg = resolvedLogo;
   var returnUrl = payload.returnUrl || './client.html';
   if ($('backBtn')) {
     $('backBtn').setAttribute('href', returnUrl);
@@ -220,11 +229,11 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     var extra = String(settings.shopExtra || '').trim();
     var notaBene = String(settings.notaBene || '').trim();
     var thanks = String(settings.thanks || 'Merci pour votre confiance !');
-    var logoData = String(settings.receiptBg || '');
+    var logoData = String(settings.receiptBg || '').trim();
     var logoPos = settings.receiptLogoPos === 'right' ? 'right' : 'left';
-    var hasLogo = /^data:image\/(png|jpeg|jpg|webp);base64,[a-z0-9+/=]+$/i.test(logoData);
+    var hasLogo = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=\s]+$/i.test(logoData);
     var brandHtml = hasLogo
-      ? '<div class="rcpt-brand-row' + (logoPos === 'right' ? ' logo-right' : '') + '"><img class="rcpt-biz-logo" src="' + logoData + '" alt="Logo"><div class="rcpt-sys">' + esc(biz) + '</div></div>'
+      ? '<div class="rcpt-brand-row' + (logoPos === 'right' ? ' logo-right' : '') + '"><img class="rcpt-biz-logo" width="34" height="34" decoding="sync" loading="eager" src="' + logoData + '" alt="Logo"><div class="rcpt-sys">' + esc(biz) + '</div></div>'
       : '<div class="rcpt-sys">' + esc(biz) + '</div>';
 
     if (isIndicators) {
@@ -296,7 +305,66 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     return s.replace(/[œŒ]/g, 'oe').replace(/[æÆ]/g, 'ae').replace(/[’‘]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—]/g, '-').replace(/[^\x20-\x7E]/g, ' ');
   }
 
-  function buildEscPos(s) {
+  function buildLogoEscPosBytes(logoData, fmt) {
+    var clean = String(logoData || '').trim();
+    if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=\s]+$/i.test(clean)) {
+      return Promise.resolve(null);
+    }
+    return new Promise(function (resolve) {
+      try {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var maxW = (fmt === '80mm' || fmt === 'a4') ? 168 : 128;
+            var maxH = 96;
+            var iw = img.naturalWidth || img.width || 64;
+            var ih = img.naturalHeight || img.height || 64;
+            var ratio = Math.min(maxW / iw, maxH / ih, 1);
+            var rw = Math.max(8, Math.round(iw * ratio));
+            var rh = Math.max(8, Math.round(ih * ratio));
+            var bytesPerRow = Math.ceil(rw / 8);
+            var pw = bytesPerRow * 8;
+            var canvas = document.createElement('canvas');
+            canvas.width = pw;
+            canvas.height = rh;
+            var ctx = canvas.getContext('2d');
+            if (!ctx) { resolve(null); return; }
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, pw, rh);
+            var padX = Math.floor((pw - rw) / 2);
+            ctx.drawImage(img, padX, 0, rw, rh);
+            var px = ctx.getImageData(0, 0, pw, rh).data;
+            var header = [0x1B, 0x61, 0x01, 0x1D, 0x76, 0x30, 0x00, bytesPerRow & 0xFF, (bytesPerRow >> 8) & 0xFF, rh & 0xFF, (rh >> 8) & 0xFF];
+            var out = new Uint8Array(header.length + bytesPerRow * rh + 1);
+            for (var h = 0; h < header.length; h++) out[h] = header[h];
+            var off = header.length;
+            for (var y = 0; y < rh; y++) {
+              for (var bx = 0; bx < bytesPerRow; bx++) {
+                var byteVal = 0;
+                for (var bit = 0; bit < 8; bit++) {
+                  var x = bx * 8 + bit;
+                  var i4 = (y * pw + x) * 4;
+                  var a = px[i4 + 3] / 255;
+                  var r = px[i4] * a + 255 * (1 - a);
+                  var g = px[i4 + 1] * a + 255 * (1 - a);
+                  var b = px[i4 + 2] * a + 255 * (1 - a);
+                  var lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                  if (lum < 175) byteVal |= (0x80 >> bit);
+                }
+                out[off++] = byteVal;
+              }
+            }
+            out[off] = 0x0A;
+            resolve(out);
+          } catch (_) { resolve(null); }
+        };
+        img.onerror = function () { resolve(null); };
+        img.src = clean;
+      } catch (_) { resolve(null); }
+    });
+  }
+
+  function buildEscPos(s, logoBytes) {
     var fmt = printerMode === 'pos' ? '58mm' : paperFormat;
     var cols = (fmt === '80mm' || fmt === 'a4') ? 48 : 32;
     var hr = new Array(cols + 1).join('-');
@@ -322,6 +390,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
       return l + new Array(cols - l.length - r.length + 1).join(' ') + r;
     }
     pushBytes([0x1B, 0x40]);
+    if (logoBytes && logoBytes.length) chunks.push(logoBytes);
     pushBytes([0x1B, 0x61, 0x01]);
     pushBytes([0x1B, 0x45, 0x01]);
     pushLine(biz);
@@ -576,7 +645,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     });
   }
 
-  function buildIndicatorsEscPos(d) {
+  function buildIndicatorsEscPos(d, logoBytes) {
     var cols = 32;
     var hr = new Array(cols + 1).join('-');
     var chunks = [];
@@ -593,6 +662,7 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
       return l + new Array(cols - l.length - r.length + 1).join(' ') + r;
     }
     pushBytes([0x1B, 0x40]);
+    if (logoBytes && logoBytes.length) chunks.push(logoBytes);
     pushBytes([0x1B, 0x61, 0x01]);
     pushBytes([0x1B, 0x45, 0x01]);
     pushLine(d.biz || 'Mon Commerce');
@@ -622,46 +692,77 @@ body.paper-a4 #receipt{width:100%;max-width:148mm;font-size:13.5px;padding:6mm 5
     return out;
   }
 
+  function waitForReceiptImages() {
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('#receipt img'));
+    if (!imgs.length) return Promise.resolve();
+    return Promise.all(imgs.map(function (img) {
+      if (img.complete && img.naturalWidth > 0) {
+        return typeof img.decode === 'function' ? img.decode().catch(function () {}) : Promise.resolve();
+      }
+      return new Promise(function (res) {
+        var done = false;
+        function finish() { if (!done) { done = true; res(); } }
+        img.addEventListener('load', finish, { once: true });
+        img.addEventListener('error', finish, { once: true });
+        setTimeout(finish, 900);
+      });
+    }));
+  }
+
+  function triggerSystemPrint() {
+    waitForReceiptImages().then(function () {
+      window.scrollTo(0, 0);
+      window.print();
+    });
+  }
+
   function doPrint(forceSystem) {
     if (isIndicators && !indicatorsData) return;
     if (!isIndicators && !sale) return;
     applyFormat();
     if (forceSystem === true || printerMode === 'system') {
-      window.scrollTo(0, 0);
-      window.print();
+      triggerSystemPrint();
       return;
     }
-    var bytes = isIndicators ? buildIndicatorsEscPos(indicatorsData) : buildEscPos(sale);
     var useRawBt = printerMode === 'rawbt' || printerMode === 'pos'
       || (printerMode === 'auto' && !activePrinter && isAndroid() && !navigator.bluetooth && !navigator.serial && !navigator.usb);
-    if (useRawBt) {
-      sendRawBt(bytes);
+    var useBt = printerMode === 'bluetooth' || (printerMode === 'auto' && activePrinter && activePrinter.type === 'bluetooth');
+    var useUsb = printerMode === 'usb' || (printerMode === 'auto' && activePrinter && activePrinter.type === 'usb');
+    if (!useRawBt && !useBt && !useUsb) {
+      triggerSystemPrint();
       return;
     }
-    if (printerMode === 'bluetooth' || (printerMode === 'auto' && activePrinter && activePrinter.type === 'bluetooth')) {
-      var btReady = (activePrinter && activePrinter.type === 'bluetooth') ? Promise.resolve(true) : connectBluetooth();
-      btReady.then(function (ok) {
-        if (!ok) return;
-        return sendDirect(bytes).then(function () { showMsg('✅ Fiche imprimée en Bluetooth !', 'ok'); });
-      }).catch(function (err) {
-        showMsg('Erreur Bluetooth, ouverture de l’impression système : ' + (err && err.message ? err.message : ''), 'err');
-        window.print();
-      });
-      return;
-    }
-    if (printerMode === 'usb' || (printerMode === 'auto' && activePrinter && activePrinter.type === 'usb')) {
-      var usbReady = (activePrinter && activePrinter.type === 'usb') ? Promise.resolve(true) : connectUsb();
-      usbReady.then(function (ok) {
-        if (!ok) return;
-        return sendDirect(bytes).then(function () { showMsg('✅ Fiche imprimée sur imprimante USB !', 'ok'); });
-      }).catch(function (err) {
-        showMsg('Erreur USB, ouverture de l’impression système : ' + (err && err.message ? err.message : ''), 'err');
-        window.print();
-      });
-      return;
-    }
-    window.scrollTo(0, 0);
-    window.print();
+    var fmtForLogo = (isIndicators || printerMode === 'pos') ? '58mm' : paperFormat;
+    buildLogoEscPosBytes(settings.receiptBg, fmtForLogo).then(function (logoBytes) {
+      var bytes = isIndicators ? buildIndicatorsEscPos(indicatorsData, logoBytes) : buildEscPos(sale, logoBytes);
+      if (useRawBt) {
+        sendRawBt(bytes);
+        return;
+      }
+      if (useBt) {
+        var btReady = (activePrinter && activePrinter.type === 'bluetooth') ? Promise.resolve(true) : connectBluetooth();
+        btReady.then(function (ok) {
+          if (!ok) return;
+          return sendDirect(bytes).then(function () { showMsg('✅ Fiche imprimée en Bluetooth !', 'ok'); });
+        }).catch(function (err) {
+          showMsg('Erreur Bluetooth, ouverture de l’impression système : ' + (err && err.message ? err.message : ''), 'err');
+          triggerSystemPrint();
+        });
+        return;
+      }
+      if (useUsb) {
+        var usbReady = (activePrinter && activePrinter.type === 'usb') ? Promise.resolve(true) : connectUsb();
+        usbReady.then(function (ok) {
+          if (!ok) return;
+          return sendDirect(bytes).then(function () { showMsg('✅ Fiche imprimée sur imprimante USB !', 'ok'); });
+        }).catch(function (err) {
+          showMsg('Erreur USB, ouverture de l’impression système : ' + (err && err.message ? err.message : ''), 'err');
+          triggerSystemPrint();
+        });
+        return;
+      }
+      triggerSystemPrint();
+    });
   }
 
   if ($('fmtSel')) {
